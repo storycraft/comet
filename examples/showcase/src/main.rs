@@ -1,3 +1,6 @@
+//! A tour of layout, text, paint and reactivity, every section in one
+//! scrolling window.
+
 mod absolute;
 mod flex;
 mod image;
@@ -12,6 +15,7 @@ use std::rc::Rc;
 use comet::{
     prelude::*,
     ui_events::keyboard::{Key, NamedKey},
+    winit::window::WindowAttributes,
 };
 use comet_geometry::{AutoValue, Point};
 use comet_layout::style::bx::{DisplayInner, DisplayOuter};
@@ -24,32 +28,30 @@ use peniko::Color;
 use taffy::FlexWrap;
 use taffy::Overflow;
 
-pub const BACKGROUND: Color = Color::from_rgb8(239, 242, 247);
+const BACKGROUND: Color = Color::from_rgb8(239, 242, 247);
 /// Color of captions and headings.
-pub const MUTED: Color = Color::from_rgb8(97, 109, 128);
+const MUTED: Color = Color::from_rgb8(97, 109, 128);
 
-/// The sample UI in a scroll container filling the window.
-pub fn app(cx: &UiCx) -> NodeKey {
-    scroll_root(cx, sample_ui)
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    comet::run(
+        WindowAttributes::default().with_title("comet showcase"),
+        app,
+    )
 }
 
-/// A scroll container filling the viewport, holding the node built by
-/// `content`, which scrolls when it overflows the window.
-pub fn scroll_root(cx: &UiCx, content: impl FnOnce(&UiCx) -> NodeKey) -> NodeKey {
+/// The sample UI in a scroll container filling the window, which scrolls
+/// when it overflows.
+fn app(cx: &UiCx) -> NodeKey {
     cx.div()
         .size(size(vw(100), vh(100)))
         .overflow(Point::new(Overflow::Scroll, Overflow::Scroll))
-        .children(content)
+        .children(sample_ui)
 }
 
 /// A button whose fill follows the hover, with a ring while focused. Tab
 /// moves the focus to it, and Enter, when pressed, or Space, when released,
 /// clicks it. Fill and outline changes only repaint.
-pub fn button(
-    cx: &UiCx,
-    label: impl Into<Signal<String>>,
-    on_click: impl Fn() + 'static,
-) -> NodeKey {
+fn button(cx: &UiCx, label: impl Into<Signal<String>>, on_click: impl Fn() + 'static) -> NodeKey {
     let (hovered, set_hovered) = signal(false);
     let (focused, set_focused) = signal(false);
     let on_click = Rc::new(on_click);
@@ -114,7 +116,7 @@ pub fn button(
         })
 }
 
-pub fn sample_ui(cx: &UiCx) -> NodeKey {
+fn sample_ui(cx: &UiCx) -> NodeKey {
     cx.div()
         .role(Role::Main)
         .background(solid(BACKGROUND))

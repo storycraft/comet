@@ -11,7 +11,7 @@ use super::{
 };
 
 /// The sample SVG, Ferris the crab, 1200 x 800 user units.
-const FERRIS: &[u8] = include_bytes!("images/ferris.svg");
+const FERRIS: &[u8] = include_bytes!("../assets/ferris.svg");
 
 pub(super) fn showcase(cx: &UiCx) -> NodeKey {
     let tree =

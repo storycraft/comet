@@ -12,7 +12,7 @@ use taffy::{AlignItems, FlexWrap};
 use super::{MUTED, panel, solid};
 
 /// The sample image, a black cat 512px square.
-const BLACK_CAT: &[u8] = include_bytes!("images/black_cat.png");
+const BLACK_CAT: &[u8] = include_bytes!("../assets/black_cat.png");
 
 pub(super) fn showcase(cx: &UiCx) -> NodeKey {
     // Every box below shows the same content, sized and drawn for each.

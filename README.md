@@ -43,8 +43,15 @@ Composed with multiple prop types, including unresolved styles and other data.
 
 ## Example
 
-Screenshot of example ui in `comet/examples`.
-Rendered with `image_render` example.
+Examples live in `examples/`, each its own crate:
+
+- `example-showcase`: layout, text, paint and reactivity in one window.
+- `example-counter`: a reactive counter and a frame-driven animation.
+- `example-components`: every component of `comet-components`.
+
+Run one with `cargo run -p example-showcase`.
+
+Screenshot of `example-showcase`.
 ![render](./assets/render.png)
 
 ## AI usage disclosure

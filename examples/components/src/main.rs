@@ -1,74 +1,22 @@
 //! Every component of `comet-components` in a window.
-//!
-//! Run with `--png <path>` to render one frame into a PNG instead, with the
-//! CPU renderer.
 
-use std::{fs, io::BufWriter};
-
-use anyrender::{AntiAliasing, ImageRenderer, PaintScene};
-use anyrender_vello_cpu::VelloCpuImageRenderer;
 use comet::reactive_graph::signal::{ReadSignal, RwSignal};
-use comet::{prelude::*, shell::window::Window, winit::dpi::PhysicalSize};
+use comet::{prelude::*, winit::window::WindowAttributes};
 use comet_components::{prelude::*, svg::SvgSource};
 use comet_geometry::{AutoValue, Point};
 use comet_paint::style::Paint;
 use comet_tree::node::NodeKey;
-use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
-use kurbo::Affine;
 use peniko::Color;
 use taffy::{AlignItems, FlexDirection, FlexWrap, Overflow};
 
 const BACKGROUND: Color = Color::from_rgb8(239, 242, 247);
-const FERRIS: &[u8] = include_bytes!("common/images/ferris.svg");
+const FERRIS: &[u8] = include_bytes!("../assets/ferris.svg");
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
-    match (args.next().as_deref(), args.next()) {
-        (Some("--png"), Some(path)) => render(&path),
-        _ => comet::run(
-            comet::winit::window::WindowAttributes::default().with_title("comet components"),
-            app,
-        ),
-    }
-}
-
-/// Render a frame of the UI into the PNG at `path`.
-fn render(path: &str) -> Result<(), Box<dyn std::error::Error>> {
-    const WIDTH: u32 = 1000;
-    const HEIGHT: u32 = 1100;
-
-    let mut window = Window::new(app);
-    window.resize(PhysicalSize::new(WIDTH, HEIGHT), 1.0);
-    // Measured components lay out again once their boxes are known.
-    for _ in 0..4 {
-        window.poll();
-        window.layout();
-    }
-
-    let mut renderer = VelloCpuImageRenderer::new(WIDTH, HEIGHT);
-    let mut data = vec![0_u8; (WIDTH * HEIGHT * 4) as usize];
-    renderer.render(
-        |scene| {
-            scene.fill(
-                peniko::Fill::NonZero,
-                Affine::IDENTITY,
-                BACKGROUND,
-                None,
-                &kurbo::Rect::new(0.0, 0.0, WIDTH as f64, HEIGHT as f64),
-                AntiAliasing::Enabled,
-            );
-            window.paint(scene);
-        },
-        &mut data,
-    );
-
-    PngEncoder::new(BufWriter::new(fs::File::create(path)?)).write_image(
-        &data,
-        WIDTH,
-        HEIGHT,
-        ExtendedColorType::Rgba8,
-    )?;
-    Ok(())
+    comet::run(
+        WindowAttributes::default().with_title("comet components"),
+        app,
+    )
 }
 
 fn app(cx: &UiCx) -> NodeKey {

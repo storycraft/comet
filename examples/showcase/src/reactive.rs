@@ -8,7 +8,7 @@ use peniko::Color;
 use taffy::AlignItems;
 use taffy::Position;
 
-use crate::common::button;
+use crate::button;
 
 use super::{MUTED, panel, solid};
 

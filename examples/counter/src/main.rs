@@ -1,21 +1,22 @@
 //! A reactive counter in a window: click the button to count up. A rounded
 //! square spins on the right, driven by a frame handler.
 
-#[allow(unused)]
-mod common;
-
 use core::f64::consts::TAU;
+use std::rc::Rc;
 
-use comet::{prelude::*, winit::window::WindowAttributes};
+use comet::{
+    prelude::*,
+    ui_events::keyboard::{Key, NamedKey},
+    winit::window::WindowAttributes,
+};
 use comet_geometry::{AutoValue, Point};
-use comet_paint::style::Paint;
+use comet_paint::style::{Paint, UserSelect};
+use comet_shell::cursor::CursorIcon;
 use comet_tree::node::NodeKey;
 use kurbo::Affine;
 use peniko::Color;
 use taffy::{AlignItems, FlexDirection, JustifyContent};
 use taffy::{Overflow, Position};
-
-use crate::common::button;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     comet::run(WindowAttributes::default().with_title("comet counter"), app)
@@ -100,4 +101,76 @@ fn spinner(cx: &UiCx) -> NodeKey {
                 .transform(transform)
                 .build()
         })
+}
+
+/// A button whose fill follows the hover, with a ring while focused. Tab
+/// moves the focus to it, and Enter, when pressed, or Space, when released,
+/// clicks it. Fill and outline changes only repaint.
+fn button(cx: &UiCx, label: impl Into<Signal<String>>, on_click: impl Fn() + 'static) -> NodeKey {
+    let (hovered, set_hovered) = signal(false);
+    let (focused, set_focused) = signal(false);
+    let on_click = Rc::new(on_click);
+
+    cx.div()
+        .role(Role::Button)
+        .focusable(true)
+        .cursor(AutoValue::Value(Some(CursorIcon::Pointer)))
+        // Pressing the label clicks, without selecting it.
+        .selectable(AutoValue::Value(UserSelect::None))
+        .outline_width(px(2))
+        .outline_offset(px(2))
+        .outline_fill(Signal::derive(move || {
+            solid(if focused.get() {
+                Color::from_rgb8(36, 46, 63)
+            } else {
+                Color::TRANSPARENT
+            })
+        }))
+        .padding(axis(px(10), px(18)))
+        .border_radius(all(px(8)))
+        .color(AutoValue::Value(solid(Color::WHITE)))
+        .font_weight(parley::FontWeight::SEMI_BOLD)
+        .background(Signal::derive(move || {
+            solid(if hovered.get() {
+                Color::from_rgb8(66, 98, 220)
+            } else {
+                Color::from_rgb8(96, 125, 240)
+            })
+        }))
+        .on_click({
+            let on_click = on_click.clone();
+            move |_, _| on_click()
+        })
+        .on_key_down({
+            let on_click = on_click.clone();
+            move |cx, event| match &event.key {
+                Key::Named(NamedKey::Enter) => {
+                    cx.prevent_default();
+                    on_click();
+                }
+                // Clicked on release, like a pointer button.
+                Key::Character(text) if text == " " => cx.prevent_default(),
+                _ => {}
+            }
+        })
+        .on_key_up(move |cx, event| {
+            if matches!(&event.key, Key::Character(text) if text == " ") {
+                cx.prevent_default();
+                on_click();
+            }
+        })
+        .on_focus(move |_, _| set_focused.set(true))
+        .on_blur(move |_, _| set_focused.set(false))
+        .on_hover(move |value| set_hovered.set(value))
+        .children(|cx| {
+            cx.text_with({
+                let label = label.into();
+                move || label.get()
+            })
+            .build()
+        })
+}
+
+fn solid(color: Color) -> Paint {
+    Paint::Solid(color)
 }

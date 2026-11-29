@@ -29,13 +29,3 @@ accesskit = { workspace = true }
 accesskit_winit = "0.34.2"
 ui-events = { workspace = true }
 ui-events-winit = "0.3.0"
-
-[dev-dependencies]
-comet-components = { workspace = true }
-comet-content-image = { workspace = true }
-comet-content-svg = { workspace = true }
-parley = { workspace = true }
-taffy = { workspace = true }
-image = "0.25.8"
-anyrender_vello_cpu = { version = "0.19.0", features = ["filters"] }
-softbuffer_window_renderer = "0.10.0"
