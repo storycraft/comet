@@ -31,6 +31,7 @@ ui-events = { workspace = true }
 ui-events-winit = "0.3.0"
 
 [dev-dependencies]
+comet-components = { workspace = true }
 comet-content-image = { workspace = true }
 comet-content-svg = { workspace = true }
 parley = { workspace = true }
