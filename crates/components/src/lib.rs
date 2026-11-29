@@ -56,3 +56,5 @@ pub mod link;
 pub mod slider;
 #[cfg(feature = "input")]
 pub mod switch;
+#[cfg(feature = "input")]
+pub mod text_field;
