@@ -1,5 +1,6 @@
 //! Checkboxes.
 
+use comet_content::style::ObjectFit;
 use comet_content_svg::{SvgContent, usvg};
 use comet_geometry::unit::*;
 use comet_layout::style::bx;
@@ -91,6 +92,7 @@ pub fn checkbox<'a>(
         .children(|cx| {
             cx.div()
                 .display_inner(bx::DisplayInner::Content(check))
+                .object_fit(ObjectFit::Contain)
                 .flex_shrink(0.0)
                 .size(size(px(MARK), px(MARK)))
                 .opacity(Signal::derive(move || if value.get() { 1.0 } else { 0.0 }))
