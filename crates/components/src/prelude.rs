@@ -4,5 +4,7 @@ pub use comet_shell::event::Handler;
 
 pub use crate::common::Model;
 
+#[cfg(feature = "input")]
+pub use crate::button::button;
 #[cfg(feature = "text")]
 pub use crate::text::{TextStyle, caption, code, emphasis, heading, label, paragraph, strong};
