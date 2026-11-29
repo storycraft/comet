@@ -52,3 +52,5 @@ pub mod button;
 pub mod checkbox;
 #[cfg(feature = "input")]
 pub mod link;
+#[cfg(feature = "input")]
+pub mod switch;

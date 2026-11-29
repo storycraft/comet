@@ -10,5 +10,7 @@ pub use crate::button::button;
 pub use crate::checkbox::checkbox;
 #[cfg(feature = "input")]
 pub use crate::link::link;
+#[cfg(feature = "input")]
+pub use crate::switch::switch;
 #[cfg(feature = "text")]
 pub use crate::text::{TextStyle, caption, code, emphasis, heading, label, paragraph, strong};
