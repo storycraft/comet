@@ -6,6 +6,7 @@ pub use comet_reactivity::{prelude::*, prop::ReactiveProp};
 pub use reactive_graph::{prelude::*, signal::signal, wrappers::read::Signal};
 
 pub use accesskit::Role;
+pub use comet_accesskit::reactivity::AxStyled;
 
 pub use comet_shell::{
     event::{ClickEvent, EventCx, FocusEvent, Handler},

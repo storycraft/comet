@@ -2,7 +2,6 @@ use comet_content::manager::ContentManager;
 use std::{cell::RefCell, rc::Rc};
 
 use any_spawner::Executor;
-use comet_accesskit::style::Role;
 use comet_geometry::{
     AutoValue, Rect, Size, StyleUnit,
     unit::{auto, axis, percent, px, vh},
@@ -437,29 +436,6 @@ async fn empty_views_mark_nothing() {
         let tree = tree.borrow();
         assert_eq!(tree.ui.children(root).count(), 0);
         assert!(flags(&tree, root).is_empty());
-    })
-    .await;
-}
-
-#[tokio::test]
-async fn accessibility_changes_are_not_layout_changes() {
-    run(async || {
-        let tree = shared();
-        let cx = UiCx::new(tree.clone());
-        let (role, set_role) = signal(accesskit::Role::Button);
-
-        let root = cx.build(|cx| cx.div().role(role).build());
-        tree.borrow_mut().take_changes().for_each(drop);
-
-        set_role.set(accesskit::Role::Link);
-        settle().await;
-        let tree = tree.borrow();
-        assert_eq!(
-            *tree.ui.prop::<Role>(root).unwrap(),
-            Role(accesskit::Role::Link)
-        );
-        assert_eq!(flags(&tree, root), PropHint::A11Y);
-        assert!(flags(&tree, root).layout().is_empty());
     })
     .await;
 }

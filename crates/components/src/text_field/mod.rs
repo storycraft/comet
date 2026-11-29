@@ -6,6 +6,7 @@
 //! selects in one of its text nodes, which the field turns into its caret,
 //! and a drag selects a range the next edit replaces.
 
+use comet_accesskit::reactivity::AxStyled;
 use std::rc::Rc;
 
 use comet_geometry::{AutoValue, Point, unit::*};

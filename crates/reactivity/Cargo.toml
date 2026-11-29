@@ -12,10 +12,8 @@ comet-layout.workspace = true
 comet-layout-flex.workspace = true
 comet-paint.workspace = true
 comet-tree.workspace = true
-comet-accesskit.workspace = true
 comet-content.workspace = true
 
-accesskit = { workspace = true }
 anyrender = { workspace = true }
 bitflags = { workspace = true }
 kurbo = { workspace = true }

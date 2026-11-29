@@ -11,6 +11,8 @@
 //! [`AxTreeBuilder`]: builder::AxTreeBuilder
 
 pub mod builder;
+#[cfg(feature = "reactivity")]
+pub mod reactivity;
 pub mod style;
 pub mod tree;
 

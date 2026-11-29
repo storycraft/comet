@@ -1,7 +1,6 @@
 //! Which pipeline steps a prop change invalidates.
 
 use bitflags::bitflags;
-use comet_accesskit::style as a11y;
 use comet_content::style as content;
 use comet_layout::{dirty_map::DirtyFlags, style::bx};
 use comet_layout_flex::style as flex;
@@ -85,7 +84,6 @@ const FULL: PropHint = PropHint::FULL_LAYOUT;
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
 const REPAINT: PropHint = PropHint::RENDER;
-const A11Y: PropHint = PropHint::A11Y;
 const LAYER: PropHint = PropHint::LAYER;
 
 macro_rules! reactive_props {
@@ -227,5 +225,3 @@ reactive_props!(REPAINT =>
     content::ObjectPosition,
 );
 
-// Read by the accessibility build only.
-reactive_props!(A11Y => a11y::Role);

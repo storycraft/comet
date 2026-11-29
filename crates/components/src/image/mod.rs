@@ -1,5 +1,6 @@
 //! Raster images.
 
+use comet_accesskit::reactivity::AxStyled;
 use comet_content::{ContentId, style::ObjectFit};
 use comet_content_image::ImageContent;
 use comet_layout::style::bx;

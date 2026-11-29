@@ -13,12 +13,18 @@ comet-layout = { workspace = true }
 comet-paint = { workspace = true }
 comet-slotmap-tree = { workspace = true }
 comet-tree = { workspace = true }
+comet-reactivity = { workspace = true, optional = true }
 
 accesskit = { workspace = true }
 bitflags = { workspace = true }
 kurbo = { workspace = true }
 parley = { workspace = true }
 slotmap = { workspace = true }
+reactive_graph = { workspace = true, optional = true }
+
+[features]
+# Reactive props and the `AxStyled` helpers for `comet-reactivity`.
+reactivity = ["dep:comet-reactivity", "dep:reactive_graph"]
 
 [dev-dependencies]
 comet-content = { workspace = true }

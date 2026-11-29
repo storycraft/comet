@@ -1,5 +1,6 @@
 //! SVG images.
 
+use comet_accesskit::reactivity::AxStyled;
 use comet_content::{ContentId, style::ObjectFit};
 use comet_content_svg::{SvgContent, usvg};
 use comet_layout::style::bx;

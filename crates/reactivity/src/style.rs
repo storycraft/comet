@@ -120,9 +120,6 @@ pub trait Styled: Sized {
         object_fit: content::ObjectFit => content::ObjectFit;
         object_anchor: content::ObjectAnchor => Point<StyleUnit>;
         object_position: content::ObjectPosition => Point<StyleUnit>;
-
-        // Accessibility.
-        role: comet_accesskit::style::Role => accesskit::Role;
     }
 }
 

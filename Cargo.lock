@@ -759,10 +759,12 @@ dependencies = [
  "comet-geometry",
  "comet-layout",
  "comet-paint",
+ "comet-reactivity",
  "comet-slotmap-tree",
  "comet-tree",
  "kurbo",
  "parley",
+ "reactive_graph",
  "slotmap",
  "taffy",
 ]
@@ -899,11 +901,9 @@ dependencies = [
 name = "comet-reactivity"
 version = "0.1.0"
 dependencies = [
- "accesskit",
  "any_spawner",
  "anyrender",
  "bitflags 2.13.2",
- "comet-accesskit",
  "comet-content",
  "comet-geometry",
  "comet-layout",

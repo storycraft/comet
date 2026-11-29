@@ -1,5 +1,6 @@
 //! Checkboxes.
 
+use comet_accesskit::reactivity::AxStyled;
 use comet_content::style::ObjectFit;
 use comet_content_svg::{SvgContent, usvg};
 use comet_geometry::unit::*;
@@ -17,9 +18,7 @@ use reactive_graph::{
 
 use crate::{
     common::palette::{self},
-    common::{
-        Track, activatable, fade, fade_disabled, focus_ring, interaction, own_content,
-    },
+    common::{Track, activatable, fade, fade_disabled, focus_ring, interaction, own_content},
 };
 
 /// Side of the box, in pixels.

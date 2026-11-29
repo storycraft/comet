@@ -13,7 +13,7 @@ comet-layout = { workspace = true }
 comet-layout-flex = { workspace = true }
 comet-paint = { workspace = true }
 comet-reactivity = { workspace = true }
-comet-accesskit = { workspace = true }
+comet-accesskit = { workspace = true, features = ["reactivity"] }
 comet-shell = { workspace = true }
 
 anyrender = { workspace = true }

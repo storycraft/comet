@@ -1,5 +1,6 @@
 //! Sliders.
 
+use comet_accesskit::reactivity::AxStyled;
 use comet_geometry::unit::*;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},

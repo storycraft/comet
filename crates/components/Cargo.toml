@@ -24,7 +24,7 @@ scroll = []
 flow = []
 
 [dependencies]
-comet-accesskit = { workspace = true }
+comet-accesskit = { workspace = true, features = ["reactivity"] }
 comet-content = { workspace = true }
 comet-content-image = { workspace = true, optional = true }
 comet-content-svg = { workspace = true, optional = true }
