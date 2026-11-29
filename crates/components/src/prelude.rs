@@ -6,5 +6,7 @@ pub use crate::common::Model;
 
 #[cfg(feature = "input")]
 pub use crate::button::button;
+#[cfg(feature = "input")]
+pub use crate::link::link;
 #[cfg(feature = "text")]
 pub use crate::text::{TextStyle, caption, code, emphasis, heading, label, paragraph, strong};

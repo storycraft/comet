@@ -48,3 +48,5 @@ pub mod text;
 
 #[cfg(feature = "input")]
 pub mod button;
+#[cfg(feature = "input")]
+pub mod link;
