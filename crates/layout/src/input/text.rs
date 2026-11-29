@@ -127,6 +127,7 @@ pub fn resolve_text_style(
     inherit!(FontStyle, font_style);
     inherit!(FontWeight, font_weight);
     inherit!(WordBreak, word_break);
+    inherit!(TextWrapMode, text_wrap_mode);
     inherit!(WordSpacing, word_spacing, length);
     inherit!(LetterSpacing, letter_spacing, length);
     inherit!(UnderlineOffset, underline_offset, optional);

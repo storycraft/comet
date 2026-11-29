@@ -132,6 +132,10 @@ define_style_props!(
     pub LineHeight: StyleUnit;
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub WordBreak: parley::WordBreak;
+    /// Whether lines wrap at soft wrap opportunities, or only at hard
+    /// breaks.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub TextWrapMode: parley::TextWrapMode;
 
     // Text spacing
     #[derive(Debug, Clone, Copy, PartialEq)]

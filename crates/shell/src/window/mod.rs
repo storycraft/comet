@@ -222,7 +222,7 @@ impl Window {
 
     /// Run the bindings woken by the events so far, and apply focus and
     /// selection changes made through [`WindowState::focused_node`] and
-    /// [`WindowState::selection`]. Call it after each batch of events,
+    /// [`WindowState::selection`], and take [`WindowState::reveal`]. Call it after each batch of events,
     /// without borrows of the tree.
     pub fn poll(&mut self) {
         self.ui.poll();
@@ -237,6 +237,12 @@ impl Window {
             self.pointer.capture = None;
         }
         self.sync_selection();
+        // Revealed after the layout showing the changes so far.
+        if let Some(node) = self.state.reveal.get_untracked() {
+            self.state.reveal.set(None);
+            self.focus.reveal = Some(node);
+            self.redraw = true;
+        }
         // Cursors bound to signals change without the pointer moving.
         self.update_cursor();
 

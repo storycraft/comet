@@ -21,7 +21,8 @@ use crate::{
 #[derive(Default)]
 pub(super) struct FocusState {
     pub focused: Option<NodeKey>,
-    /// Focused node to scroll into view, waiting for its first layout.
+    /// Node to scroll into view after the next layout: the focused node,
+    /// or one asked for with [`WindowState::reveal`](super::WindowState::reveal).
     pub reveal: Option<NodeKey>,
 }
 

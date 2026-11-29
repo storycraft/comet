@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use comet_geometry::{AutoValue, unit::*};
+use comet_geometry::{AutoValue, Point, unit::*};
 use comet_layout::style::bx;
 use comet_paint::{
     selection::{Affinity, Selection, TextPosition},
@@ -26,7 +26,7 @@ use comet_tree::node::NodeKey;
 use reactive_graph::{
     effect::RenderEffect,
     signal::{RwSignal, signal},
-    traits::{Get, GetUntracked, Set, Update},
+    traits::{Get, GetUntracked, Set, Track as _, Update},
     wrappers::read::Signal,
 };
 use ui_events::keyboard::{Key, Modifiers, NamedKey};
@@ -39,13 +39,16 @@ use crate::common::{
 /// Seconds the caret takes to blink on and off.
 const BLINK: f64 = 1.0;
 
+/// Padding left and right of the text.
+const PADDING_X: f64 = 10.0;
+
 /// A field editing the text of `value`, showing `placeholder` while empty.
 /// Typing inserts at the caret, replacing the selected range; Backspace and
 /// Delete erase, the arrow keys, Home and End move the caret, Ctrl+A
 /// selects everything, and Enter calls `on_submit` with the text.
 ///
-/// The node is an inline block, 200px wide at least, its text wrapping
-/// over more lines when it overflows.
+/// The node is an inline block 200px wide, showing its text on one line
+/// that scrolls horizontally to keep the caret in view.
 #[bon::builder(finish_fn = build)]
 pub fn text_field<'a>(
     #[builder(start_fn)] cx: &'a UiCx,
@@ -121,7 +124,8 @@ pub fn text_field<'a>(
                 } else if position.node == after {
                     Some((split + position.index).min(length))
                 } else if position.node == hint {
-                    Some(0)
+                    // After the text, past its end.
+                    Some(length)
                 } else {
                     None
                 }
@@ -241,8 +245,10 @@ pub fn text_field<'a>(
     let node = node
         .display_outer(bx::DisplayOuter::Inline)
         .display_inner(bx::DisplayInner::FlowRoot)
-        .min_size(size(px(200), auto()))
-        .padding(axis(px(8), px(10)))
+        .size(size(px(200), auto()))
+        .overflow(Point::new(taffy::Overflow::Scroll, taffy::Overflow::Hidden))
+        .text_wrap_mode(parley::TextWrapMode::NoWrap)
+        .padding(axis(px(8), px(PADDING_X)))
         .border(all(px(1)))
         .border_radius(all(px(palette::RADIUS)))
         .background(solid(palette::SURFACE))
@@ -256,23 +262,42 @@ pub fn text_field<'a>(
             }
         }));
 
-    style(node).children(move |cx| {
-        let shown = Signal::derive(move || {
-            state.focused.get() && range.get().is_none() && blink.get() < 0.5
-        });
-        let caret = cx
-            .div()
-            .display_outer(bx::DisplayOuter::Inline)
-            .display_inner(bx::DisplayInner::FlowRoot)
-            .size(size(px(1.5), em(1.2)))
-            // Takes no width, and reaches below the baseline.
-            .margin(sides(px(0), px(-0.75), em(-0.25), px(-0.75)))
-            .background(solid(palette::TEXT))
-            .opacity(Signal::derive(move || if shown.get() { 1.0 } else { 0.0 }))
-            .build();
+    let shown =
+        Signal::derive(move || state.focused.get() && range.get().is_none() && blink.get() < 0.5);
+    // The caret, in a box reaching the side padding around it, which is
+    // scrolled into view so the caret keeps clear of the border.
+    let bar = cx
+        .div()
+        .position(taffy::Position::Absolute)
+        .inset(sides(px(0), auto(), auto(), px(PADDING_X - 0.75)))
+        .size(size(px(1.5), percent(100)))
+        .background(solid(palette::TEXT))
+        .opacity(Signal::derive(move || if shown.get() { 1.0 } else { 0.0 }))
+        .build();
+    let caret_box = cx
+        .div()
+        .display_outer(bx::DisplayOuter::Inline)
+        .display_inner(bx::DisplayInner::FlowRoot)
+        .position(taffy::Position::Relative)
+        .size(size(px(PADDING_X * 2.0), em(1.2)))
+        // Takes no width, and reaches below the baseline.
+        .margin(sides(px(0), px(-PADDING_X), em(-0.25), px(-PADDING_X)))
+        .children(move |_| bar);
 
-        [before, caret, after, hint]
-    })
+    // Scroll the caret into view when it moves or the text changes, while
+    // focused.
+    if let Some(window) = use_window() {
+        let effect = RenderEffect::new(move |_| {
+            caret.track();
+            text.track();
+            if state.focused.get() {
+                window.reveal.set(Some(caret_box));
+            }
+        });
+        keep(effect);
+    }
+
+    style(node).children(move |_| [before, caret_box, after, hint])
 }
 
 /// `index` clamped to the text and moved back to a character boundary.

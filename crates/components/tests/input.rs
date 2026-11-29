@@ -6,12 +6,18 @@ use comet_components::prelude::*;
 use comet_reactivity::cx::UiCx;
 use comet_shell::window::Window;
 use comet_tree::node::NodeKey;
-use dpi::PhysicalSize;
+use dpi::{PhysicalPosition, PhysicalSize};
 use reactive_graph::{
     signal::RwSignal,
     traits::{GetUntracked, Set},
 };
-use ui_events::keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey};
+use ui_events::{
+    keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey},
+    pointer::{
+        PointerButton, PointerButtonEvent, PointerEvent, PointerId, PointerInfo, PointerState,
+        PointerType,
+    },
+};
 
 /// A laid out window showing `control`, focused, with what it returned.
 fn focused<T: 'static>(control: impl FnOnce(&UiCx) -> (NodeKey, T) + 'static) -> (Window, T) {
@@ -97,6 +103,77 @@ fn text_field_edits_at_the_caret() {
     press(&mut window, Key::Character("a".into()), Modifiers::CONTROL);
     typed(&mut window, "z");
     assert_eq!(value.get_untracked(), "z");
+}
+
+/// Click at `(x, y)` with the primary mouse button.
+fn click(window: &mut Window, x: f64, y: f64) {
+    let pointer = PointerInfo {
+        pointer_id: Some(PointerId::PRIMARY),
+        persistent_device_id: None,
+        pointer_type: PointerType::Mouse,
+    };
+    let state = PointerState {
+        position: PhysicalPosition::new(x, y),
+        count: 1,
+        ..Default::default()
+    };
+    for event in [PointerEvent::Down, PointerEvent::Up] {
+        window.pointer_event(&event(PointerButtonEvent {
+            button: Some(PointerButton::Primary),
+            pointer,
+            state: state.clone(),
+        }));
+        window.poll();
+    }
+}
+
+#[test]
+fn text_field_starts_at_the_end() {
+    let field = |cx: &UiCx| {
+        let value = RwSignal::new("Hello".to_owned());
+        (text_field(cx).value(value).build(|node| node), value)
+    };
+
+    // Focused from the keyboard.
+    let (mut window, value) = focused(field);
+    typed(&mut window, "!");
+    assert_eq!(value.get_untracked(), "Hello!");
+
+    // Clicked past the end of the text.
+    let (mut window, value) = focused(field);
+    window.layout();
+    click(&mut window, 180.0, 18.0);
+    window.layout();
+    typed(&mut window, "!");
+    assert_eq!(value.get_untracked(), "Hello!");
+}
+
+#[test]
+fn text_field_scrolls_to_the_caret() {
+    let (mut window, node) = focused(|cx| {
+        let node = text_field(cx).build(|node| node);
+        (node, node)
+    });
+    let scroll = |window: &Window| {
+        let trees = &window.pipeline().trees;
+        let key = trees.box_fragment(node).expect("the field has a box");
+        let width = trees.fragments.get(key).unwrap().layout.geometry.size.width;
+        (width, trees.scroll_range(node).unwrap().x, trees.scroll(key).x)
+    };
+
+    typed(&mut window, &"wide text ".repeat(8));
+    // Lay out the text, then paint the scroll revealing the caret.
+    window.layout();
+    window.layout();
+    let (width, range, offset) = scroll(&window);
+    assert_eq!(width, 200.0, "keeps its width");
+    assert!(range > 0.0, "the text overflows");
+    assert_eq!(offset, range, "scrolled to the caret at the end");
+
+    named(&mut window, NamedKey::Home);
+    window.layout();
+    window.layout();
+    assert_eq!(scroll(&window).2, 0.0, "scrolled back to the start");
 }
 
 #[test]

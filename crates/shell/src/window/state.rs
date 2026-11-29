@@ -40,6 +40,10 @@ pub struct WindowState {
     pub focused_node: RwSignal<Option<NodeKey>>,
     /// The text selection. Set it to change the selection.
     pub selection: RwSignal<Option<Selection>>,
+    /// A node to scroll into view after the next layout, scrolling the
+    /// scroll containers holding it as little as possible. Taken by the
+    /// window on the next [`Window::poll`](super::Window::poll).
+    pub reveal: RwSignal<Option<NodeKey>>,
 }
 
 /// The writing ends of the read-only signals of [`WindowState`], kept by
@@ -77,6 +81,7 @@ impl WindowState {
                 prevent_close: RwSignal::new(false),
                 focused_node: RwSignal::new(None),
                 selection: RwSignal::new(None),
+                reveal: RwSignal::new(None),
             },
             StateWriters {
                 size: set_size,

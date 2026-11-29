@@ -117,6 +117,7 @@ reactive_props!(FULL =>
     bx::StrikethroughSize,
     bx::LineHeight,
     bx::WordBreak,
+    bx::TextWrapMode,
     bx::WordSpacing,
     bx::LetterSpacing,
     bx::TextAlign,

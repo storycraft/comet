@@ -87,6 +87,7 @@ pub trait Styled: Sized {
         strikethrough_size: bx::StrikethroughSize => StyleUnit;
         line_height: bx::LineHeight => StyleUnit;
         word_break: bx::WordBreak => parley::WordBreak;
+        text_wrap_mode: bx::TextWrapMode => parley::TextWrapMode;
         word_spacing: bx::WordSpacing => StyleUnit;
         letter_spacing: bx::LetterSpacing => StyleUnit;
         text_align: bx::TextAlign => parley::Alignment;
