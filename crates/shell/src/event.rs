@@ -49,9 +49,10 @@ impl<E: 'static> Handler<E> {
         self.0.is_disposed()
     }
 
-    /// Run the handler. Returns `false` if it is disposed, or already
-    /// running further up the stack.
-    pub(crate) fn call(&self, cx: &mut EventCx, event: &E) -> bool {
+    /// Run the handler with `cx`, such as from another handler forwarding
+    /// its event. Returns `false` if it is disposed, or already running
+    /// further up the stack.
+    pub fn call(&self, cx: &mut EventCx, event: &E) -> bool {
         self.0
             .try_update_value(
                 |inner| match inner.owner.as_ref().and_then(WeakOwner::upgrade) {
