@@ -92,6 +92,7 @@ pub fn text_field<'a>(
             Some(placeholder) if text.get().is_empty() => placeholder.get(),
             _ => String::new(),
         })
+        .selectable(AutoValue::Value(UserSelect::None))
         .color(AutoValue::Value(solid(palette::MUTED)))
         .build();
 
