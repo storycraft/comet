@@ -71,3 +71,6 @@ pub mod spinner;
 
 #[cfg(feature = "scroll")]
 pub mod scrollbar;
+
+#[cfg(feature = "flow")]
+pub mod show;

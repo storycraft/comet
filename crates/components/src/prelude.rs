@@ -16,6 +16,8 @@ pub use crate::link::link;
 pub use crate::progress::progress_bar;
 #[cfg(feature = "scroll")]
 pub use crate::scrollbar::{ScrollAxis, scroll_area, scrollbar};
+#[cfg(feature = "flow")]
+pub use crate::show::show;
 #[cfg(feature = "input")]
 pub use crate::slider::slider;
 #[cfg(feature = "feedback")]
