@@ -20,6 +20,7 @@
 pub mod cx;
 pub mod prelude;
 pub mod prop;
+pub mod region;
 pub mod style;
 pub mod tree;
 pub mod view;
