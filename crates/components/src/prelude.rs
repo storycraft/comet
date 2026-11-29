@@ -12,6 +12,8 @@ pub use crate::checkbox::checkbox;
 pub use crate::dynamic::dynamic;
 #[cfg(feature = "media")]
 pub use crate::image::{ImageSource, image};
+#[cfg(feature = "flow")]
+pub use crate::index::index;
 #[cfg(feature = "input")]
 pub use crate::link::link;
 #[cfg(feature = "feedback")]
