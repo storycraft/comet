@@ -63,3 +63,6 @@ pub mod text_field;
 pub mod progress;
 #[cfg(feature = "feedback")]
 pub mod spinner;
+
+#[cfg(feature = "scroll")]
+pub mod scrollbar;

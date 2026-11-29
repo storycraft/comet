@@ -12,6 +12,8 @@ pub use crate::checkbox::checkbox;
 pub use crate::link::link;
 #[cfg(feature = "feedback")]
 pub use crate::progress::progress_bar;
+#[cfg(feature = "scroll")]
+pub use crate::scrollbar::{ScrollAxis, scroll_area, scrollbar};
 #[cfg(feature = "input")]
 pub use crate::slider::slider;
 #[cfg(feature = "feedback")]
