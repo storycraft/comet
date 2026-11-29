@@ -53,6 +53,8 @@ pub mod checkbox;
 #[cfg(feature = "input")]
 pub mod link;
 #[cfg(feature = "input")]
+pub mod select;
+#[cfg(feature = "input")]
 pub mod slider;
 #[cfg(feature = "input")]
 pub mod switch;
