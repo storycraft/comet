@@ -59,6 +59,9 @@ pub mod switch;
 #[cfg(feature = "input")]
 pub mod text_field;
 
+#[cfg(feature = "media")]
+pub mod image;
+
 #[cfg(feature = "feedback")]
 pub mod progress;
 #[cfg(feature = "feedback")]
