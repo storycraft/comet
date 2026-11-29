@@ -18,7 +18,7 @@ use reactive_graph::{
 
 use crate::{
     common::palette::{self},
-    common::{Track, activatable, fade, fade_disabled, focus_ring, interaction, own_content},
+    common::{Track, activatable, fade, mark_disabled, focus_ring, interaction, own_content},
 };
 
 /// Side of the box, in pixels.
@@ -48,12 +48,18 @@ pub fn checkbox<'a>(
 ) -> NodeKey {
     let node = cx.div();
     let value = checked;
-    let node = node.role(accesskit::Role::CheckBox);
+    // The label names the control.
+    let label = label.map(|label| cx.text_with(move || label.get()).build());
+    let node = node.role(accesskit::Role::CheckBox).checked(checked);
+    let node = match label {
+        Some(label) => node.labelled_by(label),
+        None => node,
+    };
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = activatable(node, disabled, {
         move |_, _| checked.set(!checked.get_untracked())
     });
-    let node = fade_disabled(node, disabled);
+    let node = mark_disabled(node, disabled);
 
     let node = node
         .display_outer(bx::DisplayOuter::Inline)
@@ -101,8 +107,7 @@ pub fn checkbox<'a>(
                 .build()
         });
 
-    style(node).children(move |cx| {
-        let label = label.map(|label| cx.text_with(move || label.get()).build());
+    style(node).children(move |_| {
         std::iter::once(square).chain(label)
     })
 }

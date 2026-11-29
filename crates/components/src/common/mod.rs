@@ -3,6 +3,7 @@
 
 use std::{fmt, rc::Rc, time::Duration};
 
+use comet_accesskit::reactivity::AxStyled;
 use comet_geometry::{AutoValue, unit::px};
 use comet_paint::style::{Paint, UserSelect};
 use comet_reactivity::{
@@ -200,11 +201,12 @@ pub fn focus_ring(node: NodeBuild<'_>, focused: ReadSignal<bool>) -> NodeBuild<'
         }))
 }
 
-/// Fade `node` while `disabled`.
-pub fn fade_disabled(node: NodeBuild<'_>, disabled: Signal<bool>) -> NodeBuild<'_> {
+/// Fade `node` while `disabled`, and mark it [disabled](AxStyled::disabled).
+pub fn mark_disabled(node: NodeBuild<'_>, disabled: Signal<bool>) -> NodeBuild<'_> {
     node.opacity(Signal::derive(
         move || if disabled.get() { 0.5 } else { 1.0 },
     ))
+    .disabled(disabled)
 }
 
 /// A component function building a view, called again each time a control

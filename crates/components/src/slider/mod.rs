@@ -20,7 +20,7 @@ use ui_events::keyboard::{Key, NamedKey};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Track, fade_disabled, focus_ring, interaction},
+    common::{Track, mark_disabled, focus_ring, interaction},
 };
 
 const HEIGHT: f64 = 20.0;
@@ -79,13 +79,19 @@ pub fn slider<'a>(
         ))
     };
 
-    let node = node.role(accesskit::Role::Slider);
+    let key_step = step.unwrap_or(range / 100.0);
+    let node = node
+        .role(accesskit::Role::Slider)
+        .numeric_value(model)
+        .min_numeric_value(min)
+        .max_numeric_value(max)
+        .numeric_value_step(key_step)
+        .numeric_value_jump(key_step * 10.0);
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = focus_ring(node, state.focused);
-    let node = fade_disabled(node, disabled);
+    let node = mark_disabled(node, disabled);
 
     let (down, moved, keys) = (model, model, model);
-    let key_step = step.unwrap_or(range / 100.0);
 
     let node = node
         .focusable(Signal::derive(move || !disabled.get()))

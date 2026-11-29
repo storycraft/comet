@@ -13,7 +13,7 @@ use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Track, activatable, emit, fade, fade_disabled, focus_ring, interaction},
+    common::{Track, activatable, emit, fade, mark_disabled, focus_ring, interaction},
 };
 
 /// A button showing an optional `icon` before its `label`, calling
@@ -43,7 +43,7 @@ pub fn button<'a>(
     let (node, state) = interaction(node, Track::ALL);
     let node = activatable(node, disabled, move |cx, event| emit(&on_click, cx, event));
     let node = focus_ring(node, state.focused);
-    let node = fade_disabled(node, disabled);
+    let node = mark_disabled(node, disabled);
 
     let (fill, hover, press) = (
         palette::ACCENT,

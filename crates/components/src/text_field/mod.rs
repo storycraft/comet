@@ -33,7 +33,7 @@ use reactive_graph::{
 use ui_events::keyboard::{Key, Modifiers, NamedKey};
 
 use crate::common::{
-    Track, emit, fade, fade_disabled, focus_ring, interaction, keep,
+    Track, emit, fade, mark_disabled, focus_ring, interaction, keep,
     palette::{self, solid},
 };
 
@@ -161,10 +161,14 @@ pub fn text_field<'a>(
         keep(effect);
     }
 
-    let node = node.role(accesskit::Role::TextInput);
+    let node = node.role(accesskit::Role::TextInput).value(text);
+    let node = match placeholder {
+        Some(placeholder) => node.placeholder(placeholder),
+        None => node,
+    };
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = focus_ring(node, state.focused);
-    let node = fade_disabled(node, disabled);
+    let node = mark_disabled(node, disabled);
 
     // Blinks while focused, shown at the start of each period.
     on_frame_while(state.focused, move |_, frame| {

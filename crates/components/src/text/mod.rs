@@ -50,6 +50,8 @@ impl TextStyle {
                 };
 
                 node.role(accesskit::Role::Heading)
+                    // Zero based.
+                    .level(usize::from(level.max(1) - 1))
                     .font_size(px(size))
                     .font_weight(parley::FontWeight::BOLD)
                     .line_height(em(1.25))

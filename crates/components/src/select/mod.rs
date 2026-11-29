@@ -26,7 +26,7 @@ use ui_events::{
 
 use crate::{
     common::{
-        Track, activatable, corner_mark, fade, fade_disabled, focus_ring, interaction,
+        Track, activatable, corner_mark, fade, mark_disabled, focus_ring, interaction,
         palette::{self, solid},
     },
     index::index,
@@ -112,12 +112,14 @@ where
         })
     };
 
-    let node = node.role(accesskit::Role::ComboBox);
+    let node = node
+        .role(accesskit::Role::ComboBox)
+        .value(Signal::derive(move || current.get().unwrap_or_default()));
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = activatable(node, disabled, move |_, _| {
         set_open.set(!open.get_untracked())
     });
-    let node = fade_disabled(node, disabled);
+    let node = mark_disabled(node, disabled);
 
     let keys = value;
     let node = node.on_key_down(move |cx, event| {

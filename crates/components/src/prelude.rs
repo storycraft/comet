@@ -1,5 +1,6 @@
 //! Every component, with the types of their arguments.
 
+pub use comet_accesskit::reactivity::AxStyled;
 pub use comet_shell::event::Handler;
 
 

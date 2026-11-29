@@ -18,7 +18,7 @@ use reactive_graph::{
 
 use crate::{
     common::palette::{self, solid},
-    common::{TRANSITION, Track, activatable, fade, fade_disabled, focus_ring, interaction},
+    common::{TRANSITION, Track, activatable, fade, mark_disabled, focus_ring, interaction},
 };
 
 const TRACK_WIDTH: f64 = 36.0;
@@ -47,12 +47,18 @@ pub fn switch<'a>(
 ) -> NodeKey {
     let node = cx.div();
     let value = checked;
-    let node = node.role(accesskit::Role::Switch);
+    // The label names the control.
+    let label = label.map(|label| cx.text_with(move || label.get()).build());
+    let node = node.role(accesskit::Role::Switch).checked(checked);
+    let node = match label {
+        Some(label) => node.labelled_by(label),
+        None => node,
+    };
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = activatable(node, disabled, {
         move |_, _| checked.set(!checked.get_untracked())
     });
-    let node = fade_disabled(node, disabled)
+    let node = mark_disabled(node, disabled)
         .display_outer(bx::DisplayOuter::Inline)
         .flex()
         .align_items(taffy::AlignItems::CENTER)
@@ -97,8 +103,7 @@ pub fn switch<'a>(
                 .build()
         });
 
-    style(node).children(move |cx| {
-        let label = label.map(|label| cx.text_with(move || label.get()).build());
+    style(node).children(move |_| {
         std::iter::once(track).chain(label)
     })
 }

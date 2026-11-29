@@ -38,12 +38,19 @@ pub fn progress_bar<'a>(
     #[builder(into)]
     value: Option<Signal<f64>>,
 ) -> NodeKey {
-    let node = cx.div();
+    let node = cx.div().role(accesskit::Role::ProgressIndicator);
+    // Unknown progress has no value.
+    let node = match value {
+        Some(value) => node
+            .numeric_value(value)
+            .min_numeric_value(0.0)
+            .max_numeric_value(1.0),
+        None => node,
+    };
     let fill = palette::ACCENT;
 
     style(
-        node.role(accesskit::Role::ProgressIndicator)
-            .size(size(auto(), px(HEIGHT)))
+        node.size(size(auto(), px(HEIGHT)))
             .border_radius(all(px(HEIGHT / 2.0)))
             .background(solid(palette::TRACK))
             .overflow(comet_geometry::Point::new(
