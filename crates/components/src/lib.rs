@@ -42,3 +42,6 @@
 
 pub mod common;
 pub mod prelude;
+
+#[cfg(feature = "text")]
+pub mod text;
