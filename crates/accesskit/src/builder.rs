@@ -9,7 +9,15 @@ use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Vec2};
 use parley::PositionedLayoutItem;
 
-use crate::{AxFlags, AxKey, AxNode, AxNodeKind, node_id, style::Role, tree::AxTree};
+use crate::{
+    AxFlags, AxKey, AxNode, AxNodeKind, node_id,
+    style::{
+        Checked, Description, Disabled, Label, LabelledBy, Level, MaxNumericValue,
+        MinNumericValue, NumericValue, NumericValueJump, NumericValueStep, Placeholder, Readonly,
+        Role, Value,
+    },
+    tree::AxTree,
+};
 
 /// Layout flags of an item whose node is resolved again:
 /// - [`DirtyFlags::NEED_LAYER`]: a paint property of the item changed, such
@@ -76,6 +84,8 @@ impl AxTreeBuilder {
     /// only through the text's node, always a
     /// [`Label`](accesskit::Role::Label): text nodes have no
     /// [`Role`](crate::style::Role) of their own.
+    /// The other [accessibility props](crate::style) of an item's node set
+    /// the matching properties of its node.
     ///
     /// An item with a box fragment has the box's border box as bounds, and
     /// the transform mapping the box into its parent node, from the
@@ -262,6 +272,7 @@ impl Sources<'_> {
             }
         };
         let mut node = accesskit::Node::new(role);
+        self.set_props(&mut node, tree, props);
 
         match (own, space) {
             (Some(own), space) => {
@@ -342,6 +353,61 @@ impl Sources<'_> {
         tree.set_node(key, node);
 
         Some(())
+    }
+
+    /// Set the properties of a node from the accessibility props of its UI
+    /// node, other than its [`Role`]. A [`LabelledBy`] node gets an
+    /// unresolved node in `tree` if it has none yet, listed and resolved
+    /// with its parent.
+    fn set_props(&self, node: &mut accesskit::Node, tree: &mut AxTree, props: Props<'_>) {
+        if let Some(Value(value)) = props.get_cloned() {
+            node.set_value(value);
+        }
+        if let Some(Description(description)) = props.get_cloned() {
+            node.set_description(description);
+        }
+        if let Some(Label(label)) = props.get_cloned() {
+            node.set_label(label);
+        }
+        if let Some(LabelledBy(label)) = props.get_cloned()
+            && let Some(item) = self.inputs.item_for_node(label)
+        {
+            node.set_labelled_by(vec![node_id(tree.item_node_or_insert(item))]);
+        }
+        if let Some(Checked(checked)) = props.get_cloned() {
+            node.set_toggled(if checked {
+                accesskit::Toggled::True
+            } else {
+                accesskit::Toggled::False
+            });
+        }
+        if let Some(Placeholder(placeholder)) = props.get_cloned() {
+            node.set_placeholder(placeholder);
+        }
+        if let Some(NumericValue(value)) = props.get_cloned() {
+            node.set_numeric_value(value);
+        }
+        if let Some(MinNumericValue(value)) = props.get_cloned() {
+            node.set_min_numeric_value(value);
+        }
+        if let Some(MaxNumericValue(value)) = props.get_cloned() {
+            node.set_max_numeric_value(value);
+        }
+        if let Some(NumericValueStep(value)) = props.get_cloned() {
+            node.set_numeric_value_step(value);
+        }
+        if let Some(NumericValueJump(value)) = props.get_cloned() {
+            node.set_numeric_value_jump(value);
+        }
+        if let Some(Level(level)) = props.get_cloned() {
+            node.set_level(level);
+        }
+        if let Some(Disabled(true)) = props.get_cloned() {
+            node.set_disabled();
+        }
+        if let Some(Readonly(true)) = props.get_cloned() {
+            node.set_read_only();
+        }
     }
 
     /// Set the clip and scroll of the node of `item`, generating the box

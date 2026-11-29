@@ -1,6 +1,14 @@
 use accesskit::{NodeId, Role as AxRole};
 use comet_accesskit::{
-    AxKey, AxNodeKind, ax_key, builder::AxTreeBuilder, node_id, style::Role, tree::AxTree,
+    AxKey, AxNodeKind, ax_key,
+    builder::AxTreeBuilder,
+    node_id,
+    style::{
+        Checked, Description, Disabled, Label, LabelledBy, Level, MaxNumericValue,
+        MinNumericValue, NumericValue, NumericValueJump, NumericValueStep, Placeholder, Readonly,
+        Role, Value,
+    },
+    tree::AxTree,
 };
 use comet_content::manager::ContentManager;
 use comet_geometry::{AutoValue, Point, Rect, Size, StyleUnit};
@@ -476,6 +484,71 @@ fn roles_default_by_node_kind() {
     for run in h.runs(text) {
         assert_eq!(h.node(run).role(), AxRole::TextRun);
     }
+}
+
+#[test]
+fn props_set_node_properties() {
+    let mut h = Harness::default();
+    let (root, card, text) = sample(&mut h.ui);
+    let input = h.ui.create(
+        Node::Box,
+        (
+            Value("typed".into()),
+            Placeholder("Type here".into()),
+            Description("Your name".into()),
+            LabelledBy(text),
+            Readonly(true),
+        ),
+    );
+    let slider = h.ui.create(
+        Node::Box,
+        (
+            Label("Volume".into()),
+            NumericValue(0.4),
+            MinNumericValue(0.0),
+            MaxNumericValue(1.0),
+            NumericValueStep(0.05),
+            NumericValueJump(0.1),
+            Disabled(true),
+        ),
+    );
+    let checkbox = h.ui.create(Node::Box, (Checked(true), Disabled(false)));
+    h.ui.append(root, input);
+    h.ui.append(root, slider);
+    h.ui.append(root, checkbox);
+    h.ui.set_props(card, (Level(1),));
+    h.build(root);
+
+    let input = h.node(h.key(input));
+    assert_eq!(input.value(), Some("typed"));
+    assert_eq!(input.placeholder(), Some("Type here"));
+    assert_eq!(input.description(), Some("Your name"));
+    assert_eq!(input.labelled_by(), [node_id(h.key(text))]);
+    assert!(input.is_read_only());
+    assert!(!input.is_disabled());
+
+    let slider = h.node(h.key(slider));
+    assert_eq!(slider.label(), Some("Volume"));
+    assert_eq!(slider.numeric_value(), Some(0.4));
+    assert_eq!(slider.min_numeric_value(), Some(0.0));
+    assert_eq!(slider.max_numeric_value(), Some(1.0));
+    assert_eq!(slider.numeric_value_step(), Some(0.05));
+    assert_eq!(slider.numeric_value_jump(), Some(0.1));
+    assert!(slider.is_disabled());
+
+    let checkbox = h.node(h.key(checkbox));
+    assert_eq!(checkbox.toggled(), Some(accesskit::Toggled::True));
+    assert!(!checkbox.is_disabled());
+    assert_eq!(h.node(h.key(card)).level(), Some(1));
+
+    // Changed props are marked like roles.
+    h.ui.set_props(card, (Checked(false),));
+    h.a11y.mark_node(&h.inputs, card);
+    h.build(root);
+    assert_eq!(
+        h.node(h.key(card)).toggled(),
+        Some(accesskit::Toggled::False)
+    );
 }
 
 #[test]
