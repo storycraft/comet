@@ -11,7 +11,7 @@ use comet_shell::{
 use comet_tree::node::NodeKey;
 use kurbo::Affine;
 use reactive_graph::{
-    signal::signal,
+    signal::{RwSignal, signal},
     traits::{Get, GetUntracked, Set},
     wrappers::read::Signal,
 };
@@ -19,7 +19,7 @@ use ui_events::keyboard::{Key, NamedKey};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Model, Track, fade_disabled, focus_ring, interaction},
+    common::{Track, fade_disabled, focus_ring, interaction},
 };
 
 const HEIGHT: f64 = 20.0;
@@ -40,7 +40,7 @@ pub fn slider<'a>(
     style: impl for<'b> FnOnce(NodeBuild<'b>) -> NodeBuild<'b>,
     /// The value, starting at `min` by default.
     #[builder(into)]
-    value: Option<Model<f64>>,
+    value: Option<RwSignal<f64>>,
     #[builder(default = 0.0)] min: f64,
     #[builder(default = 1.0)] max: f64,
     /// Values are rounded to multiples of it from `min`.
@@ -50,7 +50,7 @@ pub fn slider<'a>(
     disabled: Signal<bool>,
 ) -> NodeKey {
     let node = cx.div();
-    let model = value.unwrap_or_else(|| Model::new(min));
+    let model = value.unwrap_or_else(|| RwSignal::new(min));
     let range = (max - min).max(f64::EPSILON);
     let snap = move |value: f64| {
         let value = value.clamp(min, max);
@@ -60,7 +60,7 @@ pub fn slider<'a>(
         }
     };
     let fraction = {
-        let value = model.signal();
+        let value = model;
         Signal::derive(move || ((value.get() - min) / range).clamp(0.0, 1.0))
     };
 
@@ -83,9 +83,7 @@ pub fn slider<'a>(
     let node = focus_ring(node, state.focused);
     let node = fade_disabled(node, disabled);
 
-    let down = model.clone();
-    let moved = model.clone();
-    let keys = model.clone();
+    let (down, moved, keys) = (model, model, model);
     let key_step = step.unwrap_or(range / 100.0);
 
     let node = node

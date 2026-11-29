@@ -2,7 +2,6 @@
 
 pub use comet_shell::event::Handler;
 
-pub use crate::common::Model;
 
 #[cfg(feature = "input")]
 pub use crate::button::button;

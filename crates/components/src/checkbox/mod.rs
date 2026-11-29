@@ -9,12 +9,16 @@ use comet_reactivity::{
     style::{FlexStyled, Styled},
 };
 use comet_tree::node::NodeKey;
-use reactive_graph::{traits::Get, wrappers::read::Signal};
+use reactive_graph::{
+    signal::RwSignal,
+    traits::{Get, GetUntracked, Set},
+    wrappers::read::Signal,
+};
 
 use crate::{
     common::palette::{self},
     common::{
-        Model, Track, activatable, fade, fade_disabled, focus_ring, interaction, own_content,
+        Track, activatable, fade, fade_disabled, focus_ring, interaction, own_content,
     },
 };
 
@@ -36,19 +40,18 @@ pub fn checkbox<'a>(
     #[builder(finish_fn)]
     style: impl for<'b> FnOnce(NodeBuild<'b>) -> NodeBuild<'b>,
     /// Whether it is checked, starting unchecked by default.
-    #[builder(into, default = Model::new(false))]
-    checked: Model<bool>,
+    #[builder(default = RwSignal::new(false))]
+    checked: RwSignal<bool>,
     #[builder(into)] label: Option<Signal<String>>,
     /// Ignore activations, faded.
     #[builder(into, default)]
     disabled: Signal<bool>,
 ) -> NodeKey {
     let node = cx.div();
-    let value = checked.signal();
+    let value = checked;
     let node = node.role(accesskit::Role::CheckBox);
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = activatable(node, disabled, {
-        let checked = checked.clone();
         move |_, _| checked.set(!checked.get_untracked())
     });
     let node = fade_disabled(node, disabled);

@@ -32,7 +32,7 @@ use reactive_graph::{
 use ui_events::keyboard::{Key, Modifiers, NamedKey};
 
 use crate::common::{
-    Model, Track, emit, fade, fade_disabled, focus_ring, interaction, keep,
+    Track, emit, fade, fade_disabled, focus_ring, interaction, keep,
     palette::{self, solid},
 };
 
@@ -53,8 +53,8 @@ pub fn text_field<'a>(
     #[builder(finish_fn)]
     style: impl for<'b> FnOnce(NodeBuild<'b>) -> NodeBuild<'b>,
     /// The text, starting empty by default.
-    #[builder(into, default = Model::new(String::new()))]
-    value: Model<String>,
+    #[builder(default = RwSignal::new(String::new()))]
+    value: RwSignal<String>,
     #[builder(into)] placeholder: Option<Signal<String>>,
     /// Ignore input, faded.
     #[builder(into, default)]
@@ -64,7 +64,7 @@ pub fn text_field<'a>(
 ) -> NodeKey {
     let node = cx.div();
     let window = use_window();
-    let text = value.signal();
+    let text = value;
 
     // The caret, a byte offset into the text, where the text is split.
     let caret = RwSignal::new(text.get_untracked().len());
@@ -165,7 +165,7 @@ pub fn text_field<'a>(
         set_blink.update(|blink| *blink = (*blink + frame.delta.as_secs_f64() / BLINK).fract())
     });
 
-    let model = value.clone();
+    let model = value;
     let node = node
         .focusable(Signal::derive(move || !disabled.get()))
         .cursor(AutoValue::Value(Some(CursorIcon::Text)))

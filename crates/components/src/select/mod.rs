@@ -14,7 +14,7 @@ use comet_shell::{
 };
 use comet_tree::node::NodeKey;
 use reactive_graph::{
-    signal::signal,
+    signal::{RwSignal, signal},
     traits::{Get, GetUntracked, Set},
     wrappers::read::Signal,
 };
@@ -25,7 +25,7 @@ use ui_events::{
 
 use crate::{
     common::{
-        Model, Track, activatable, corner_mark, fade, fade_disabled, focus_ring, interaction,
+        Track, activatable, corner_mark, fade, fade_disabled, focus_ring, interaction,
         palette::{self, solid},
     },
     index::index,
@@ -65,8 +65,7 @@ pub fn select<'a, T>(
     #[builder(finish_fn)]
     style: impl for<'b> FnOnce(NodeBuild<'b>) -> NodeBuild<'b>,
     /// The chosen value, `None` while none is.
-    #[builder(into)]
-    value: Model<Option<T>>,
+    value: RwSignal<Option<T>>,
     #[builder(into)] options: Signal<Vec<SelectOption<T>>>,
     /// Text shown while no option is chosen.
     #[builder(into, default = Signal::stored(String::new()))]
@@ -102,7 +101,6 @@ where
     });
 
     let current = {
-        let value = value.signal();
         Signal::derive(move || {
             let value = value.get();
             options
@@ -120,7 +118,7 @@ where
     });
     let node = fade_disabled(node, disabled);
 
-    let keys = value.clone();
+    let keys = value;
     let node = node.on_key_down(move |cx, event| {
         if disabled.get_untracked() {
             return;
@@ -218,7 +216,6 @@ where
         let list = show(cx)
             .when(open)
             .children(move |cx: &comet_reactivity::cx::UiCx| {
-                let value = value.clone();
                 cx.div()
                     .role(accesskit::Role::ListBox)
                     .position(taffy::Position::Absolute)
@@ -239,7 +236,7 @@ where
                                 move |cx: &comet_reactivity::cx::UiCx,
                                       option: SelectOption<T>,
                                       _| {
-                                    option_row(cx.div(), &value, option, set_open)
+                                    option_row(cx.div(), value, option, set_open)
                                 },
                             )
                             .build()
@@ -254,7 +251,7 @@ where
 /// The row of `option` in the list, choosing it when pressed.
 fn option_row<T>(
     node: NodeBuild<'_>,
-    value: &Model<Option<T>>,
+    value: RwSignal<Option<T>>,
     option: SelectOption<T>,
     set_open: reactive_graph::signal::WriteSignal<bool>,
 ) -> NodeKey
@@ -269,11 +266,9 @@ where
         },
     );
     let chosen = {
-        let value = value.signal();
         let option = option.value.clone();
         Signal::derive(move || value.get().as_ref() == Some(&option))
     };
-    let value = value.clone();
     let label = option.label.clone();
 
     node.role(accesskit::Role::ListBoxOption)

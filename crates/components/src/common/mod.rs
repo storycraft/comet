@@ -1,4 +1,4 @@
-//! Logic shared by the components: callbacks, two-way values, and the
+//! Logic shared by the components: callbacks and the
 //! interaction states of controls.
 
 use std::{fmt, rc::Rc, time::Duration};
@@ -22,7 +22,7 @@ use reactive_graph::{
     effect::RenderEffect,
     graph::untrack,
     owner::{Owner, StoredValue},
-    signal::{ReadSignal, RwSignal, signal},
+    signal::{ReadSignal, signal},
     traits::{Get, GetUntracked, Set},
     wrappers::read::Signal,
 };
@@ -37,77 +37,6 @@ use self::palette::solid;
 pub(crate) fn emit<E>(handler: &Option<Handler<E>>, cx: &mut EventCx, event: &E) {
     if let Some(handler) = handler {
         handler.call(cx, event);
-    }
-}
-
-/// A value a control shows and changes: its own state, a signal of the
-/// application, or a value the application controls.
-///
-/// Created from an [`RwSignal`], which the control reads and sets, with
-/// [`Model::new`] for state of the control itself, or with
-/// [`Model::controlled`] for a value the application sets itself when the
-/// control asks.
-pub struct Model<T: Send + Sync + 'static> {
-    value: Signal<T>,
-    set: Rc<dyn Fn(T)>,
-}
-
-impl<T: Clone + Send + Sync + 'static> Model<T> {
-    /// State of the control, starting at `initial`.
-    pub fn new(initial: T) -> Self {
-        RwSignal::new(initial).into()
-    }
-
-    /// A value read from `value`, which the control asks to change by
-    /// calling `set`.
-    pub fn controlled(value: impl Into<Signal<T>>, set: impl Fn(T) + 'static) -> Self {
-        Self {
-            value: value.into(),
-            set: Rc::new(set),
-        }
-    }
-
-    /// The current value, tracked.
-    pub fn get(&self) -> T {
-        self.value.get()
-    }
-
-    pub fn get_untracked(&self) -> T {
-        self.value.get_untracked()
-    }
-
-    /// Ask to change the value to `value`.
-    pub fn set(&self, value: T) {
-        (self.set)(value)
-    }
-
-    /// The value as a signal.
-    pub fn signal(&self) -> Signal<T> {
-        self.value
-    }
-}
-
-impl<T: Send + Sync> Clone for Model<T> {
-    fn clone(&self) -> Self {
-        Self {
-            value: self.value,
-            set: self.set.clone(),
-        }
-    }
-}
-
-impl<T: Clone + Send + Sync + 'static> From<RwSignal<T>> for Model<T> {
-    fn from(signal: RwSignal<T>) -> Self {
-        Self {
-            value: signal.into(),
-            set: Rc::new(move |value| signal.set(value)),
-        }
-    }
-}
-
-impl<T: Send + Sync> fmt::Debug for Model<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Model").finish_non_exhaustive()
     }
 }
 
