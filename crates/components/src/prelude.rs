@@ -10,6 +10,8 @@ pub use crate::button::button;
 pub use crate::checkbox::checkbox;
 #[cfg(feature = "input")]
 pub use crate::link::link;
+#[cfg(feature = "feedback")]
+pub use crate::progress::progress_bar;
 #[cfg(feature = "input")]
 pub use crate::slider::slider;
 #[cfg(feature = "input")]

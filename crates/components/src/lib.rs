@@ -58,3 +58,6 @@ pub mod slider;
 pub mod switch;
 #[cfg(feature = "input")]
 pub mod text_field;
+
+#[cfg(feature = "feedback")]
+pub mod progress;
