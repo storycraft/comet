@@ -61,6 +61,8 @@ pub mod text_field;
 
 #[cfg(feature = "media")]
 pub mod image;
+#[cfg(feature = "media")]
+pub mod svg;
 
 #[cfg(feature = "feedback")]
 pub mod progress;

@@ -20,6 +20,8 @@ pub use crate::scrollbar::{ScrollAxis, scroll_area, scrollbar};
 pub use crate::slider::slider;
 #[cfg(feature = "feedback")]
 pub use crate::spinner::spinner;
+#[cfg(feature = "media")]
+pub use crate::svg::{SvgSource, svg};
 #[cfg(feature = "input")]
 pub use crate::switch::switch;
 #[cfg(feature = "text")]
