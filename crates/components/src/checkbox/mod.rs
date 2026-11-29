@@ -11,8 +11,10 @@ use kurbo::Affine;
 use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
-    common::palette::{self, solid},
-    common::{Model, Track, activatable, corner_mark, fade_disabled, focus_ring, interaction},
+    common::palette::{self},
+    common::{
+        Model, Track, activatable, corner_mark, fade, fade_disabled, focus_ring, interaction,
+    },
 };
 
 /// Side of the box, in pixels.
@@ -67,20 +69,16 @@ pub fn checkbox<'a>(
         .size(size(px(BOX), px(BOX)))
         .border(all(px(1.5)))
         .border_radius(all(px(4)))
-        .border_fill(Signal::derive(move || {
-            solid(match (value.get(), state.hovered.get()) {
-                (true, false) => accent,
-                (true, true) => accent_hover,
-                (false, true) => border_hover,
-                (false, false) => border,
-            })
+        .border_fill(fade(move || match (value.get(), state.hovered.get()) {
+            (true, false) => accent,
+            (true, true) => accent_hover,
+            (false, true) => border_hover,
+            (false, false) => border,
         }))
-        .background(Signal::derive(move || {
-            solid(match (value.get(), state.hovered.get()) {
-                (true, false) => accent,
-                (true, true) => accent_hover,
-                (false, _) => surface,
-            })
+        .background(fade(move || match (value.get(), state.hovered.get()) {
+            (true, false) => accent,
+            (true, true) => accent_hover,
+            (false, _) => surface,
         }))
         .children(|cx| {
             // A check mark: an L turned by 45 degrees.

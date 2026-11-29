@@ -25,7 +25,7 @@ use ui_events::{
 
 use crate::{
     common::{
-        Model, Track, activatable, corner_mark, fade_disabled, focus_ring, interaction,
+        Model, Track, activatable, corner_mark, fade, fade_disabled, focus_ring, interaction,
         palette::{self, solid},
     },
     index::index,
@@ -179,12 +179,12 @@ where
             .padding(axis(px(8), px(12)))
             .border(all(px(1)))
             .border_radius(all(px(palette::RADIUS)))
-            .border_fill(Signal::derive(move || {
-                solid(if state.hovered.get() || open.get() {
+            .border_fill(fade(move || {
+                if state.hovered.get() || open.get() {
                     border_hover
                 } else {
                     border
-                })
+                }
             }))
             .background(solid(palette::SURFACE))
             .children(move |cx| {
@@ -286,14 +286,14 @@ where
                 parley::FontWeight::NORMAL
             }
         }))
-        .background(Signal::derive(move || {
-            solid(if state.hovered.get() {
+        .background(fade(move || {
+            if state.hovered.get() {
                 palette::SURFACE_PRESSED
             } else if chosen.get() {
                 palette::SURFACE_HOVER
             } else {
                 peniko::Color::TRANSPARENT
-            })
+            }
         }))
         .on_click(move |cx, _| {
             cx.stop_propagation();

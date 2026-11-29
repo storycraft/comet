@@ -32,6 +32,7 @@ comet-layout = { workspace = true }
 comet-paint = { workspace = true }
 comet-reactivity = { workspace = true }
 comet-shell = { workspace = true }
+comet-transition = { workspace = true }
 comet-tree = { workspace = true }
 
 accesskit = { workspace = true }

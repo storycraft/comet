@@ -32,7 +32,7 @@ use reactive_graph::{
 use ui_events::keyboard::{Key, Modifiers, NamedKey};
 
 use crate::common::{
-    Model, Track, emit, fade_disabled, focus_ring, interaction, keep,
+    Model, Track, emit, fade, fade_disabled, focus_ring, interaction, keep,
     palette::{self, solid},
 };
 
@@ -246,14 +246,14 @@ pub fn text_field<'a>(
         .border(all(px(1)))
         .border_radius(all(px(palette::RADIUS)))
         .background(solid(palette::SURFACE))
-        .border_fill(Signal::derive(move || {
-            solid(if state.focused.get() {
+        .border_fill(fade(move || {
+            if state.focused.get() {
                 accent
             } else if state.hovered.get() {
                 border_hover
             } else {
                 border
-            })
+            }
         }));
 
     style(node).children(move |cx| {

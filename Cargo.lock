@@ -782,6 +782,7 @@ dependencies = [
  "comet-paint",
  "comet-reactivity",
  "comet-shell",
+ "comet-transition",
  "comet-tree",
  "dpi",
  "kurbo",
@@ -931,6 +932,7 @@ dependencies = [
  "comet-layout",
  "comet-paint",
  "comet-reactivity",
+ "comet-transition",
  "comet-tree",
  "dpi",
  "futures",
@@ -947,6 +949,19 @@ name = "comet-slotmap-tree"
 version = "0.1.0"
 dependencies = [
  "slotmap",
+]
+
+[[package]]
+name = "comet-transition"
+version = "0.1.0"
+dependencies = [
+ "any_spawner",
+ "comet-reactivity",
+ "comet-shell",
+ "dpi",
+ "kurbo",
+ "peniko",
+ "reactive_graph",
 ]
 
 [[package]]

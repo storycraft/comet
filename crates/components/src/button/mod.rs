@@ -12,7 +12,7 @@ use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Track, activatable, emit, fade_disabled, focus_ring, interaction},
+    common::{Track, activatable, emit, fade, fade_disabled, focus_ring, interaction},
 };
 
 /// A button showing an optional `icon` before its `label`, calling
@@ -60,14 +60,14 @@ pub fn button<'a>(
             .border_radius(all(px(palette::RADIUS)))
             .color(AutoValue::Value(solid(palette::ON_ACCENT)))
             .font_weight(parley::FontWeight::SEMI_BOLD)
-            .background(Signal::derive(move || {
-                solid(if state.pressed.get() {
+            .background(fade(move || {
+                if state.pressed.get() {
                     press
                 } else if state.hovered.get() {
                     hover
                 } else {
                     fill
-                })
+                }
             })),
     )
     .children(move |cx| {

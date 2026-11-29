@@ -1,10 +1,10 @@
 //! Logic shared by the components: callbacks, two-way values, and the
 //! interaction states of controls.
 
-use std::{fmt, rc::Rc};
+use std::{fmt, rc::Rc, time::Duration};
 
 use comet_geometry::{AutoValue, unit::px};
-use comet_paint::style::UserSelect;
+use comet_paint::style::{Paint, UserSelect};
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::{FlexStyled, Styled},
@@ -13,13 +13,12 @@ use comet_reactivity::{
 use comet_shell::{
     cursor::CursorIcon,
     event::{ClickEvent, EventCx, Handler},
-    listeners::on_frame_while,
     style::InputStyled,
 };
+use comet_transition::{Transition, easing};
 use comet_tree::node::NodeKey;
 use peniko::Color;
 use reactive_graph::{
-    computed::Memo,
     effect::RenderEffect,
     graph::untrack,
     owner::{Owner, StoredValue},
@@ -366,24 +365,13 @@ pub(crate) fn keep<T: 'static>(effect: RenderEffect<T>) {
     StoredValue::new_local(effect);
 }
 
-/// A value following `target` over `duration` seconds for a change of 1,
-/// moving at a constant speed, frame by frame.
-pub fn tween(target: Signal<f64>, duration: f64) -> ReadSignal<f64> {
-    let (value, set_value) = signal(target.get_untracked());
-    let moving = Memo::new(move |_| value.get() != target.get());
+/// How long interaction states take to change colours and positions.
+pub(crate) const TRANSITION: Duration = Duration::from_millis(120);
 
-    on_frame_while(moving, move |_, frame| {
-        let (from, to) = (value.get_untracked(), target.get_untracked());
-        let step = frame.delta.as_secs_f64() / duration.max(f64::EPSILON);
-        let next = if from < to {
-            (from + step).min(to)
-        } else {
-            (from - step).max(to)
-        };
-        set_value.set(next);
-    });
-
-    value
+/// A solid paint of `color`, fading to each new colour over [`TRANSITION`].
+pub(crate) fn fade(color: impl Fn() -> Color + Send + Sync + 'static) -> Signal<Paint> {
+    let color = Transition::new(Signal::derive(color), TRANSITION, easing::ease_out);
+    Signal::derive(move || solid(color.get()))
 }
 
 /// Add `content` to the contents of `cx`'s tree, removed once the current

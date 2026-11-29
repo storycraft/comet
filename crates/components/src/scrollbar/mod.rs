@@ -23,8 +23,8 @@ use reactive_graph::{
 };
 
 use crate::common::{
-    Track, interaction,
-    palette::{self, solid},
+    Track, fade, interaction,
+    palette::{self},
 };
 
 /// Thickness of scrollbars, in pixels.
@@ -199,12 +199,12 @@ pub fn scrollbar<'a>(
             .div()
             .position(taffy::Position::Absolute)
             .border_radius(all(px(THICKNESS / 2.0)))
-            .background(Signal::derive(move || {
-                solid(if hover.hovered.get() || drag.get().is_some() {
+            .background(fade(move || {
+                if hover.hovered.get() || drag.get().is_some() {
                     active
                 } else {
                     idle
-                })
+                }
             }));
         let placed = Signal::derive(move || {
             state.get().unwrap_or(Thumb {

@@ -6,22 +6,20 @@ use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::{FlexStyled, Styled},
 };
+use comet_transition::{Transition, easing};
 use comet_tree::node::NodeKey;
 use kurbo::Affine;
-use peniko::color::{AlphaColor, Srgb};
 use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Model, Track, activatable, fade_disabled, focus_ring, interaction, tween},
+    common::{Model, TRANSITION, Track, activatable, fade, fade_disabled, focus_ring, interaction},
 };
 
 const TRACK_WIDTH: f64 = 36.0;
 const TRACK_HEIGHT: f64 = 20.0;
 /// Gap between the thumb and the track's edges.
 const INSET: f64 = 2.0;
-/// Seconds the thumb takes to move across.
-const DURATION: f64 = 0.12;
 
 /// A switch on or off as `checked` says, its thumb sliding across the
 /// track, followed by an optional `label`. Clicking it, or Enter or Space
@@ -57,9 +55,10 @@ pub fn switch<'a>(
         .gap(size(px(8), px(8)));
 
     // 0 while off, 1 while on, sliding between.
-    let progress = tween(
+    let progress = Transition::new(
         Signal::derive(move || if value.get() { 1.0 } else { 0.0 }),
-        DURATION,
+        TRANSITION,
+        easing::ease_in_out,
     );
     let (off, on, hover, knob) = (
         palette::TRACK,
@@ -73,9 +72,10 @@ pub fn switch<'a>(
         .flex_shrink(0.0)
         .size(size(px(TRACK_WIDTH), px(TRACK_HEIGHT)))
         .border_radius(all(px(TRACK_HEIGHT / 2.0)))
-        .background(Signal::derive(move || {
-            let on = if state.hovered.get() { hover } else { on };
-            solid(mix(off, on, progress.get()))
+        .background(fade(move || match (value.get(), state.hovered.get()) {
+            (true, true) => hover,
+            (true, false) => on,
+            (false, _) => off,
         }))
         .children(|cx| {
             let side = TRACK_HEIGHT - INSET * 2.0;
@@ -97,9 +97,4 @@ pub fn switch<'a>(
         let label = label.map(|label| cx.text_with(move || label.get()).build());
         std::iter::once(track).chain(label)
     })
-}
-
-/// `from` blended towards `to` by `amount`, from 0 to 1.
-pub(crate) fn mix(from: AlphaColor<Srgb>, to: AlphaColor<Srgb>, amount: f64) -> AlphaColor<Srgb> {
-    from.lerp(to, amount.clamp(0.0, 1.0) as f32, Default::default())
 }

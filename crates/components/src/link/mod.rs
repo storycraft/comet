@@ -11,8 +11,8 @@ use comet_tree::node::NodeKey;
 use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
-    common::palette::{self, solid},
-    common::{Track, activatable, emit, focus_ring, interaction},
+    common::palette::{self},
+    common::{Track, activatable, emit, fade, focus_ring, interaction},
 };
 
 /// An inline link showing `text`, tinted while hovered, calling
@@ -40,16 +40,17 @@ pub fn link<'a>(
 
     style(
         node.display_outer(bx::DisplayOuter::Inline)
-            .color(Signal::derive(move || {
-                AutoValue::Value(solid(if state.hovered.get() { hover } else { color }))
-            }))
+            .color({
+                let fill = fade(move || if state.hovered.get() { hover } else { color });
+                Signal::derive(move || AutoValue::Value(fill.get()))
+            })
             .border_radius(all(px(3)))
-            .background(Signal::derive(move || {
-                solid(if state.hovered.get() {
+            .background(fade(move || {
+                if state.hovered.get() {
                     palette::LINK_TINT
                 } else {
                     peniko::Color::TRANSPARENT
-                })
+                }
             })),
     )
     .children(move |cx| cx.text_with(move || text.get()).build())

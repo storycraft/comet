@@ -14,6 +14,7 @@ comet-layout.workspace = true
 comet-paint.workspace = true
 comet-reactivity.workspace = true
 comet-tree.workspace = true
+comet-transition.workspace = true
 
 accesskit = { workspace = true }
 anyrender = { workspace = true }

@@ -1,0 +1,18 @@
+[package]
+name = "comet-transition"
+description = "Easing functions and transitioning signals for comet"
+version = { workspace = true }
+edition = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[dependencies]
+kurbo = { workspace = true }
+peniko = { workspace = true }
+reactive_graph = { workspace = true }
+
+[dev-dependencies]
+comet-reactivity = { workspace = true }
+comet-shell = { workspace = true }
+any_spawner = "0.3.0"
+dpi = "0.1.2"

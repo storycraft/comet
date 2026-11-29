@@ -14,17 +14,20 @@ pub mod text;
 mod viewport;
 
 use core::iter::successors;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use accesskit::{Action, ActionRequest, TreeUpdate};
 use comet_geometry::AutoValue;
 use comet_reactivity::cx::UiCx;
+use comet_transition::TransitionContext;
 use comet_tree::{node::NodeKey, style::StyleProp};
 use dpi::PhysicalSize;
 use kurbo::Size;
 use reactive_graph::{
-    owner::{Owner, provide_context},
-    traits::{GetUntracked, Notify},
+    effect::RenderEffect,
+    owner::{Owner, StoredValue, provide_context},
+    signal::{Trigger, WriteSignal, signal},
+    traits::{GetUntracked, Notify, Set, Track},
 };
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 
@@ -38,7 +41,10 @@ use self::{
 use comet_paint::selection::Selection;
 
 use crate::{
-    cursor::CursorIcon, listeners::Listeners, measure::Measures, pipeline::Pipeline,
+    cursor::CursorIcon,
+    listeners::{Listeners, on_next_frame},
+    measure::Measures,
+    pipeline::Pipeline,
     runtime::UiRoot,
 };
 
@@ -60,6 +66,8 @@ pub struct Window {
     writers: StateWriters,
     listeners: Listeners,
     measures: Measures,
+    /// Sets the time of the current frame, for transitions.
+    frame: WriteSignal<Duration>,
     viewport: Viewport,
     pointer: PointerState,
     focus: FocusState,
@@ -78,15 +86,27 @@ impl Window {
     /// root of the layout.
     pub fn new(root: impl FnOnce(&UiCx) -> NodeKey) -> Self {
         let owner = Owner::new();
-        let (state, writers, listeners, measures) = owner.with(|| {
+        // Bindings made while providing the context need the executor.
+        crate::runtime::init_executor();
+        let (state, writers, listeners, measures, frame) = owner.with(|| {
             let (state, writers) = WindowState::new();
             let listeners = Listeners::new();
             let measures = Measures::new();
             provide_context(state.clone());
             provide_context(listeners);
             provide_context(measures);
+            // Transitions move on the window's frames.
+            let (time, frame) = signal(Duration::ZERO);
+            let request = Trigger::new();
+            provide_context(TransitionContext::new(time, request));
+            // A starting transition asks for a frame.
+            let effect = RenderEffect::new(move |_| {
+                request.track();
+                on_next_frame(|_| {});
+            });
+            StoredValue::new_local(effect);
 
-            (state, writers, listeners, measures)
+            (state, writers, listeners, measures, frame)
         });
         let ui = owner.with(|| UiRoot::new(root));
 
@@ -97,6 +117,7 @@ impl Window {
             writers,
             listeners,
             measures,
+            frame,
             viewport: Viewport::default(),
             pointer: PointerState::default(),
             focus: FocusState::default(),
@@ -245,7 +266,9 @@ impl Window {
 
         // Frame listeners set signals: run the bindings they woke before
         // laying out.
-        self.listeners.run_frame(self.start.elapsed());
+        let time = self.start.elapsed();
+        self.frame.set(time);
+        self.listeners.run_frame(time);
         self.ui.poll();
 
         let size = self.viewport.size();

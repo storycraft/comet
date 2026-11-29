@@ -23,6 +23,7 @@ comet-reactivity = { path = "./crates/reactivity" }
 comet-layout-flex = { path = "./crates/layout-flex" }
 comet-shell = { path = "./crates/shell" }
 comet-components = { path = "./crates/components" }
+comet-transition = { path = "./crates/transition" }
 
 accesskit = "0.25.2"
 anyrender = "0.15.0"
