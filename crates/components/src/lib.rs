@@ -61,3 +61,5 @@ pub mod text_field;
 
 #[cfg(feature = "feedback")]
 pub mod progress;
+#[cfg(feature = "feedback")]
+pub mod spinner;

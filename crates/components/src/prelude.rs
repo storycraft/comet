@@ -14,6 +14,8 @@ pub use crate::link::link;
 pub use crate::progress::progress_bar;
 #[cfg(feature = "input")]
 pub use crate::slider::slider;
+#[cfg(feature = "feedback")]
+pub use crate::spinner::spinner;
 #[cfg(feature = "input")]
 pub use crate::switch::switch;
 #[cfg(feature = "text")]
