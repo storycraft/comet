@@ -37,7 +37,10 @@ use self::{
 };
 use comet_paint::selection::Selection;
 
-use crate::{cursor::CursorIcon, listeners::Listeners, pipeline::Pipeline, runtime::UiRoot};
+use crate::{
+    cursor::CursorIcon, listeners::Listeners, measure::Measures, pipeline::Pipeline,
+    runtime::UiRoot,
+};
 
 /// A window showing a UI built with [`comet_reactivity`], independent of the
 /// platform.
@@ -56,6 +59,7 @@ pub struct Window {
     state: WindowState,
     writers: StateWriters,
     listeners: Listeners,
+    measures: Measures,
     viewport: Viewport,
     pointer: PointerState,
     focus: FocusState,
@@ -74,13 +78,15 @@ impl Window {
     /// root of the layout.
     pub fn new(root: impl FnOnce(&UiCx) -> NodeKey) -> Self {
         let owner = Owner::new();
-        let (state, writers, listeners) = owner.with(|| {
+        let (state, writers, listeners, measures) = owner.with(|| {
             let (state, writers) = WindowState::new();
             let listeners = Listeners::new();
+            let measures = Measures::new();
             provide_context(state.clone());
             provide_context(listeners);
+            provide_context(measures);
 
-            (state, writers, listeners)
+            (state, writers, listeners, measures)
         });
         let ui = owner.with(|| UiRoot::new(root));
 
@@ -90,6 +96,7 @@ impl Window {
             state,
             writers,
             listeners,
+            measures,
             viewport: Viewport::default(),
             pointer: PointerState::default(),
             focus: FocusState::default(),
@@ -218,7 +225,10 @@ impl Window {
     /// Whether a frame should be drawn: the tree changed, something
     /// animates, or the window changed.
     pub fn needs_redraw(&self) -> bool {
-        self.redraw || !self.ui.tree().borrow().changes().is_empty() || self.listeners.animating()
+        self.redraw
+            || !self.ui.tree().borrow().changes().is_empty()
+            || self.listeners.animating()
+            || self.measures.pending()
     }
 
     /// Run the frame handlers, then lay out the UI at the current size.
@@ -254,6 +264,9 @@ impl Window {
         // is painted in the next frame, which the change requests.
         if laid_out {
             self.reveal_focus();
+            // Followers run with the next poll, and lay out again if they
+            // change the tree.
+            self.measures.update(&self.pipeline.trees);
         }
 
         laid_out

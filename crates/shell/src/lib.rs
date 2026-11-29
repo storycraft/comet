@@ -22,6 +22,7 @@
 pub mod cursor;
 pub mod event;
 pub mod listeners;
+pub mod measure;
 pub mod pipeline;
 pub mod runtime;
 pub mod style;
