@@ -1,5 +1,6 @@
 //! Checkboxes.
 
+use comet_content_svg::{SvgContent, usvg};
 use comet_geometry::unit::*;
 use comet_layout::style::bx;
 use comet_reactivity::{
@@ -7,18 +8,21 @@ use comet_reactivity::{
     style::{FlexStyled, Styled},
 };
 use comet_tree::node::NodeKey;
-use kurbo::Affine;
 use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
     common::palette::{self},
     common::{
-        Model, Track, activatable, corner_mark, fade, fade_disabled, focus_ring, interaction,
+        Model, Track, activatable, fade, fade_disabled, focus_ring, interaction, own_content,
     },
 };
 
 /// Side of the box, in pixels.
 const BOX: f64 = 18.0;
+/// Side of the check mark, in pixels.
+const MARK: f64 = 14.0;
+/// The check mark, stroked in [`palette::ON_ACCENT`].
+const CHECK_SVG: &[u8] = include_bytes!("check.svg");
 
 /// A box checked or not as `checked` says, followed by an optional
 /// `label`. Clicking it, or Enter or Space while focused, toggles it.
@@ -54,17 +58,21 @@ pub fn checkbox<'a>(
         .align_items(taffy::AlignItems::CENTER)
         .gap(size(px(8), px(8)));
 
-    let (accent, accent_hover, surface, border, border_hover, mark) = (
+    let (accent, accent_hover, surface, border, border_hover) = (
         palette::ACCENT,
         palette::ACCENT_HOVER,
         palette::SURFACE,
         palette::BORDER,
         palette::BORDER_HOVER,
-        palette::ON_ACCENT,
     );
+    let check = usvg::Tree::from_data(CHECK_SVG, &usvg::Options::default())
+        .expect("the check mark SVG parses");
+    let check = own_content(cx, SvgContent::new(check));
 
     let square = focus_ring(cx.div(), state.focused)
-        .position(taffy::Position::Relative)
+        .flex()
+        .align_items(taffy::AlignItems::CENTER)
+        .justify_content(taffy::JustifyContent::CENTER)
         .flex_shrink(0.0)
         .size(size(px(BOX), px(BOX)))
         .border(all(px(1.5)))
@@ -81,13 +89,12 @@ pub fn checkbox<'a>(
             (false, _) => surface,
         }))
         .children(|cx| {
-            // A check mark: an L turned by 45 degrees.
-            corner_mark(cx, (5.0, 9.0), 2.0, mark, |node| {
-                node.position(taffy::Position::Absolute)
-                    .inset(sides(px(1.5), auto(), auto(), px(5)))
-                    .transform(Affine::rotate(core::f64::consts::FRAC_PI_4))
-                    .opacity(Signal::derive(move || if value.get() { 1.0 } else { 0.0 }))
-            })
+            cx.div()
+                .display_inner(bx::DisplayInner::Content(check))
+                .flex_shrink(0.0)
+                .size(size(px(MARK), px(MARK)))
+                .opacity(Signal::derive(move || if value.get() { 1.0 } else { 0.0 }))
+                .build()
         });
 
     style(node).children(move |cx| {

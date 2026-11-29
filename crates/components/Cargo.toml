@@ -11,8 +11,9 @@ default = ["text", "input", "media", "feedback", "scroll", "flow"]
 # Pre-formatted text: headings, paragraphs, labels, captions and code.
 text = []
 # Interactive controls: button, link, text field, checkbox, switch, slider
-# and select. The select shows its options with the flow components.
-input = ["flow"]
+# and select. The select shows its options with the flow components, and the
+# checkbox draws its mark as an SVG.
+input = ["flow", "dep:comet-content-svg"]
 # Image and SVG content.
 media = ["dep:comet-content-image", "dep:comet-content-svg"]
 # Progress bar and spinner.
