@@ -1,0 +1,47 @@
+[package]
+name = "comet-components"
+description = "Basic UI components for comet"
+version = { workspace = true }
+edition = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[features]
+default = ["text", "input", "media", "feedback", "scroll", "flow"]
+# Pre-formatted text: headings, paragraphs, labels, captions and code.
+text = []
+# Interactive controls: button, link, text field, checkbox, switch, slider
+# and select. The select shows its options with the flow components.
+input = ["flow"]
+# Image and SVG content.
+media = ["dep:comet-content-image", "dep:comet-content-svg"]
+# Progress bar and spinner.
+feedback = []
+# Scrollbars and scroll areas.
+scroll = []
+# Control flow: dynamic, show and index.
+flow = []
+
+[dependencies]
+comet-accesskit = { workspace = true }
+comet-content = { workspace = true }
+comet-content-image = { workspace = true, optional = true }
+comet-content-svg = { workspace = true, optional = true }
+comet-geometry = { workspace = true }
+comet-layout = { workspace = true }
+comet-paint = { workspace = true }
+comet-reactivity = { workspace = true }
+comet-shell = { workspace = true }
+comet-tree = { workspace = true }
+
+accesskit = { workspace = true }
+bon = { workspace = true }
+kurbo = { workspace = true }
+parley = { workspace = true }
+peniko = { workspace = true }
+reactive_graph = { workspace = true }
+taffy = { workspace = true }
+ui-events = { workspace = true }
+
+[dev-dependencies]
+dpi = "0.1.2"

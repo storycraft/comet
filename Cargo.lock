@@ -863,6 +863,7 @@ dependencies = [
  "anyrender_vello_cpu",
  "anyrender_vello_gpu",
  "comet-accesskit",
+ "comet-components",
  "comet-content",
  "comet-content-image",
  "comet-content-svg",
@@ -903,6 +904,31 @@ dependencies = [
  "parley",
  "slotmap",
  "taffy",
+]
+
+[[package]]
+name = "comet-components"
+version = "0.1.0"
+dependencies = [
+ "accesskit",
+ "bon",
+ "comet-accesskit",
+ "comet-content",
+ "comet-content-image",
+ "comet-content-svg",
+ "comet-geometry",
+ "comet-layout",
+ "comet-paint",
+ "comet-reactivity",
+ "comet-shell",
+ "comet-tree",
+ "dpi",
+ "kurbo",
+ "parley",
+ "peniko",
+ "reactive_graph",
+ "taffy",
+ "ui-events",
 ]
 
 [[package]]
