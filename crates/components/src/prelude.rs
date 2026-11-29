@@ -8,6 +8,8 @@ pub use crate::common::Model;
 pub use crate::button::button;
 #[cfg(feature = "input")]
 pub use crate::checkbox::checkbox;
+#[cfg(feature = "flow")]
+pub use crate::dynamic::dynamic;
 #[cfg(feature = "media")]
 pub use crate::image::{ImageSource, image};
 #[cfg(feature = "input")]

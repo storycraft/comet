@@ -73,4 +73,6 @@ pub mod spinner;
 pub mod scrollbar;
 
 #[cfg(feature = "flow")]
+pub mod dynamic;
+#[cfg(feature = "flow")]
 pub mod show;
