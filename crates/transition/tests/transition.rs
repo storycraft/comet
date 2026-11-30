@@ -25,7 +25,7 @@ fn window(target: RwSignal<f64>, duration: Duration) -> (Window, Transition<f64>
                 .transform(Signal::derive(move || {
                     Affine::translate((transition.get(), 0.0))
                 }))
-                .build()
+                .append()
         }
     });
     window.resize(PhysicalSize::new(100, 100), 1.0);
