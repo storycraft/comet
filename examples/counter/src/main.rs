@@ -12,7 +12,6 @@ use comet::{
 use comet_geometry::{AutoValue, Point};
 use comet_paint::style::{Paint, UserSelect};
 use comet_shell::cursor::CursorIcon;
-use comet_tree::node::NodeKey;
 use kurbo::Affine;
 use peniko::Color;
 use taffy::{AlignItems, FlexDirection, JustifyContent};
@@ -24,47 +23,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// The counter in a scroll container filling the window, which scrolls
 /// when it overflows.
-fn app(cx: &UiCx) -> NodeKey {
-    cx.div()
+fn app(cx: &UiCx) {
+    let cx = &cx
+        .div()
         .size(size(vw(100), vh(100)))
         .overflow(Point::new(Overflow::Scroll, Overflow::Scroll))
-        .children(content)
+        .open();
+    content(cx);
 }
 
-fn content(cx: &UiCx) -> NodeKey {
+fn content(cx: &UiCx) {
     // A flex root shrinks to its content without a width; fill the window so
     // the halves below have a width to take.
-    cx.div()
+    let cx = &cx
+        .div()
         .role(Role::Main)
         .flex()
         .size(size(vw(100), auto()))
         .min_size(size(auto(), vh(100)))
         .background(Paint::Solid(Color::from_rgb8(239, 242, 247)))
         .color(AutoValue::Value(Paint::Solid(Color::from_rgb8(36, 46, 63))))
-        .children(|cx| [counter(cx), spinner(cx)])
+        .open();
+    counter(cx);
+    spinner(cx);
 }
 
-fn counter(cx: &UiCx) -> NodeKey {
+fn counter(cx: &UiCx) {
     let (count, set_count) = signal(0);
 
-    cx.div()
+    let cx = &cx
+        .div()
         .size(size(percent(50), auto()))
         .flex()
         .flex_direction(FlexDirection::Column)
         .align_items(AlignItems::CENTER)
         .justify_content(JustifyContent::CENTER)
         .gap(size(px(16), px(16)))
-        .children(|cx| {
-            [
-                // Text changes lay out again.
-                cx.text_with(move || format!("Clicked {} times", count.get()))
-                    .font_size(px(28))
-                    .build(),
-                button(cx, "Count up", move || {
-                    set_count.update(|count| *count += 1)
-                }),
-            ]
-        })
+        .open();
+    // Text changes lay out again.
+    cx.text_with(move || format!("Clicked {} times", count.get()))
+        .font_size(px(28))
+        .append();
+    button(cx, "Count up", move || {
+        set_count.update(|count| *count += 1)
+    });
 }
 
 /// Side of the spinning square.
@@ -72,7 +74,7 @@ const SPINNER_SIZE: f64 = 120.0;
 /// Turns per second, clockwise.
 const SPINNER_SPEED: f64 = 0.25;
 
-fn spinner(cx: &UiCx) -> NodeKey {
+fn spinner(cx: &UiCx) {
     let (turns, set_turns) = signal(0.0);
     on_frame(move |_, frame| {
         set_turns.update(|turns| *turns += frame.delta.as_secs_f64() * SPINNER_SPEED)
@@ -88,30 +90,31 @@ fn spinner(cx: &UiCx) -> NodeKey {
     });
 
     // The containing block of the square.
-    cx.div()
+    let cx = &cx
+        .div()
         .size(size(percent(50), auto()))
         .position(Position::Relative)
-        .children(|cx| {
-            cx.div()
-                .position(Position::Absolute)
-                .inset(sides(percent(50), auto(), auto(), percent(50)))
-                .size(size(px(SPINNER_SIZE), px(SPINNER_SIZE)))
-                .border_radius(all(px(24)))
-                .background(Paint::Solid(Color::from_rgb8(240, 128, 96)))
-                .transform(transform)
-                .build()
-        })
+        .open();
+    cx.div()
+        .position(Position::Absolute)
+        .inset(sides(percent(50), auto(), auto(), percent(50)))
+        .size(size(px(SPINNER_SIZE), px(SPINNER_SIZE)))
+        .border_radius(all(px(24)))
+        .background(Paint::Solid(Color::from_rgb8(240, 128, 96)))
+        .transform(transform)
+        .append();
 }
 
 /// A button whose fill follows the hover, with a ring while focused. Tab
 /// moves the focus to it, and Enter, when pressed, or Space, when released,
 /// clicks it. Fill and outline changes only repaint.
-fn button(cx: &UiCx, label: impl Into<Signal<String>>, on_click: impl Fn() + 'static) -> NodeKey {
+fn button(cx: &UiCx, label: impl Into<Signal<String>>, on_click: impl Fn() + 'static) {
     let (hovered, set_hovered) = signal(false);
     let (focused, set_focused) = signal(false);
     let on_click = Rc::new(on_click);
 
-    cx.div()
+    let cx = &cx
+        .div()
         .role(Role::Button)
         .focusable(true)
         .cursor(AutoValue::Value(Some(CursorIcon::Pointer)))
@@ -162,13 +165,12 @@ fn button(cx: &UiCx, label: impl Into<Signal<String>>, on_click: impl Fn() + 'st
         .on_focus(move |_, _| set_focused.set(true))
         .on_blur(move |_, _| set_focused.set(false))
         .on_hover(move |value| set_hovered.set(value))
-        .children(|cx| {
-            cx.text_with({
-                let label = label.into();
-                move || label.get()
-            })
-            .build()
-        })
+        .open();
+    cx.text_with({
+        let label = label.into();
+        move || label.get()
+    })
+    .append();
 }
 
 fn solid(color: Color) -> Paint {

@@ -1,86 +1,87 @@
 use comet::prelude::*;
 use comet_geometry::{AutoValue, Rect, StyleUnit};
 use comet_reactivity::cx::NodeBuild;
-use comet_tree::node::NodeKey;
 use peniko::Color;
 use taffy::Position;
 
 use super::{panel, solid};
 
-pub(super) fn showcase(cx: &UiCx) -> NodeKey {
-    panel(
+pub(super) fn showcase(cx: &UiCx) {
+    let cx = &panel(
         cx,
         "05 / Absolute positioning",
         Color::from_rgb8(236, 246, 250),
-        |cx| {
-            // Positioned boxes are containing blocks for their absolute
-            // descendants.
-            cx.div()
-                .position(Position::Relative)
-                .min_size(size(auto(), px(210)))
-                // Room above and below the flow for the corner tags.
-                .padding(axis(px(44), px(14)))
-                .background(solid(Color::WHITE))
-                .border_radius(all(px(10)))
-                .children(stage)
-        },
-    )
+    );
+    // Positioned boxes are containing blocks for their absolute
+    // descendants.
+    let cx = &cx
+        .div()
+        .position(Position::Relative)
+        .min_size(size(auto(), px(210)))
+        // Room above and below the flow for the corner tags.
+        .padding(axis(px(44), px(14)))
+        .background(solid(Color::WHITE))
+        .border_radius(all(px(10)))
+        .open();
+    stage(cx);
 }
 
-fn stage(cx: &UiCx) -> impl IntoView + use<> {
-    let intro = cx
-        .text(
+fn stage(cx: &UiCx) {
+    cx.text(
             "Absolute boxes leave the flow, so this text and the cards below are laid out as if the tags were not there.",
         )
-        .build();
+        .append();
 
     // A relative card anchors its own absolute badge.
-    let relative = card(cx, Color::from_rgb8(224, 233, 255))
-        .position(Position::Relative)
-        .children(|cx| {
-            [
-                cx.text("Relative card").build(),
-                tag(
-                    cx,
-                    Color::from_rgb8(229, 72, 77),
-                    sides(px(-8), px(-8), auto(), auto()),
-                )
-                .color(AutoValue::Value(solid(Color::WHITE)))
-                .border_radius(all(px(10)))
-                .children(|cx| cx.text("3").build()),
-            ]
-        });
+    {
+        let cx = &card(cx, Color::from_rgb8(224, 233, 255))
+            .position(Position::Relative)
+            .open();
+        cx.text("Relative card").append();
+        let cx = &tag(
+            cx,
+            Color::from_rgb8(229, 72, 77),
+            sides(px(-8), px(-8), auto(), auto()),
+        )
+        .color(AutoValue::Value(solid(Color::WHITE)))
+        .border_radius(all(px(10)))
+        .open();
+        cx.text("3").append();
+    }
 
     // A static card is not a containing block: its absolute child is placed
     // against the stage instead.
-    let fixed = card(cx, Color::from_rgb8(255, 236, 214))
-        .position(Position::Static)
-        .children(|cx| {
-            [
-                cx.text("Static card").build(),
-                tag(
-                    cx,
-                    Color::from_rgb8(255, 210, 160),
-                    sides(auto(), px(12), px(12), auto()),
-                )
-                .children(|cx| cx.text("declared in the static card").build()),
-            ]
-        });
+    {
+        let built = card(cx, Color::from_rgb8(255, 236, 214)).position(Position::Static);
+        let built_key = built.key();
+        let cx = &built.open();
+        cx.text("Static card").append();
+        let cx = &tag(
+            cx,
+            Color::from_rgb8(255, 210, 160),
+            sides(auto(), px(12), px(12), auto()),
+        )
+        .open();
+        cx.text("declared in the static card").append();
+        built_key
+    };
 
-    let top_right = tag(
+    tag(
         cx,
         Color::from_rgb8(198, 236, 220),
         sides(px(12), px(12), auto(), auto()),
     )
-    .children(|cx| cx.text("top 12 · right 12").build());
-    let bottom_left = tag(
+    .open()
+    .text("top 12 · right 12")
+    .append();
+
+    let cx = &tag(
         cx,
         Color::from_rgb8(226, 214, 250),
         sides(auto(), auto(), px(12), px(12)),
     )
-    .children(|cx| cx.text("bottom 12 · left 12").build());
-
-    [intro, relative, fixed, top_right, bottom_left]
+    .open();
+    cx.text("bottom 12 · left 12").append();
 }
 
 fn card(cx: &UiCx, color: Color) -> NodeBuild<'_> {
