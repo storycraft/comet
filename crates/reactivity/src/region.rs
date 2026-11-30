@@ -4,8 +4,8 @@
 //! [`NodeBuild::children`](crate::cx::NodeBuild::children) attaches them. A
 //! component replacing its nodes later, such as one showing a node only
 //! while a condition holds, needs a place among its siblings that stays put.
-//! A [`Region`] is that place: two invisible marker nodes, its start and its
-//! end, with the region's content between them.
+//! A [`Region`] is that place: two [marker](comet_tree::node::Node::Marker)
+//! nodes, its start and its end, with the region's content between them.
 //!
 //! The component returns [`Region::view`] holding the initial content, and
 //! later edits the content between the markers. Regions nest: a region
@@ -13,19 +13,17 @@
 
 use std::{cell::RefCell, rc::Weak};
 
-use comet_geometry::{AutoValue, Size, StyleUnit};
-use comet_paint::style::UserSelect;
 use comet_tree::node::NodeKey;
 
-use crate::{cx::UiCx, prop::PropHint, style::Styled, tree::UiTree, view::IntoView};
+use crate::{cx::UiCx, prop::PropHint, tree::UiTree, view::IntoView};
 
-/// A range of sibling nodes between two invisible marker nodes, whose
-/// content can be replaced once it is attached. Created with
-/// [`UiCx::region`].
+/// A range of sibling nodes between two marker nodes, whose content can be
+/// replaced once it is attached. Created with [`UiCx::region`].
 ///
-/// The markers are empty boxes taken out of flow, so they take no space,
-/// in a flow or in a container. Their content is whatever lies between
-/// them: nodes placed there by other means are part of it.
+/// The markers are [`Node::Marker`](comet_tree::node::Node::Marker) nodes,
+/// which are not laid out, so they take no space and are seen by no one.
+/// Their content is whatever lies between them: nodes placed there by other
+/// means are part of it.
 ///
 /// Edits need the markers attached to a parent, as the content is kept in
 /// the parent. Before then, such as while the component building the
@@ -41,22 +39,11 @@ impl UiCx {
     /// Build the markers of a new [`Region`].
     pub fn region(&self) -> Region {
         Region {
-            start: marker(self),
-            end: marker(self),
+            start: self.marker(),
+            end: self.marker(),
             tree: std::rc::Rc::downgrade(self.tree()),
         }
     }
-}
-
-/// An empty box out of flow.
-fn marker(cx: &UiCx) -> NodeKey {
-    let zero = AutoValue::Value(StyleUnit::Px(0.0));
-
-    cx.div()
-        .position(taffy::Position::Absolute)
-        .size(Size::new(zero, zero))
-        .selectable(AutoValue::Value(UserSelect::None))
-        .build()
 }
 
 impl Region {

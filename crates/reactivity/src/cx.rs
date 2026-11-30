@@ -76,6 +76,12 @@ impl UiCx {
         NodeBuild::new(self, Node::Box)
     }
 
+    /// Build a [marker](Node::Marker): a node marking a location among its
+    /// siblings, in no layout, paint or accessibility tree.
+    pub fn marker(&self) -> NodeKey {
+        NodeBuild::new(self, Node::Marker).build()
+    }
+
     /// Start building a text node with fixed content.
     pub fn text(&self, text: impl Into<String>) -> NodeBuild<'_> {
         let mut build = NodeBuild::new(self, Node::Text);
