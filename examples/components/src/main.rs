@@ -183,14 +183,14 @@ fn fields(cx: &UiCx) {
 
 fn feedback(cx: &UiCx) {
     let (progress, set_progress) = signal(0.0);
-    on_frame(move |_, frame| {
-        set_progress.update(|value| *value = (*value + frame.delta.as_secs_f64() * 0.2).fract())
-    });
 
     let cx = &card(cx, "Feedback");
-    progress_bar(cx)
+    let bar = progress_bar(cx)
         .value(progress)
         .build(|node| node.size(size(px(240), px(8))));
+    animate(cx, bar, move |delta| {
+        set_progress.update(|value| *value = (*value + delta.as_secs_f64() * 0.2).fract())
+    });
     progress_bar(cx).build(|node| node.size(size(px(240), px(8))));
     let cx = &row(cx).open();
     spinner(cx).build(|node| node);

@@ -20,7 +20,7 @@ use comet_reactivity::{
     style::Styled,
 };
 use comet_shell::{
-    cursor::CursorIcon, event::Handler, listeners::on_frame_while, style::InputStyled,
+    animation::animate_while, cursor::CursorIcon, event::Handler, style::InputStyled,
     window::state::use_window,
 };
 use comet_tree::node::NodeKey;
@@ -173,8 +173,8 @@ pub fn text_field<'a>(
     let node = mark_disabled(node, disabled);
 
     // Blinks while focused, shown at the start of each period.
-    on_frame_while(state.focused, move |_, frame| {
-        set_blink.update(|blink| *blink = (*blink + frame.delta.as_secs_f64() / BLINK).fract())
+    animate_while(cx, node.key(), state.focused, move |delta| {
+        set_blink.update(|blink| *blink = (*blink + delta.as_secs_f64() / BLINK).fract())
     });
 
     let model = value;

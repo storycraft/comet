@@ -1,4 +1,4 @@
-//! Window-wide input and frame listeners.
+//! Window-wide input listeners.
 //!
 //! A listener receives every event of its kind in the window, whatever node
 //! it targets. Each is stored in its own [`StoredValue`] under the owner
@@ -9,17 +9,14 @@
 //!
 //! Input listeners run around the dispatch to nodes: [`Phase::Capture`]
 //! listeners before the target's handlers, [`Phase::Bubble`] listeners after
-//! its ancestors' handlers, unless propagation was stopped. Frame listeners
-//! run before each frame is laid out.
+//! its ancestors' handlers, unless propagation was stopped.
 
-use core::{fmt, hash::Hash, time::Duration};
+use core::{fmt, hash::Hash};
 use std::{cell::RefCell, rc::Rc};
 
 use reactive_graph::{
-    effect::RenderEffect,
     owner::{LocalStorage, Owner, StoredValue, WeakOwner, use_context},
-    traits::{Dispose, Get, IsDisposed, UpdateValue, WithValue},
-    wrappers::read::Signal,
+    traits::{Dispose, IsDisposed, UpdateValue, WithValue},
 };
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 
@@ -55,9 +52,6 @@ struct Listener<E: 'static, C: 'static> {
 pub struct WindowListener<E: 'static, C: 'static = EventCx>(
     StoredValue<Listener<E, C>, LocalStorage>,
 );
-
-/// A registered frame listener.
-pub type FrameListener = WindowListener<FrameEvent, FrameCx>;
 
 impl<E: 'static, C: 'static> WindowListener<E, C> {
     #[track_caller]
@@ -145,45 +139,10 @@ impl<E, C> fmt::Debug for WindowListener<E, C> {
     }
 }
 
-/// A frame about to be laid out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FrameEvent {
-    /// Time of the frame, since the window opened.
-    pub time: Duration,
-    /// Time since the previous frame, or zero for the first frame after the
-    /// window stopped drawing frames for listeners.
-    pub delta: Duration,
-}
-
-/// Context of a frame listener's call.
-#[derive(Debug, Default)]
-pub struct FrameCx {
-    stop: bool,
-    request_frame: bool,
-}
-
-impl FrameCx {
-    /// Remove the running listener after this call.
-    pub fn stop(&mut self) {
-        self.stop = true;
-    }
-
-    /// Draw another frame, even if no frame listener remains.
-    pub fn request_frame(&mut self) {
-        self.request_frame = true;
-    }
-}
-
 #[derive(Default)]
 struct ListenerSet {
     pointer: Vec<WindowListener<PointerEvent>>,
     keyboard: Vec<WindowListener<KeyboardEvent>>,
-    frame: Vec<FrameListener>,
-    /// Whether a frame listener asked for another frame.
-    frame_requested: bool,
-    /// Time of the last frame drawn for listeners, while they keep asking
-    /// for frames.
-    last_frame: Option<Duration>,
 }
 
 /// The listeners of a window, provided as context to its components.
@@ -232,56 +191,6 @@ impl Listeners {
     pub fn keyboard(self, phase: Phase) -> Vec<WindowListener<KeyboardEvent>> {
         self.active(|set| &mut set.keyboard, Some(phase))
     }
-
-    /// Whether a frame should be drawn for the listeners.
-    pub fn animating(self) -> bool {
-        self.0
-            .try_with_value(|set| {
-                set.frame_requested || set.frame.iter().any(WindowListener::is_active)
-            })
-            .unwrap_or(false)
-    }
-
-    /// Run the frame listeners for a frame at `time`, since the window
-    /// opened.
-    pub fn run_frame(self, time: Duration) {
-        let listeners = self.active(|set| &mut set.frame, None);
-        let Some((requested, last)) = self
-            .0
-            .try_update_value(|set| (core::mem::take(&mut set.frame_requested), set.last_frame))
-        else {
-            return;
-        };
-
-        if listeners.is_empty() && !requested {
-            self.0.update_value(|set| set.last_frame = None);
-            return;
-        }
-
-        let event = FrameEvent {
-            time,
-            delta: last.map_or(Duration::ZERO, |last| time.saturating_sub(last)),
-        };
-        let mut request_frame = false;
-
-        for listener in listeners {
-            let mut cx = FrameCx::default();
-            listener.call(&mut cx, &event);
-            request_frame |= cx.request_frame;
-
-            if cx.stop {
-                listener.remove();
-            }
-        }
-
-        self.0
-            .update_value(|set| set.frame_requested |= request_frame);
-        // Frames continue from this one only if listeners still ask for
-        // them; otherwise the next one starts after an idle time.
-        let animating = self.animating();
-        self.0
-            .update_value(|set| set.last_frame = animating.then_some(time));
-    }
 }
 
 /// Listen to every pointer event of the current window, in `phase`.
@@ -308,55 +217,4 @@ pub fn on_window_key(
     let listeners = use_context::<Listeners>()?;
 
     Some(listeners.add(|set| &mut set.keyboard, WindowListener::new(phase, handler)))
-}
-
-/// Call `handler` before every frame of the current window. Frames are drawn
-/// continuously while it listens.
-///
-/// Stored under the current owner. `None` outside a window.
-#[track_caller]
-pub fn on_frame(handler: impl FnMut(&mut FrameCx, &FrameEvent) + 'static) -> Option<FrameListener> {
-    let listeners = use_context::<Listeners>()?;
-
-    Some(listeners.add(
-        |set| &mut set.frame,
-        WindowListener::new(Phase::Bubble, handler),
-    ))
-}
-
-/// Call `handler` once, before the next frame of the current window, which
-/// it requests.
-///
-/// Stored under the current owner. `None` outside a window.
-#[track_caller]
-pub fn on_next_frame(handler: impl FnOnce(&FrameEvent) + 'static) -> Option<FrameListener> {
-    let mut handler = Some(handler);
-
-    on_frame(move |cx, event| {
-        if let Some(handler) = handler.take() {
-            handler(event);
-        }
-        cx.stop();
-    })
-}
-
-/// Like [`on_frame`], but only while `active` is true, so frames stop once
-/// nothing animates.
-pub fn on_frame_while(
-    active: impl Into<Signal<bool>>,
-    handler: impl FnMut(&mut FrameCx, &FrameEvent) + 'static,
-) {
-    let active = active.into();
-    let handler = Rc::new(RefCell::new(handler));
-
-    // Each run cleans up the listener registered by the previous one, which
-    // belongs to the effect's owner.
-    let effect = RenderEffect::new(move |_| {
-        if active.get() {
-            let handler = handler.clone();
-            on_frame(move |cx, event| (handler.borrow_mut())(cx, event));
-        }
-    });
-    // Kept until the owner is cleaned up.
-    StoredValue::new_local(effect);
 }

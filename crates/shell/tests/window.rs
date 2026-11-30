@@ -11,7 +11,10 @@ use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::{style::InputStyled, window::Window};
 use comet_tree::node::NodeKey;
 use dpi::{PhysicalPosition, PhysicalSize};
-use reactive_graph::traits::{GetUntracked, Set};
+use reactive_graph::{
+    effect::RenderEffect,
+    traits::{GetUntracked, Set, Track},
+};
 use taffy::Overflow;
 use ui_events::{
     ScrollDelta,
@@ -23,6 +26,39 @@ use ui_events::{
 };
 
 type Log = Rc<RefCell<Vec<String>>>;
+
+/// Watches the redraw trigger of a window: whether it was notified since
+/// the last [`take`](Self::take), seen when the window is polled.
+struct Redraws {
+    notified: Rc<Cell<bool>>,
+    _effect: RenderEffect<()>,
+}
+
+impl Redraws {
+    fn new(window: &Window) -> Self {
+        let notified = Rc::new(Cell::new(false));
+        let trigger = window.redraw_trigger();
+        // The first run only subscribes.
+        let effect = RenderEffect::new({
+            let notified = notified.clone();
+            move |previous: Option<()>| {
+                trigger.track();
+                if previous.is_some() {
+                    notified.set(true);
+                }
+            }
+        });
+
+        Self {
+            notified,
+            _effect: effect,
+        }
+    }
+
+    fn take(&self) -> bool {
+        self.notified.replace(false)
+    }
+}
 
 const MOUSE: PointerInfo = PointerInfo {
     pointer_id: Some(PointerId::PRIMARY),
@@ -355,12 +391,14 @@ fn wheel_scrolls_the_innermost_scroll_container() {
     });
     open(&mut window);
     let scroller = top(&window);
+    let redraws = Redraws::new(&window);
 
     window.pointer_event(&PointerEvent::Scroll(PointerScrollEvent {
         pointer: MOUSE,
         delta: ScrollDelta::LineDelta(0.0, -1.0),
         state: state(10.0, 10.0),
     }));
+    window.poll();
 
     let top = window
         .ui()
@@ -370,7 +408,7 @@ fn wheel_scrolls_the_innermost_scroll_container() {
         .prop::<comet_paint::style::ScrollTop>(scroller)
         .map(|top| top.0);
     assert_eq!(top, Some(40.0), "one line down");
-    assert!(window.needs_redraw(), "the scroll asks for a frame");
+    assert!(redraws.take(), "the scroll asks for a frame");
 }
 
 #[test]
@@ -509,14 +547,19 @@ fn focus_before_the_first_layout_is_revealed_by_it() {
     window.state().focused_node.set(Some(last));
     window.poll();
     assert_eq!(window.focused(), Some(last));
-    open(&mut window);
+    let redraws = Redraws::new(&window);
+    window.resize(PhysicalSize::new(400, 300), 1.0);
+    window.poll();
+    redraws.take();
+    window.layout();
+    window.poll();
 
     assert_eq!(
         scroll_top(&window, top(&window)),
         150.0,
         "the last row ends at the bottom"
     );
-    assert!(window.needs_redraw(), "the scroll asks for a frame");
+    assert!(redraws.take(), "the scroll asks for a frame");
 }
 
 #[test]

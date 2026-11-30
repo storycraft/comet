@@ -10,8 +10,8 @@ use comet_tree::node::NodeKey;
 use kurbo::{Affine, Point, Size, Vec2};
 use reactive_graph::{
     owner::{LocalStorage, StoredValue, use_context},
-    signal::{ReadSignal, WriteSignal, signal},
-    traits::{GetUntracked, IsDisposed, Set, UpdateValue, WithValue},
+    signal::{ReadSignal, Trigger, WriteSignal, signal},
+    traits::{GetUntracked, IsDisposed, Notify, Set, UpdateValue},
 };
 
 use crate::pipeline::UiTrees;
@@ -48,9 +48,9 @@ struct Measured {
 #[derive(Default)]
 struct MeasureSet {
     measured: Vec<Measured>,
-    /// Whether nodes were measured since the last update, which a layout
-    /// should fill in.
-    pending: bool,
+    /// Notified when a node is measured, asking for a layout to fill it
+    /// in.
+    redraw: Option<Trigger>,
 }
 
 /// The measured nodes of a window, provided as context to its components.
@@ -58,20 +58,18 @@ struct MeasureSet {
 pub(crate) struct Measures(StoredValue<MeasureSet, LocalStorage>);
 
 impl Measures {
-    pub fn new() -> Self {
-        Self(StoredValue::new_local(MeasureSet::default()))
-    }
-
-    /// Whether nodes were measured since the last update.
-    pub fn pending(self) -> bool {
-        self.0.try_with_value(|set| set.pending).unwrap_or(false)
+    /// Measures notifying `redraw` when a node is measured.
+    pub fn new(redraw: Trigger) -> Self {
+        Self(StoredValue::new_local(MeasureSet {
+            redraw: Some(redraw),
+            ..MeasureSet::default()
+        }))
     }
 
     /// Update the metrics of every measured node from `trees`, after a
     /// layout. Signals of cleaned up owners are dropped.
     pub fn update(self, trees: &UiTrees) {
         let Some(changed) = self.0.try_update_value(|set| {
-            set.pending = false;
             let measured = &mut set.measured;
             measured.retain(|entry| !entry.set_metrics.is_disposed());
             measured
@@ -120,14 +118,17 @@ fn metrics(trees: &UiTrees, node: NodeKey) -> Option<BoxMetrics> {
 pub fn use_box_metrics(node: NodeKey) -> Option<ReadSignal<Option<BoxMetrics>>> {
     let measures = use_context::<Measures>()?;
     let (metrics, set_metrics) = signal(None);
-    measures.0.update_value(|set| {
+    let redraw = measures.0.try_update_value(|set| {
         set.measured.push(Measured {
             node,
             metrics,
             set_metrics,
         });
-        set.pending = true;
+        set.redraw
     });
+    if let Some(Some(redraw)) = redraw {
+        redraw.notify();
+    }
 
     Some(metrics)
 }

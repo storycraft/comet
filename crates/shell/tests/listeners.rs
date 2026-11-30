@@ -1,17 +1,15 @@
-//! Window-wide input and frame listeners of a headless window.
+//! Window-wide input listeners of a headless window.
 
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    thread,
-    time::Duration,
 };
 
 use comet_geometry::unit::*;
 use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::{
     event::Handler,
-    listeners::{Phase, WindowListener, on_frame, on_next_frame, on_window_key, on_window_pointer},
+    listeners::{Phase, WindowListener, on_window_key, on_window_pointer},
     style::{Focusable, OnKeyDown, OnPointerDown},
     window::Window,
 };
@@ -319,103 +317,4 @@ fn listeners_added_while_dispatching_get_later_events() {
         .cloned()
         .collect();
     assert_eq!(listeners, ["first", "first", "second"]);
-}
-
-#[test]
-fn frame_delta_is_zero_first_then_the_frame_interval() {
-    let deltas = Rc::new(RefCell::new(Vec::new()));
-    let mut window = Window::new({
-        let deltas = deltas.clone();
-        move |cx: &UiCx| {
-            on_frame(move |_, frame| deltas.borrow_mut().push(frame.delta));
-            cx.div().append()
-        }
-    });
-    open(&mut window);
-    thread::sleep(Duration::from_millis(5));
-    assert!(window.needs_redraw(), "animating");
-    window.layout();
-
-    let deltas = deltas.borrow();
-    assert_eq!(deltas.len(), 2, "one call per frame");
-    assert_eq!(deltas[0], Duration::ZERO, "zero on the first frame");
-    assert!(
-        deltas[1] >= Duration::from_millis(5),
-        "the time between frames"
-    );
-}
-
-#[test]
-fn stop_ends_the_frames() {
-    let calls = Rc::new(Cell::new(0));
-    let mut window = Window::new({
-        let calls = calls.clone();
-        move |cx: &UiCx| {
-            on_frame(move |cx, _| {
-                calls.set(calls.get() + 1);
-                if calls.get() == 2 {
-                    cx.stop();
-                }
-            });
-            cx.div().append()
-        }
-    });
-    open(&mut window);
-    window.layout();
-
-    assert_eq!(calls.get(), 2);
-    assert!(!window.needs_redraw(), "no frame without listeners");
-    window.layout();
-    assert_eq!(calls.get(), 2, "not called after stopping");
-}
-
-#[test]
-fn next_frame_runs_once_and_request_frame_asks_for_one_more() {
-    let log = Log::default();
-    let mut window = Window::new({
-        let log = log.clone();
-        move |cx: &UiCx| {
-            let next = log.clone();
-            on_next_frame(move |_| push(&next, "next"));
-            let request = log.clone();
-            on_frame(move |cx, _| {
-                push(&request, "request");
-                cx.request_frame();
-                cx.stop();
-            });
-            cx.div().append()
-        }
-    });
-    open(&mut window);
-
-    assert_eq!(*log.borrow(), ["next", "request"]);
-    assert!(window.needs_redraw(), "the requested frame");
-    window.layout();
-    assert!(!window.needs_redraw(), "only one frame was requested");
-    assert_eq!(log.borrow().len(), 2, "neither runs again");
-}
-
-#[test]
-fn frame_delta_restarts_after_idle() {
-    let delta = Rc::new(Cell::new(None));
-    let mut window = Window::new(|cx: &UiCx| {
-        on_next_frame(|_| {});
-        cx.div().append()
-    });
-    open(&mut window);
-    assert!(!window.needs_redraw(), "idle");
-    thread::sleep(Duration::from_millis(5));
-
-    window.owner().with({
-        let delta = delta.clone();
-        || on_next_frame(move |frame| delta.set(Some(frame.delta)))
-    });
-    assert!(window.needs_redraw(), "a new listener asks for a frame");
-    window.layout();
-
-    assert_eq!(
-        delta.get(),
-        Some(Duration::ZERO),
-        "no jump over the idle time"
-    );
 }

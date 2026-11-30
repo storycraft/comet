@@ -6,7 +6,7 @@ use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,
 };
-use comet_shell::listeners::on_frame;
+use comet_shell::animation::animate;
 use comet_tree::node::NodeKey;
 use reactive_graph::{
     signal::signal,
@@ -77,9 +77,8 @@ pub fn progress_bar<'a>(
         None => {
             // Runs from out of the left edge to out of the right one.
             let (phase, set_phase) = signal(0.0);
-            on_frame(move |_, frame| {
-                set_phase
-                    .update(|phase| *phase = (*phase + frame.delta.as_secs_f64() / PERIOD).fract())
+            animate(cx, bar.key(), move |delta| {
+                set_phase.update(|phase| *phase = (*phase + delta.as_secs_f64() / PERIOD).fract())
             });
 
             bar.size(size(percent(SEGMENT), auto()))

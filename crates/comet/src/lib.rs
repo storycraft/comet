@@ -19,7 +19,10 @@ use anyrender::WindowRenderer;
 use anyrender_vello_gpu::VelloGpuWindowRenderer;
 use comet_reactivity::cx::UiCx;
 use comet_shell::window::Window;
-use reactive_graph::{effect::RenderEffect, traits::Get};
+use reactive_graph::{
+    effect::RenderEffect,
+    traits::{Get, Track},
+};
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 use ui_events_winit::{WindowEventReducer, WindowEventTranslation};
 use winit::{
@@ -33,7 +36,8 @@ pub use accesskit;
 pub use comet_reactivity as reactivity;
 pub use comet_shell as shell;
 pub use comet_shell::{
-    listeners::{on_frame, on_frame_while, on_next_frame, on_window_key, on_window_pointer},
+    animation::{animate, animate_while},
+    listeners::{on_window_key, on_window_pointer},
     runtime::UiRoot,
     window::state::use_window,
 };
@@ -59,6 +63,7 @@ pub fn run<R>(
         reducer: WindowEventReducer::default(),
         win: None,
         cursor: None,
+        redraw: None,
         renderer: VelloGpuWindowRenderer::new(),
     })?)
 }
@@ -75,6 +80,9 @@ struct App {
     win: Option<Arc<WinitWindow>>,
     /// Shows the window's cursor signal over `win`, while it exists.
     cursor: Option<RenderEffect<()>>,
+    /// Asks `win` for a frame whenever the window's redraw trigger is
+    /// notified, while it exists.
+    redraw: Option<RenderEffect<()>>,
     renderer: VelloGpuWindowRenderer,
 }
 
@@ -107,8 +115,15 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
             let (win, cursor) = (win.clone(), self.window.state().cursor);
             move |_| cursor::set_cursor(&win, cursor.get())
         }));
+        // Runs once now, drawing the first frame.
+        self.redraw = Some(RenderEffect::new({
+            let (win, trigger) = (win.clone(), self.window.redraw_trigger());
+            move |_| {
+                trigger.track();
+                win.request_redraw();
+            }
+        }));
 
-        win.request_redraw();
         self.win = Some(win);
     }
 
@@ -117,6 +132,7 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
         self.adapter = None;
         self.window.set_accessibility(false);
         self.cursor = None;
+        self.redraw = None;
         self.win.take();
     }
 
@@ -174,7 +190,7 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
                 self.window.resize(win.inner_size(), *scale_factor);
             }
-            WindowEvent::RedrawRequested => self.redraw(&win),
+            WindowEvent::RedrawRequested => self.redraw(),
             WindowEvent::Focused(focused) => self.window.set_focused(*focused),
             WindowEvent::Occluded(occluded) => self.window.set_occluded(*occluded),
             WindowEvent::CloseRequested => {
@@ -190,16 +206,10 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
         }
     }
 
-    /// Run the bindings woken by this batch of events, then draw a frame if
-    /// the window needs one.
+    /// Run the bindings woken by this batch of events. Those asking for a
+    /// frame notify the window's redraw trigger, which requests one.
     fn about_to_wait(&mut self, _: &ActiveEventLoop) {
         self.window.poll();
-
-        if self.window.needs_redraw()
-            && let Some(win) = &self.win
-        {
-            win.request_redraw();
-        }
     }
 }
 
@@ -212,13 +222,10 @@ impl App {
         self.window.keyboard_event(event);
     }
 
-    fn redraw(&mut self, win: &WinitWindow) {
+    fn redraw(&mut self) {
+        // Animations moved by the layout ask for the next frame through the
+        // redraw trigger.
         let laid_out = self.window.layout();
-
-        // Keep drawing frames while anything animates.
-        if self.window.needs_redraw() {
-            win.request_redraw();
-        }
 
         if !laid_out || !self.renderer.is_active() {
             return;

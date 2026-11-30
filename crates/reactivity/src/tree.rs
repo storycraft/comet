@@ -1,5 +1,6 @@
 use comet_content::manager::ContentManager;
 use comet_tree::{node::NodeKey, ui::Ui};
+use reactive_graph::{signal::Trigger, traits::Notify};
 use rustc_hash::FxHashMap;
 
 use crate::prop::{PropHint, ReactiveProp};
@@ -24,6 +25,9 @@ pub struct UiTree {
     /// Flags of the nodes changed since the last
     /// [`take_changes`](Self::take_changes).
     changes: FxHashMap<NodeKey, PropHint>,
+    /// Notified when a change marks [`PropHint::RENDER`], so the consumer
+    /// paints again.
+    redraw: Option<Trigger>,
 }
 
 impl UiTree {
@@ -42,10 +46,31 @@ impl UiTree {
         self.changes.drain()
     }
 
-    /// Record `flags` for `node`, adding them to its earlier flags.
+    /// The trigger notified when a change asks for a repaint.
+    pub fn redraw_trigger(&self) -> Option<Trigger> {
+        self.redraw
+    }
+
+    /// Notify `trigger` whenever a change marks [`PropHint::RENDER`]: the
+    /// consumer tracks it to know when to paint again. `None` stops
+    /// notifying.
+    pub fn set_redraw_trigger(&mut self, trigger: Option<Trigger>) {
+        self.redraw = trigger;
+    }
+
+    /// Record `flags` for `node`, adding them to its earlier flags. Flags
+    /// with [`PropHint::RENDER`] notify the
+    /// [redraw trigger](Self::set_redraw_trigger).
     pub fn mark(&mut self, node: NodeKey, flags: PropHint) {
-        if !flags.is_empty() {
-            *self.changes.entry(node).or_default() |= flags;
+        if flags.is_empty() {
+            return;
+        }
+
+        *self.changes.entry(node).or_default() |= flags;
+        if flags.contains(PropHint::RENDER)
+            && let Some(redraw) = self.redraw
+        {
+            redraw.notify();
         }
     }
 

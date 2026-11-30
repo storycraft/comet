@@ -9,7 +9,7 @@ use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,
 };
-use comet_shell::listeners::on_frame;
+use comet_shell::animation::animate;
 use comet_tree::node::NodeKey;
 use kurbo::Affine;
 use reactive_graph::{
@@ -41,8 +41,8 @@ pub fn spinner<'a>(
 ) -> NodeKey {
     let node = cx.div();
     let (turns, set_turns) = signal(0.0);
-    on_frame(move |_, frame| {
-        set_turns.update(|turns| *turns = (*turns + frame.delta.as_secs_f64() * SPEED).fract())
+    animate(cx, node.key(), move |delta| {
+        set_turns.update(|turns| *turns = (*turns + delta.as_secs_f64() * SPEED).fract())
     });
     // Turned by whole steps, so the brightest dot moves from dot to dot.
     let step = Signal::derive(move || (turns.get() * DOTS as f64).floor() / DOTS as f64);

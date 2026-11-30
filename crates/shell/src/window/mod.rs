@@ -24,10 +24,9 @@ use comet_tree::{node::NodeKey, style::StyleProp};
 use dpi::PhysicalSize;
 use kurbo::Size;
 use reactive_graph::{
-    effect::RenderEffect,
-    owner::{Owner, StoredValue, provide_context},
+    owner::{Owner, provide_context},
     signal::{Trigger, WriteSignal, signal},
-    traits::{GetUntracked, Notify, Set, Track},
+    traits::{GetUntracked, Notify, Set},
 };
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 
@@ -41,21 +40,19 @@ use self::{
 use comet_paint::selection::Selection;
 
 use crate::{
-    cursor::CursorIcon,
-    listeners::{Listeners, on_next_frame},
-    measure::Measures,
-    pipeline::Pipeline,
-    runtime::UiRoot,
+    animation::FrameClock, cursor::CursorIcon, listeners::Listeners, measure::Measures,
+    pipeline::Pipeline, runtime::UiRoot,
 };
 
 /// A window showing a UI built with [`comet_reactivity`], independent of the
 /// platform.
 ///
 /// The platform layer feeds it input and window events, polls it after
-/// each batch of events, and draws a frame when it
-/// [needs one](Self::needs_redraw):
+/// each batch of events, draws the first frame, and draws another whenever
+/// its [redraw trigger](Self::redraw_trigger) is notified:
 ///
-/// 1. [`layout`](Self::layout), which runs the frame listeners first,
+/// 1. [`layout`](Self::layout), which moves animations to the frame's time
+///    first,
 /// 2. [`take_accessibility_update`](Self::take_accessibility_update) for the
 ///    platform's accessibility adapter,
 /// 3. [`paint`](Self::paint) into the platform's scene.
@@ -66,16 +63,16 @@ pub struct Window {
     writers: StateWriters,
     listeners: Listeners,
     measures: Measures,
-    /// Sets the time of the current frame, for transitions.
+    /// Sets the time of the current frame, for animations and transitions.
     frame: WriteSignal<Duration>,
+    /// Notified when the window expects to be painted again.
+    redraw_trigger: Trigger,
     viewport: Viewport,
     pointer: PointerState,
     focus: FocusState,
     selection: SelectionState,
     /// Origin of frame times.
     start: Instant,
-    /// Whether something not recorded in the tree needs a frame.
-    redraw: bool,
     /// Owns the window's context and signals. Dropped after the UI.
     owner: Owner,
 }
@@ -88,27 +85,27 @@ impl Window {
         let owner = Owner::new();
         // Bindings made while providing the context need the executor.
         crate::runtime::init_executor();
-        let (state, writers, listeners, measures, frame) = owner.with(|| {
+        let (state, writers, listeners, measures, frame, redraw_trigger) = owner.with(|| {
+            let redraw_trigger = Trigger::new();
             let (state, writers) = WindowState::new();
             let listeners = Listeners::new();
-            let measures = Measures::new();
+            let measures = Measures::new(redraw_trigger);
             provide_context(state.clone());
             provide_context(listeners);
             provide_context(measures);
-            // Transitions move on the window's frames.
+            // Animations and transitions move on the window's frames, and
+            // ask for the next one through the redraw trigger.
             let (time, frame) = signal(Duration::ZERO);
-            let request = Trigger::new();
-            provide_context(TransitionContext::new(time, request));
-            // A starting transition asks for a frame.
-            let effect = RenderEffect::new(move |_| {
-                request.track();
-                on_next_frame(|_| {});
-            });
-            StoredValue::new_local(effect);
+            provide_context(FrameClock(time));
+            provide_context(TransitionContext::new(time, redraw_trigger));
 
-            (state, writers, listeners, measures, frame)
+            (state, writers, listeners, measures, frame, redraw_trigger)
         });
         let ui = owner.with(|| UiRoot::new(root));
+        // Changes to paint ask for a frame.
+        ui.tree()
+            .borrow_mut()
+            .set_redraw_trigger(Some(redraw_trigger));
 
         Self {
             ui,
@@ -118,12 +115,12 @@ impl Window {
             listeners,
             measures,
             frame,
+            redraw_trigger,
             viewport: Viewport::default(),
             pointer: PointerState::default(),
             focus: FocusState::default(),
             selection: SelectionState::default(),
             start: Instant::now(),
-            redraw: true,
             owner,
         }
     }
@@ -143,6 +140,24 @@ impl Window {
 
     pub fn owner(&self) -> &Owner {
         &self.owner
+    }
+
+    /// Notified whenever the window expects to be painted again: a change
+    /// marked to be painted, such as one made by an animation or a
+    /// transition, or a change of the window itself. Track it, such as in an
+    /// effect, to ask the platform for a frame. Effects re-run when the
+    /// window is [polled](Self::poll), and during [`layout`](Self::layout),
+    /// where animations ask for the next frame.
+    ///
+    /// Notifications made before the platform tracks it are not replayed:
+    /// the platform draws the first frame on its own.
+    pub fn redraw_trigger(&self) -> Trigger {
+        self.redraw_trigger
+    }
+
+    /// Ask for a frame for a change not recorded in the tree.
+    pub(crate) fn request_redraw(&self) {
+        self.redraw_trigger.notify();
     }
 
     pub fn pipeline(&self) -> &Pipeline {
@@ -195,7 +210,7 @@ impl Window {
         update(state.physical_size, writers.physical_size, physical_size);
         update(state.scale_factor, writers.scale_factor, scale_factor);
         update(state.size, writers.size, self.viewport.size());
-        self.redraw = true;
+        self.request_redraw();
     }
 
     /// The window gained or lost keyboard focus.
@@ -206,7 +221,7 @@ impl Window {
     pub fn set_occluded(&mut self, occluded: bool) {
         update(self.state.occluded, self.writers.occluded, occluded);
         if !occluded {
-            self.redraw = true;
+            self.request_redraw();
         }
     }
 
@@ -241,7 +256,7 @@ impl Window {
         if let Some(node) = self.state.reveal.get_untracked() {
             self.state.reveal.set(None);
             self.focus.reveal = Some(node);
-            self.redraw = true;
+            self.request_redraw();
         }
         // Cursors bound to signals change without the pointer moving.
         self.update_cursor();
@@ -249,19 +264,10 @@ impl Window {
         self.ui.poll();
     }
 
-    /// Whether a frame should be drawn: the tree changed, something
-    /// animates, or the window changed.
-    pub fn needs_redraw(&self) -> bool {
-        self.redraw
-            || !self.ui.tree().borrow().changes().is_empty()
-            || self.listeners.animating()
-            || self.measures.pending()
-    }
-
-    /// Run the frame handlers, then lay out the UI at the current size.
-    /// Returns whether there is a layout to paint.
+    /// Move animations and transitions to the time of this frame, then lay
+    /// out the UI at the current size. Returns whether there is a layout to
+    /// paint.
     pub fn layout(&mut self) -> bool {
-        self.redraw = false;
         // This frame shows every change so far. Changes are taken even
         // without a frame, so they do not ask for one again.
         self.pipeline.take_changes(&mut self.ui.tree().borrow_mut());
@@ -270,11 +276,9 @@ impl Window {
             return false;
         }
 
-        // Frame listeners set signals: run the bindings they woke before
-        // laying out.
-        let time = self.start.elapsed();
-        self.frame.set(time);
-        self.listeners.run_frame(time);
+        // Animations set signals: run the bindings they woke before laying
+        // out. Animations mark their nodes again, asking for the next frame.
+        self.frame.set(self.start.elapsed());
         self.ui.poll();
 
         let size = self.viewport.size();
@@ -321,7 +325,9 @@ impl Window {
     /// the next frame, which it requests.
     pub fn set_accessibility(&mut self, active: bool) {
         self.pipeline.set_accessibility(active);
-        self.redraw |= active;
+        if active {
+            self.request_redraw();
+        }
     }
 
     /// The accessibility changes since the last update, with the focus.

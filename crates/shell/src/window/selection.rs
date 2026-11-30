@@ -31,7 +31,9 @@ impl Window {
     /// [`WindowState::selection`](super::WindowState::selection).
     pub(super) fn set_selection(&mut self, selection: Option<Selection>) {
         // The selection is painted with the layout.
-        self.redraw |= self.selection.current != selection;
+        if self.selection.current != selection {
+            self.request_redraw();
+        }
         self.selection.current = selection;
         self.pipeline.set_selection(selection);
         update_rw(self.state.selection, selection);

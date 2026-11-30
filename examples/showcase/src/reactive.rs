@@ -69,9 +69,6 @@ fn counter(cx: &UiCx) {
 fn spinner(cx: &UiCx) {
     let (playing, set_playing) = signal(true);
     let (turns, set_turns) = signal(0.0);
-    on_frame_while(playing, move |_, frame| {
-        set_turns.update(|turns| *turns += frame.delta.as_secs_f64() * SPINNER_SPEED)
-    });
 
     caption(cx, "Frames / a transform animated by a signal");
     let cx = &cx
@@ -93,7 +90,8 @@ fn spinner(cx: &UiCx) {
         .size(size(px(SPINNER_SIZE * 1.5), px(SPINNER_SIZE * 1.5)))
         .open();
     let half = SPINNER_SIZE / 2.0;
-    cx.div()
+    let square = cx
+        .div()
         .position(Position::Absolute)
         .inset(sides(percent(50), auto(), auto(), percent(50)))
         .size(size(px(SPINNER_SIZE), px(SPINNER_SIZE)))
@@ -106,6 +104,9 @@ fn spinner(cx: &UiCx) {
             Affine::translate((-half, -half)) * Affine::rotate(turns.get() * TAU)
         }))
         .append();
+    animate_while(cx, square, playing, move |delta| {
+        set_turns.update(|turns| *turns += delta.as_secs_f64() * SPINNER_SPEED)
+    });
 }
 
 fn caption(cx: &UiCx, label: &str) {

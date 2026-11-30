@@ -40,7 +40,9 @@ impl Window {
 
         let old = core::mem::replace(&mut self.focus.focused, node);
         // The accessibility tree reports the focus.
-        self.redraw |= self.pipeline.accessibility_active();
+        if self.pipeline.accessibility_active() {
+            self.request_redraw();
+        }
         self.focus.reveal = node;
         self.reveal_focus();
 

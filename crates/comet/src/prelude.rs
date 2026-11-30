@@ -12,11 +12,9 @@ pub use accesskit::Role;
 pub use comet_accesskit::reactivity::AxStyled;
 
 pub use comet_shell::{
+    animation::{animate, animate_while},
     event::{ClickEvent, EventCx, FocusEvent, Handler},
-    listeners::{
-        FrameCx, FrameEvent, FrameListener, Phase, WindowListener, on_frame, on_frame_while,
-        on_next_frame, on_window_key, on_window_pointer,
-    },
+    listeners::{Phase, WindowListener, on_window_key, on_window_pointer},
     style::*,
     window::state::{WindowState, use_window},
 };

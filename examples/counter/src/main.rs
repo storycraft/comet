@@ -76,9 +76,6 @@ const SPINNER_SPEED: f64 = 0.25;
 
 fn spinner(cx: &UiCx) {
     let (turns, set_turns) = signal(0.0);
-    on_frame(move |_, frame| {
-        set_turns.update(|turns| *turns += frame.delta.as_secs_f64() * SPINNER_SPEED)
-    });
 
     // Its own transform is pre-painted again every frame; nothing is laid
     // out again.
@@ -95,14 +92,18 @@ fn spinner(cx: &UiCx) {
         .size(size(percent(50), auto()))
         .position(Position::Relative)
         .open();
-    cx.div()
+    let square = cx
+        .div()
         .position(Position::Absolute)
         .inset(sides(percent(50), auto(), auto(), percent(50)))
         .size(size(px(SPINNER_SIZE), px(SPINNER_SIZE)))
         .border_radius(all(px(24)))
         .background(Paint::Solid(Color::from_rgb8(240, 128, 96)))
-        .transform(transform)
-        .append();
+        .transform(transform);
+    animate(cx, square.key(), move |delta| {
+        set_turns.update(|turns| *turns += delta.as_secs_f64() * SPINNER_SPEED)
+    });
+    square.append();
 }
 
 /// A button whose fill follows the hover, with a ring while focused. Tab
