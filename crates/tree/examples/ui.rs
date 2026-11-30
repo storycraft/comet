@@ -8,6 +8,7 @@ fn main() {
     let heading = ui.create(Node::Text, (Text("Welcome to Comet".into()),));
     let content = ui.create(Node::Box, ());
     let introduction = ui.create(Node::Text, (Text("A tree of boxes & text.".into()),));
+    let marker = ui.create(Node::Marker, ());
     let details = ui.create(Node::Box, ());
     let description = ui.create(Node::Text, (Text("<text> holds text content.".into()),));
     let footer = ui.create(Node::Text, (Text("Thanks for visiting!".into()),));
@@ -17,6 +18,7 @@ fn main() {
     ui.append(root, footer);
 
     ui.append(content, introduction);
+    ui.append(content, marker);
     ui.append(content, details);
     ui.append(details, description);
 
@@ -46,5 +48,6 @@ fn print_tree(ui: &Ui, key: NodeKey, depth: usize) {
 
             println!("{indent}{escaped}");
         }
+        Node::Marker => println!("{indent}<marker/>"),
     }
 }

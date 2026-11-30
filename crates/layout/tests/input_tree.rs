@@ -1036,3 +1036,53 @@ fn only_font_size_changes_mark_prepaint() {
     assert!(!flags2(&tree, &dirty, sized).contains(PRE_PAINT));
     assert!(child_flags(&tree, &dirty, root).contains(PRE_PAINT));
 }
+
+#[test]
+fn markers_generate_no_items() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let start = ui.create(Node::Marker, ());
+    let a = ui.create(Node::Box, ());
+    let end = ui.create(Node::Marker, ());
+    // Children of a marker are left out with it.
+    let hidden = ui.create(Node::Box, ());
+    ui.append(root, start);
+    ui.append(root, a);
+    ui.append(root, end);
+    ui.append(end, hidden);
+
+    let mut tree = LayoutInputTree::new();
+    let mut dirty = DirtyMap::new();
+    let mut builder = LayoutInputTreeBuilder::new();
+    let key = build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
+
+    let a_key = tree.item_for_node(a).unwrap();
+    assert_eq!(tree.items.children(key).collect::<Vec<_>>(), [a_key]);
+    for node in [start, end, hidden] {
+        assert_eq!(tree.item_for_node(node), None);
+    }
+
+    // Inserting a node between the markers, and another marker, when
+    // reconciling.
+    dirty.clear(&tree, key);
+    let b = ui.create(Node::Box, ());
+    let other = ui.create(Node::Marker, ());
+    ui.before(end, b);
+    ui.before(a, other);
+    dirty.mark(&tree, key, CHILDREN);
+    build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
+
+    let b_key = tree.item_for_node(b).unwrap();
+    assert_eq!(tree.items.children(key).collect::<Vec<_>>(), [a_key, b_key]);
+    assert_eq!(tree.item_for_node(other), None);
+    assert_fresh(&ui, root, &tree, key);
+
+    // A marker root has no item.
+    let lone = ui.create(Node::Marker, ());
+    let mut fresh = LayoutInputTree::new();
+    assert_eq!(
+        build(&mut builder, &ui, lone, &mut fresh, &mut DirtyMap::new()),
+        None
+    );
+    assert!(fresh.items.is_empty());
+}

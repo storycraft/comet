@@ -213,7 +213,8 @@ impl LayoutInputTreeBuilder {
     /// inheriting `parent_style`. Every descendant is marked
     /// [`DirtyFlags::NEED_FULL_LAYOUT`]; the root is left for the caller to
     /// mark once attached, so the mark reaches its ancestors. Returns its
-    /// root, or `None` if `node` is not in the UI.
+    /// root, or `None` if `node` is not in the UI or is a [`Node::Marker`],
+    /// which generates no item.
     fn build_subtree(
         &mut self,
         ui: &Ui,
@@ -223,7 +224,11 @@ impl LayoutInputTreeBuilder {
         parent_style: &Arc<TextStyle>,
         cx: &UnitResolveContext,
     ) -> Option<LayoutInputKey> {
-        let root = tree.add_item(new_item(node, ui.props(node)?, parent_style, cx));
+        let props = ui.props(node)?;
+        if props.kind() == Node::Marker {
+            return None;
+        }
+        let root = tree.add_item(new_item(node, props, parent_style, cx));
 
         self.subtree.clear();
         self.subtree.push((root, node));
@@ -239,6 +244,9 @@ impl LayoutInputTreeBuilder {
                 let Some(props) = ui.props(child) else {
                     continue;
                 };
+                if props.kind() == Node::Marker {
+                    continue;
+                }
                 let item = tree.add_item(new_item(child, props, &style, cx));
 
                 tree.items.append(key, item);
@@ -268,6 +276,7 @@ impl LayoutInputTreeBuilder {
     ///   marking the item [`DirtyFlags::NEED_FULL_LAYOUT`] when any is gone.
     ///   The whole subtree of each new child is built at once, every item
     ///   marked [`DirtyFlags::NEED_FULL_LAYOUT`], and attached.
+    ///   [`Node::Marker`] children, and their subtrees, get no items.
     ///
     /// Items whose text styles depend on the viewport are not resolved again
     /// when it changes; invalidate them with

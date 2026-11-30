@@ -10,6 +10,10 @@ pub enum Node {
     Box,
     /// Text
     Text,
+    /// Placeholder marking a location in the UI, such as where content is
+    /// inserted later. It generates no layout input item, so it, and any
+    /// children it has, are in no layout, paint or accessibility tree.
+    Marker,
 }
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
