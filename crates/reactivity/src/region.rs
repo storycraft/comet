@@ -1,33 +1,28 @@
 //! Ranges of sibling nodes whose content changes after they are built.
 //!
-//! Components build their nodes detached, and only learn their parent once
-//! [`NodeBuild::children`](crate::cx::NodeBuild::children) attaches them. A
-//! component replacing its nodes later, such as one showing a node only
+//! A component replacing its nodes later, such as one showing a node only
 //! while a condition holds, needs a place among its siblings that stays put.
 //! A [`Region`] is that place: two [marker](comet_tree::node::Node::Marker)
 //! nodes, its start and its end, with the region's content between them.
 //!
-//! The component returns [`Region::view`] holding the initial content, and
-//! later edits the content between the markers. Regions nest: a region
-//! inside the content of another one is removed with it.
+//! The markers are appended to the parent of the context building the
+//! region, and content is built into the region with [`Region::build`].
+//! Regions nest: a region inside the content of another one is removed with
+//! it.
 
 use std::{cell::RefCell, rc::Weak};
 
 use comet_tree::node::NodeKey;
 
-use crate::{cx::UiCx, prop::PropHint, tree::UiTree, view::IntoView};
+use crate::{cx::UiCx, tree::UiTree};
 
 /// A range of sibling nodes between two marker nodes, whose content can be
-/// replaced once it is attached. Created with [`UiCx::region`].
+/// replaced. Created with [`UiCx::region`].
 ///
 /// The markers are [`Node::Marker`](comet_tree::node::Node::Marker) nodes,
 /// which are not laid out, so they take no space and are seen by no one.
 /// Their content is whatever lies between them: nodes placed there by other
 /// means are part of it.
-///
-/// Edits need the markers attached to a parent, as the content is kept in
-/// the parent. Before then, such as while the component building the
-/// region still runs, only [`Self::view`] places content.
 #[derive(Clone)]
 pub struct Region {
     start: NodeKey,
@@ -36,11 +31,21 @@ pub struct Region {
 }
 
 impl UiCx {
-    /// Build the markers of a new [`Region`].
+    /// Append the markers of a new, empty [`Region`] to this context's
+    /// parent.
+    ///
+    /// # Panics
+    ///
+    /// If this context has no parent: the content of a region is kept in
+    /// the parent of its markers.
     pub fn region(&self) -> Region {
+        assert!(
+            self.parent().is_some(),
+            "a region needs a parent; build it inside a node"
+        );
         Region {
-            start: self.marker(),
-            end: self.marker(),
+            start: self.marker().append(),
+            end: self.marker().append(),
             tree: std::rc::Rc::downgrade(self.tree()),
         }
     }
@@ -57,23 +62,27 @@ impl Region {
         self.end
     }
 
-    /// The view of the region holding `content`: its start, the nodes of
-    /// `content` and its end, for the component to return.
-    pub fn view(&self, content: impl IntoView) -> Vec<NodeKey> {
-        let mut view = vec![self.start];
-        view.extend(content);
-        view.push(self.end);
-        view
+    /// Run `f` with a context like `cx` appending to a detached holder
+    /// node, then move the nodes it appended to the end of the region.
+    /// Returns what `f` returns.
+    ///
+    /// The holder is deleted afterwards: keep no context `f` got to append
+    /// more nodes later.
+    pub fn build<R>(&self, cx: &UiCx, f: impl FnOnce(&UiCx) -> R) -> R {
+        let holder = cx.div().build();
+        let value = f(&cx.within(holder));
+
+        self.with_tree(|tree| {
+            let nodes: Vec<NodeKey> = tree.ui.children(holder).collect();
+            for node in nodes {
+                tree.insert_before(self.end, node);
+            }
+            tree.ui.delete(holder);
+        });
+        value
     }
 
-    /// Whether the markers are attached to a parent, so the content can be
-    /// edited.
-    pub fn is_attached(&self) -> bool {
-        self.with_tree(|tree| tree.ui.parent(self.start).is_some())
-            .unwrap_or(false)
-    }
-
-    /// The nodes between the markers, in order. Empty while detached.
+    /// The nodes between the markers, in order.
     pub fn content(&self) -> Vec<NodeKey> {
         self.with_tree(|tree| self.content_in(tree))
             .unwrap_or_default()
@@ -116,72 +125,22 @@ impl Region {
         });
     }
 
-    /// Move the nodes of `content` to the end of the region, in order.
-    /// Returns `false`, attaching nothing, while the markers are detached.
-    pub fn push(&self, content: impl IntoView) -> bool {
-        // Borrowed for each node only, as the view may build nodes lazily.
-        let mut attached = true;
-        for node in content {
-            attached &= self
-                .with_tree(|tree| tree.insert_before(self.end, node))
-                .unwrap_or(false);
-        }
-        attached
-    }
-
-    /// Delete the content, then attach the nodes of `content` instead.
-    /// Returns `false` while the markers are detached.
-    pub fn replace(&self, content: impl IntoView) -> bool {
-        self.clear();
-        self.push(content)
+    /// Move the existing `nodes` to the end of the region, in order.
+    /// Returns whether every node was placed.
+    pub fn push(&self, nodes: impl IntoIterator<Item = NodeKey>) -> bool {
+        self.with_tree(|tree| {
+            let mut placed = true;
+            for node in nodes {
+                placed &= tree.insert_before(self.end, node);
+            }
+            placed
+        })
+        .unwrap_or(false)
     }
 
     fn with_tree<R>(&self, f: impl FnOnce(&mut UiTree) -> R) -> Option<R> {
         let tree = self.tree.upgrade()?;
         let mut tree = tree.try_borrow_mut().ok()?;
         Some(f(&mut tree))
-    }
-}
-
-impl UiTree {
-    /// Detach `node` from its parent without deleting it, recording the
-    /// change of the parent's children. Returns the old parent.
-    pub fn detach(&mut self, node: NodeKey) -> Option<NodeKey> {
-        let parent = self.ui.remove_parent(node)?;
-        self.mark(parent, PropHint::CHILDREN);
-        Some(parent)
-    }
-
-    /// Delete `node` and its subtree, recording the change of its parent's
-    /// children.
-    pub fn delete(&mut self, node: NodeKey) {
-        if let Some(parent) = self.ui.parent(node) {
-            self.mark(parent, PropHint::CHILDREN);
-        }
-        self.ui.delete(node);
-    }
-
-    /// Move `node` before the attached node `target`, recording the change
-    /// of the children of its old and new parents. Returns whether it was
-    /// moved.
-    pub fn insert_before(&mut self, target: NodeKey, node: NodeKey) -> bool {
-        let Some(parent) = self.ui.parent(target) else {
-            return false;
-        };
-        if self.ui.next_sibling(node) == Some(target) {
-            return true;
-        }
-
-        if let Some(old) = self.ui.before(target, node)
-            && old != parent
-        {
-            self.mark(old, PropHint::CHILDREN);
-        }
-        if self.ui.parent(node) != Some(parent) {
-            return false;
-        }
-
-        self.mark(parent, PropHint::CHILDREN);
-        true
     }
 }

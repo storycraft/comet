@@ -112,16 +112,16 @@ async fn builds_nodes_with_initial_values() {
         let cx = UiCx::new(tree.clone());
         let (size, _) = signal(12.0);
 
-        let root = cx.build(|cx| {
-            cx.div()
+        let root = cx.scope(|cx| {
+            let built = cx
+                .div()
                 .style((Padding(Rect::new_all(StyleUnit::Px(4.0))),))
-                .style_with(move || FontSize(StyleUnit::Px(size.get())))
-                .children(|cx| {
-                    [
-                        cx.text("a").build(),
-                        cx.text_with(|| "b".to_owned()).build(),
-                    ]
-                })
+                .style_with(move || FontSize(StyleUnit::Px(size.get())));
+            let built_key = built.key();
+            let cx = &built.open();
+            cx.text("a").append();
+            cx.text_with(|| "b".to_owned()).append();
+            built_key
         });
 
         let tree = tree.borrow();
@@ -156,17 +156,19 @@ async fn bindings_write_changes_and_mark_flags() {
         let (red, set_red) = signal(0u8);
 
         let mut text = None;
-        let root = cx.build(|cx| {
-            cx.div()
+        let root = cx.scope(|cx| {
+            let built = cx
+                .div()
                 .style_with(move || FontSize(StyleUnit::Px(size.get())))
-                .style_with(move || Padding(Rect::new_all(StyleUnit::Px(pad.get()))))
-                .children(|cx| {
-                    *text.insert(
-                        cx.text("text")
-                            .style_with(move || Background(paint(red.get())))
-                            .build(),
-                    )
-                })
+                .style_with(move || Padding(Rect::new_all(StyleUnit::Px(pad.get()))));
+            let built_key = built.key();
+            let cx = &built.open();
+            text = Some(
+                cx.text("text")
+                    .style_with(move || Background(paint(red.get())))
+                    .append(),
+            );
+            built_key
         });
         let text = text.unwrap();
 
@@ -216,14 +218,20 @@ async fn text_changes_relayout() {
         let (label, set_label) = signal("short".to_owned());
 
         let mut badge = None;
-        let root = cx.build(|cx| {
-            cx.div().children(|cx| {
-                *badge.insert(
-                    cx.div()
-                        .style((DisplayOuter::Inline, DisplayInner::FlowRoot))
-                        .children(|cx| cx.text_with(move || label.get()).build()),
-                )
-            })
+        let root = cx.scope(|cx| {
+            let built = cx.div();
+            let built_key = built.key();
+            let cx = &built.open();
+            badge = Some({
+                let built = cx
+                    .div()
+                    .style((DisplayOuter::Inline, DisplayInner::FlowRoot));
+                let built_key = built.key();
+                let cx = &built.open();
+                cx.text_with(move || label.get()).append();
+                built_key
+            });
+            built_key
         });
         let badge = badge.unwrap();
 
@@ -260,14 +268,14 @@ async fn helpers_bind_values_and_signals() {
         let (size, set_size) = signal(StyleUnit::Px(12.0));
         let gap = Size::new(StyleUnit::Px(4.0), StyleUnit::Px(4.0));
 
-        let root = cx.build(|cx| {
+        let root = cx.scope(|cx| {
             cx.div()
                 .flex()
                 .gap(gap)
                 .font_size(size)
                 .padding(axis(px(2), percent(50)))
                 .min_size(comet_geometry::unit::size(auto(), vh(100)))
-                .build()
+                .append()
         });
 
         let font_size = |tree: &UiTree| *tree.ui.prop::<FontSize>(root).unwrap();
@@ -304,10 +312,10 @@ async fn dropping_the_owner_stops_bindings() {
 
         let root = {
             let cx = UiCx::new(tree.clone());
-            cx.build(|cx| {
+            cx.scope(|cx| {
                 cx.div()
                     .style_with(move || FontSize(StyleUnit::Px(size.get())))
-                    .build()
+                    .append()
             })
         };
 
@@ -346,77 +354,89 @@ async fn unbuilt_nodes_are_released() {
 }
 
 #[tokio::test]
-async fn built_nodes_attach_only_through_children() {
+async fn nodes_attach_where_asked() {
     run(async || {
         let tree = shared();
         let cx = UiCx::new(tree.clone());
 
+        // Built detached.
         let a = cx.text("a").build();
-        let b = cx.text("b").build();
-        // Built nodes have no parent until returned to `children`.
         assert_eq!(tree.borrow().ui.parent(a), None);
 
-        let root = cx.div().children(|_| vec![b, a]);
+        let list = cx.div().open();
+        let root = list.parent().unwrap();
+        let c = list.text("c").append();
+        // Placed next to a sibling, or appended to a node built earlier.
+        list.before(c, a);
+        let b = list.text("b").after(a);
+        let e = cx.within(root).text("e").append();
+        let d = list.text("d").before(e);
 
         let tree = tree.borrow();
-        assert_eq!(tree.ui.children(root).collect::<Vec<_>>(), [b, a]);
-        assert_eq!(tree.ui.parent(a), Some(root));
+        assert_eq!(tree.ui.children(root).collect::<Vec<_>>(), [a, b, c, d, e]);
         assert_eq!(flags(&tree, root), PropHint::CHILDREN);
     })
     .await;
 }
 
 #[tokio::test]
-async fn lazy_views_build_while_attached() {
+async fn regions_replace_their_content_in_place() {
     run(async || {
         let tree = shared();
         let cx = UiCx::new(tree.clone());
 
-        let root = cx.div().children(|cx| {
-            let cx = cx.clone();
-            (0..3).map(move |i| cx.text(i.to_string()).build())
-        });
+        let list = cx.div().open();
+        let root = list.parent().unwrap();
+        list.text("first").append();
+        let region = list.region();
+        region.build(&list, |cx| cx.text("a").append());
+        list.text("last").append();
+        let texts = || {
+            let tree = tree.borrow();
+            tree.ui
+                .children(root)
+                .filter_map(|child| tree.ui.prop::<Text>(child).map(|text| text.0.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(texts(), ["first", "a", "last"]);
 
-        let tree = tree.borrow();
-        let texts: Vec<_> = tree
-            .ui
-            .children(root)
-            .map(|child| tree.ui.prop::<Text>(child).unwrap().0.clone())
-            .collect();
-        assert_eq!(texts, ["0", "1", "2"]);
+        region.clear();
+        region.build(&cx, |cx| {
+            cx.text("b").append();
+            cx.text("c").append();
+        });
+        assert_eq!(texts(), ["first", "b", "c", "last"]);
+
+        let taken = region.take();
+        assert_eq!(texts(), ["first", "last"]);
+        region.push(taken.into_iter().rev());
+        assert_eq!(texts(), ["first", "c", "b", "last"]);
     })
     .await;
 }
 
 #[tokio::test]
-async fn children_belong_to_a_child_owner() {
+async fn opened_nodes_keep_the_owner() {
     run(async || {
         let tree = shared();
         let cx = UiCx::new(tree.clone());
         let (size, set_size) = signal(12.0);
 
-        let mut text = None;
-        cx.div().children(|child| {
-            let parent = child.owner().parent().expect("child owner has a parent");
-            assert!(parent == *cx.owner());
-            assert!(*child.owner() != *cx.owner());
-
-            *text.insert(
-                child
-                    .text("text")
-                    .style_with(move || FontSize(StyleUnit::Px(size.get())))
-                    .build(),
-            )
-        });
-        let text = text.unwrap();
+        let child = cx.div().open();
+        assert!(*child.owner() == *cx.owner());
+        let text = child
+            .text("text")
+            .style_with(move || FontSize(StyleUnit::Px(size.get())))
+            .append();
+        drop(child);
         let font_size = || *tree.borrow().ui.prop::<FontSize>(text).unwrap();
 
-        // The child owner outlives `children`.
+        // The owner outlives the context.
         set_size.set(20.0);
         settle().await;
         assert_eq!(font_size(), FontSize(StyleUnit::Px(20.0)));
 
-        // And is cleaned up with its parent.
+        // And stops the bindings when cleaned up.
         cx.owner().cleanup();
         set_size.set(30.0);
         settle().await;
@@ -426,12 +446,12 @@ async fn children_belong_to_a_child_owner() {
 }
 
 #[tokio::test]
-async fn empty_views_mark_nothing() {
+async fn childless_nodes_mark_nothing() {
     run(async || {
         let tree = shared();
         let cx = UiCx::new(tree.clone());
 
-        let root = cx.build(|cx| cx.div().children(|_| None));
+        let root = cx.scope(|cx| cx.div().append());
 
         let tree = tree.borrow();
         assert_eq!(tree.ui.children(root).count(), 0);
@@ -454,7 +474,7 @@ async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
         let (position, set_position) = signal(taffy::Position::Relative);
         let (top, set_top) = signal(0.0);
 
-        let node = cx.build(|cx| {
+        let node = cx.scope(|cx| {
             cx.div()
                 .position(position)
                 .inset(Signal::derive(move || {
@@ -465,7 +485,7 @@ async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
                         AutoValue::Auto,
                     )
                 }))
-                .build()
+                .append()
         });
         tree.borrow_mut().take_changes().for_each(drop);
 

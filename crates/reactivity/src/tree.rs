@@ -49,6 +49,87 @@ impl UiTree {
         }
     }
 
+    /// Append `node` to `parent`, recording the change of the children of
+    /// its old and new parents. Returns whether it was appended.
+    pub fn append(&mut self, parent: NodeKey, node: NodeKey) -> bool {
+        if let Some(old) = self.ui.append(parent, node)
+            && old != parent
+        {
+            self.mark(old, PropHint::CHILDREN);
+        }
+        if self.ui.parent(node) != Some(parent) {
+            return false;
+        }
+
+        self.mark(parent, PropHint::CHILDREN);
+        true
+    }
+
+    /// Detach `node` from its parent without deleting it, recording the
+    /// change of the parent's children. Returns the old parent.
+    pub fn detach(&mut self, node: NodeKey) -> Option<NodeKey> {
+        let parent = self.ui.remove_parent(node)?;
+        self.mark(parent, PropHint::CHILDREN);
+        Some(parent)
+    }
+
+    /// Delete `node` and its subtree, recording the change of its parent's
+    /// children.
+    pub fn delete(&mut self, node: NodeKey) {
+        if let Some(parent) = self.ui.parent(node) {
+            self.mark(parent, PropHint::CHILDREN);
+        }
+        self.ui.delete(node);
+    }
+
+    /// Move `node` before the attached node `target`, recording the change
+    /// of the children of its old and new parents. Returns whether it was
+    /// moved.
+    pub fn insert_before(&mut self, target: NodeKey, node: NodeKey) -> bool {
+        let Some(parent) = self.ui.parent(target) else {
+            return false;
+        };
+        if self.ui.next_sibling(node) == Some(target) {
+            return true;
+        }
+
+        if let Some(old) = self.ui.before(target, node)
+            && old != parent
+        {
+            self.mark(old, PropHint::CHILDREN);
+        }
+        if self.ui.parent(node) != Some(parent) {
+            return false;
+        }
+
+        self.mark(parent, PropHint::CHILDREN);
+        true
+    }
+
+    /// Move `node` after the attached node `target`, recording the change
+    /// of the children of its old and new parents. Returns whether it was
+    /// moved.
+    pub fn insert_after(&mut self, target: NodeKey, node: NodeKey) -> bool {
+        let Some(parent) = self.ui.parent(target) else {
+            return false;
+        };
+        if self.ui.next_sibling(target) == Some(node) {
+            return true;
+        }
+
+        if let Some(old) = self.ui.after(target, node)
+            && old != parent
+        {
+            self.mark(old, PropHint::CHILDREN);
+        }
+        if self.ui.parent(node) != Some(parent) {
+            return false;
+        }
+
+        self.mark(parent, PropHint::CHILDREN);
+        true
+    }
+
     /// Set a prop of an existing node, recording the flags
     /// [`ReactiveProp::hint`] gives for `prop` and its current value, if any.
     /// Returns whether the prop changed: values equal to the current one and

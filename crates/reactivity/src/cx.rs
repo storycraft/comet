@@ -15,17 +15,17 @@ use reactive_graph::{
     owner::{Owner, StoredValue},
 };
 
-use crate::{
-    prop::{PropHint, ReactiveProp},
-    tree::UiTree,
-    view::IntoView,
-};
+use crate::{prop::ReactiveProp, tree::UiTree};
 
-/// Context for building nodes in a shared [`UiTree`].
+/// Context for building nodes in a shared [`UiTree`], below an optional
+/// parent node.
 ///
-/// Nodes built with it are not attached to any parent: components return
-/// them as a [`IntoView`], and [`NodeBuild::children`] appends the view returned
-/// by its closure to the node being built.
+/// Nodes are built detached with [`NodeBuild::build`], or attached as they
+/// are built with [`NodeBuild::append`], appending to the parent of the
+/// context, or [`NodeBuild::before`] and [`NodeBuild::after`], placing them
+/// next to a sibling. [`NodeBuild::open`] appends the node and returns a
+/// context whose parent it is, to build its children with. Existing nodes
+/// are attached with [`Self::append`], [`Self::before`] and [`Self::after`].
 ///
 /// Signals and bindings created through it belong to its [`Owner`], and stop
 /// once the last handle to that owner is dropped, so keep the root `UiCx`
@@ -35,16 +35,23 @@ use crate::{
 pub struct UiCx {
     tree: Rc<RefCell<UiTree>>,
     owner: Owner,
+    parent: Option<NodeKey>,
 }
 
 impl UiCx {
-    /// A context with a new [`Owner`], a child of the current one if any.
+    /// A context with a new [`Owner`], a child of the current one if any,
+    /// without a parent.
     pub fn new(tree: Rc<RefCell<UiTree>>) -> Self {
         Self::with_owner(tree, Owner::new())
     }
 
+    /// A context with `owner`, without a parent.
     pub fn with_owner(tree: Rc<RefCell<UiTree>>, owner: Owner) -> Self {
-        Self { tree, owner }
+        Self {
+            tree,
+            owner,
+            parent: None,
+        }
     }
 
     pub fn tree(&self) -> &Rc<RefCell<UiTree>> {
@@ -55,20 +62,39 @@ impl UiCx {
         &self.owner
     }
 
-    /// A context building in the same tree under a new child [`Owner`] of
-    /// this context's owner. The child owner lives as long as this owner,
-    /// and is cleaned up with it.
+    /// The node this context appends to, if any.
+    pub fn parent(&self) -> Option<NodeKey> {
+        self.parent
+    }
+
+    /// This context with `parent` as its parent instead, and the same
+    /// owner.
+    pub fn within(&self, parent: NodeKey) -> Self {
+        Self {
+            tree: self.tree.clone(),
+            owner: self.owner.clone(),
+            parent: Some(parent),
+        }
+    }
+
+    /// A context with the same parent under a new child [`Owner`] of this
+    /// context's owner. The child owner lives as long as this owner, and is
+    /// cleaned up with it.
     pub fn child(&self) -> Self {
         let owner = self.owner.child();
         // Owners hold their children weakly: the parent's arena keeps it.
         self.owner.with(|| StoredValue::new(owner.clone()));
 
-        Self::with_owner(self.tree.clone(), owner)
+        Self {
+            tree: self.tree.clone(),
+            owner,
+            parent: self.parent,
+        }
     }
 
-    /// Run a component under this context's owner.
-    pub fn build<V: IntoView>(&self, component: impl FnOnce(&UiCx) -> V) -> V {
-        self.owner.with(|| component(self))
+    /// Run `f` under this context's owner.
+    pub fn scope<R>(&self, f: impl FnOnce(&UiCx) -> R) -> R {
+        self.owner.with(|| f(self))
     }
 
     /// Start building a box node.
@@ -76,10 +102,10 @@ impl UiCx {
         NodeBuild::new(self, Node::Box)
     }
 
-    /// Build a [marker](Node::Marker): a node marking a location among its
-    /// siblings, in no layout, paint or accessibility tree.
-    pub fn marker(&self) -> NodeKey {
-        NodeBuild::new(self, Node::Marker).build()
+    /// Start building a [marker](Node::Marker): a node marking a location
+    /// among its siblings, in no layout, paint or accessibility tree.
+    pub fn marker(&self) -> NodeBuild<'_> {
+        NodeBuild::new(self, Node::Marker)
     }
 
     /// Start building a text node with fixed content.
@@ -93,12 +119,35 @@ impl UiCx {
     pub fn text_with(&self, text: impl Fn() -> String + 'static) -> NodeBuild<'_> {
         NodeBuild::new(self, Node::Text).style_with(move || Text(text()))
     }
+
+    /// Append the existing `node` to the parent of this context, moving it
+    /// from its old parent. Returns whether it was appended: not without a
+    /// parent.
+    pub fn append(&self, node: NodeKey) -> bool {
+        match self.parent {
+            Some(parent) => self.tree.borrow_mut().append(parent, node),
+            None => false,
+        }
+    }
+
+    /// Move the existing `node` right before `sibling`, among its siblings.
+    /// Returns whether it was moved: not while `sibling` has no parent.
+    pub fn before(&self, sibling: NodeKey, node: NodeKey) -> bool {
+        self.tree.borrow_mut().insert_before(sibling, node)
+    }
+
+    /// Move the existing `node` right after `sibling`, among its siblings.
+    /// Returns whether it was moved: not while `sibling` has no parent.
+    pub fn after(&self, sibling: NodeKey, node: NodeKey) -> bool {
+        self.tree.borrow_mut().insert_after(sibling, node)
+    }
 }
 
-/// A node being built. Created with [`UiCx::div`] or [`UiCx::text`] and
-/// finished with [`Self::build`], or with [`Self::children`] to build its
-/// children as well.
-#[must_use = "the node is only created by `build` or `children`"]
+/// A node being built. Created with [`UiCx::div`] or [`UiCx::text`], and
+/// created detached with [`Self::build`], attached with [`Self::append`],
+/// [`Self::before`] or [`Self::after`], or appended with [`Self::open`] to
+/// build its children as well.
+#[must_use = "the node is only created by `build`, `append`, `before`, `after` or `open`"]
 pub struct NodeBuild<'a> {
     cx: &'a UiCx,
     kind: Node,
@@ -163,43 +212,50 @@ impl<'a> NodeBuild<'a> {
         self
     }
 
-    /// Create the node, without a parent. Returns the node's key, a
-    /// [`IntoView`] of the node.
+    /// Create the node, without a parent. Returns the node's key.
     pub fn build(mut self) -> NodeKey {
         self.create()
     }
 
-    /// Create the node like [`Self::build`], then build its children with
-    /// `children` and append the nodes of the view it returns to the node,
-    /// in order. Nodes attached elsewhere are moved. Returns the node's key.
-    ///
-    /// `children` runs with a [child context](UiCx::child), so the signals
-    /// and bindings of the children belong to a child [`Owner`]. The view is
-    /// consumed under that owner too, so it may build nodes lazily.
-    pub fn children<V: IntoView>(mut self, children: impl FnOnce(&UiCx) -> V) -> NodeKey {
-        let key = self.create();
-        let cx = self.cx.child();
-
-        let attached = cx.owner.with(|| {
-            let mut attached = false;
-            for node in children(&cx) {
-                // Borrowed for each node only, as the view may build the
-                // next one while iterated.
-                let mut tree = cx.tree.borrow_mut();
-                if let Some(old) = tree.ui.append(key, node) {
-                    tree.mark(old, PropHint::CHILDREN);
-                }
-                attached = true;
-            }
-            attached
-        });
-
-        if attached {
-            // New children are built with the parent's children.
-            cx.tree.borrow_mut().mark(key, PropHint::CHILDREN);
-        }
-
+    /// Create the node and append it to the parent of its context, if any.
+    /// Returns the node's key.
+    pub fn append(self) -> NodeKey {
+        let cx = self.cx;
+        let key = self.build();
+        cx.append(key);
         key
+    }
+
+    /// Create the node right before `sibling`. Returns the node's key.
+    pub fn before(self, sibling: NodeKey) -> NodeKey {
+        let cx = self.cx;
+        let key = self.build();
+        cx.before(sibling, key);
+        key
+    }
+
+    /// Create the node right after `sibling`. Returns the node's key.
+    pub fn after(self, sibling: NodeKey) -> NodeKey {
+        let cx = self.cx;
+        let key = self.build();
+        cx.after(sibling, key);
+        key
+    }
+
+    /// Create the node like [`Self::append`], and return a context whose
+    /// parent it is, to build its children with after this call:
+    ///
+    /// ```ignore
+    /// let cx = &cx.div().flex().open();
+    /// cx.text("Name").append();
+    /// cx.text("Value").append();
+    /// ```
+    ///
+    /// The context keeps the [`Owner`] of the node's context, as the code
+    /// using it runs under the caller's current owner.
+    pub fn open(self) -> UiCx {
+        let cx = self.cx;
+        cx.within(self.append())
     }
 
     fn create(&mut self) -> NodeKey {

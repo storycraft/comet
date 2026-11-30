@@ -1,15 +1,14 @@
 //! Fine-grained reactive UI building on top of `reactive_graph`.
 //!
-//! Components are functions of a [`UiCx`] that build nodes once and return
-//! them as a [`IntoView`], unattached; [`NodeBuild::children`] attaches the view
-//! returned by its closure to its node. Props bound with
+//! Components are functions of a [`UiCx`] that build nodes once, appending
+//! them to the parent of the context; [`NodeBuild::open`] appends a node
+//! and returns a context to build its children with. Props bound with
 //! [`NodeBuild::style_with`] are written into the shared [`UiTree`] when the
 //! signals they read change, recording what the change invalidates for the
 //! application to take.
 //!
 //! [`UiCx`]: cx::UiCx
-//! [`IntoView`]: view::IntoView
-//! [`NodeBuild::children`]: cx::NodeBuild::children
+//! [`NodeBuild::open`]: cx::NodeBuild::open
 //! [`NodeBuild::style_with`]: cx::NodeBuild::style_with
 //! [`UiTree`]: tree::UiTree
 //!
@@ -23,4 +22,3 @@ pub mod prop;
 pub mod region;
 pub mod style;
 pub mod tree;
-pub mod view;

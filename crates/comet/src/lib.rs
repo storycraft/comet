@@ -19,7 +19,6 @@ use anyrender::WindowRenderer;
 use anyrender_vello_gpu::VelloGpuWindowRenderer;
 use comet_reactivity::cx::UiCx;
 use comet_shell::window::Window;
-use comet_tree::node::NodeKey;
 use reactive_graph::{effect::RenderEffect, traits::Get};
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 use ui_events_winit::{WindowEventReducer, WindowEventTranslation};
@@ -32,7 +31,6 @@ use winit::{
 
 pub use accesskit;
 pub use comet_reactivity as reactivity;
-pub use comet_reactivity::view::IntoView;
 pub use comet_shell as shell;
 pub use comet_shell::{
     listeners::{on_frame, on_frame_while, on_next_frame, on_window_key, on_window_pointer},
@@ -45,9 +43,9 @@ pub use winit;
 
 /// Build the UI with the `root` component and show it in a window opened with
 /// `attributes`, until the window is closed.
-pub fn run(
+pub fn run<R>(
     attributes: WindowAttributes,
-    root: impl FnOnce(&UiCx) -> NodeKey,
+    root: impl FnOnce(&UiCx) -> R,
 ) -> Result<(), Box<dyn Error>> {
     let window = Window::new(root);
     let event_loop = EventLoop::<accesskit_winit::Event>::with_user_event().build()?;
