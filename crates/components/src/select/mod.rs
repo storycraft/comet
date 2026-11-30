@@ -134,16 +134,7 @@ where
             }
             Key::Named(NamedKey::ArrowDown) => 1,
             Key::Named(NamedKey::ArrowUp) => -1,
-            // Enter and Space activate.
-            Key::Named(NamedKey::Enter) => {
-                cx.prevent_default();
-                set_open.set(!open.get_untracked());
-                return;
-            }
-            Key::Character(text) if text == " " => {
-                cx.prevent_default();
-                return;
-            }
+            // Enter and Space activate, toggling the popup.
             _ => return,
         };
         cx.prevent_default();

@@ -17,8 +17,8 @@
 //!
 //! A style bound to a signal by the component keeps following it: the
 //! closure replaces the initial value, but the component's binding writes
-//! again once its signal changes. Handlers set by the closure replace the
-//! component's handlers of the same kind, such as a click handler.
+//! again once its signal changes. Handlers set by the closure are added to
+//! the component's own, which run first.
 //!
 //! The control flow components, [`show`](show::show),
 //! [`dynamic`](dynamic::dynamic) and [`index`](index::index), change which

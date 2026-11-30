@@ -22,6 +22,7 @@ dpi = "0.1.2"
 kurbo = { workspace = true }
 parley = { workspace = true }
 peniko = { workspace = true }
+smallvec = { workspace = true }
 ui-events = { workspace = true, features = ["kurbo"] }
 
 any_spawner = "0.3.0"

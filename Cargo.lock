@@ -940,6 +940,7 @@ dependencies = [
  "parley",
  "peniko",
  "reactive_graph",
+ "smallvec",
  "taffy",
  "ui-events",
 ]

@@ -235,3 +235,23 @@ fn select_chooses_with_arrows() {
     named(&mut window, NamedKey::ArrowUp);
     assert_eq!(value.get_untracked(), Some(1));
 }
+
+#[test]
+fn select_toggles_once_with_enter() {
+    let (mut window, node) = focused(|cx| {
+        let node = select(cx)
+            .value(RwSignal::new(None::<u32>))
+            .options(vec![SelectOption::new(1, "One")])
+            .build(|node| node);
+        (node, node)
+    });
+    let children = |window: &Window| window.ui().tree().borrow().ui.children(node).count();
+    let closed = children(&window);
+
+    named(&mut window, NamedKey::Enter);
+    let open = children(&window);
+    assert!(open > closed, "Enter opens the popup");
+
+    named(&mut window, NamedKey::Enter);
+    assert_eq!(children(&window), closed, "Enter closes it again");
+}

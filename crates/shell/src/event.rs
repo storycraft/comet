@@ -1,10 +1,10 @@
 //! Input event handlers and their context.
 //!
 //! Handlers are registered as [style props](crate::styles) holding a
-//! [`Handler`]: a copyable handle to a closure stored under the current
-//! reactive owner, dropped once that owner is cleaned up. Handlers run on
-//! the event loop thread, without borrows of the tree, so they may set
-//! signals and build nodes.
+//! [`Handler`]: handles to listener closures, each stored under the reactive
+//! owner current when it was created and dropped once that owner is cleaned
+//! up. Handlers run on the event loop thread, without borrows of the tree,
+//! so they may set signals and build nodes.
 
 use core::fmt;
 
@@ -14,6 +14,7 @@ use reactive_graph::{
     owner::{LocalStorage, Owner, StoredValue, WeakOwner},
     traits::{IsDisposed, UpdateValue},
 };
+use smallvec::SmallVec;
 use ui_events::pointer::PointerButton;
 
 type HandlerFn<E> = dyn FnMut(&mut EventCx, &E);
@@ -25,52 +26,84 @@ struct HandlerInner<E: 'static> {
     owner: Option<WeakOwner>,
 }
 
-/// A handler of events `E`, stored under the owner current when it was
-/// created and dropped with it. It runs under that owner, so it can read
-/// its context.
+/// Listeners of events `E`, called in the order they were added.
 ///
-/// It is `Copy`, `Send` and `Sync`, so it can be held by style props, but
-/// the closure itself stays on the thread that created it. Handles are
+/// Each listener is stored under the owner current when it was created and
+/// dropped with it. It runs under that owner, so it can read its context.
+/// The default handler has no listeners.
+///
+/// It is `Send` and `Sync`, so it can be held by style props, but the
+/// closures themselves stay on the thread that created them. Listeners are
 /// equal only to themselves.
-pub struct Handler<E: 'static>(StoredValue<HandlerInner<E>, LocalStorage>);
+pub struct Handler<E: 'static>(SmallVec<[StoredValue<HandlerInner<E>, LocalStorage>; 2]>);
 
 impl<E: 'static> Handler<E> {
-    /// Store `handler` under the current owner.
+    /// A handler with the single listener `handler`, stored under the
+    /// current owner.
     #[track_caller]
     pub fn new(handler: impl FnMut(&mut EventCx, &E) + 'static) -> Self {
-        Self(StoredValue::new_local(HandlerInner {
+        let mut listeners = SmallVec::new();
+        listeners.push(StoredValue::new_local(HandlerInner {
             handler: Box::new(handler),
             owner: Owner::current().map(|owner| owner.downgrade()),
-        }))
+        }));
+        Self(listeners)
     }
 
-    /// Whether its owner was cleaned up, so it never runs again.
+    /// Whether it has no listeners.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Add the listeners of `other` after its own.
+    pub fn append(&mut self, other: Self) {
+        self.0.extend(other.0);
+    }
+
+    /// Whether every listener's owner was cleaned up, so none runs again.
+    /// True without listeners.
     pub fn is_disposed(&self) -> bool {
-        self.0.is_disposed()
+        self.0.iter().all(IsDisposed::is_disposed)
     }
 
-    /// Run the handler with `cx`, such as from another handler forwarding
-    /// its event. Returns `false` if it is disposed, or already running
-    /// further up the stack.
+    /// Run the listeners in order with `cx`, such as from another handler
+    /// forwarding its event. Returns whether any ran: listeners disposed, or
+    /// already running further up the stack, are skipped.
     pub fn call(&self, cx: &mut EventCx, event: &E) -> bool {
-        self.0
-            .try_update_value(
-                |inner| match inner.owner.as_ref().and_then(WeakOwner::upgrade) {
-                    Some(owner) => owner.with(|| (inner.handler)(cx, event)),
-                    None => (inner.handler)(cx, event),
-                },
-            )
-            .is_some()
+        let mut ran = false;
+        for listener in &self.0 {
+            ran |= listener
+                .try_update_value(
+                    |inner| match inner.owner.as_ref().and_then(WeakOwner::upgrade) {
+                        Some(owner) => owner.with(|| (inner.handler)(cx, event)),
+                        None => (inner.handler)(cx, event),
+                    },
+                )
+                .is_some();
+        }
+        ran
+    }
+}
+
+impl<E> Default for Handler<E> {
+    fn default() -> Self {
+        Self(SmallVec::new())
     }
 }
 
 impl<E> Clone for Handler<E> {
     fn clone(&self) -> Self {
-        *self
+        Self(self.0.clone())
     }
 }
 
-impl<E> Copy for Handler<E> {}
+impl<E> Extend<Handler<E>> for Handler<E> {
+    fn extend<I: IntoIterator<Item = Handler<E>>>(&mut self, iter: I) {
+        for handler in iter {
+            self.append(handler);
+        }
+    }
+}
 
 impl<E> PartialEq for Handler<E> {
     fn eq(&self, other: &Self) -> bool {
@@ -82,7 +115,9 @@ impl<E> Eq for Handler<E> {}
 
 impl<E> fmt::Debug for Handler<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Handler").finish_non_exhaustive()
+        f.debug_struct("Handler")
+            .field("listeners", &self.0.len())
+            .finish()
     }
 }
 

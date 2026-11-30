@@ -10,15 +10,19 @@
 //!     .build()
 //! ```
 //!
+//! Each helper adds a listener to the handler set earlier on the node, so a
+//! component and the styles applied after it can both listen to an event.
+//!
 //! Swapping a handler invalidates nothing, so handlers may also be bound
 //! reactively with `style_with`: a handler created in a binding is dropped
-//! when it runs again.
+//! when it runs again. Such a binding replaces every listener when it runs
+//! again, including the ones added by the helpers.
 
 use core::cell::RefCell;
 
 use comet_geometry::AutoValue;
 use comet_reactivity::{
-    prop::{PropHint, ReactiveProp},
+    prop::{MergeProp, PropHint, ReactiveProp},
     style::Styled,
 };
 use comet_tree::style::define_style_props;
@@ -35,40 +39,40 @@ use crate::{
 
 define_style_props!(
     /// A pointer button was pressed over the node or a descendant.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnPointerDown: Handler<PointerButtonEvent>;
     /// A pointer button was released over the node or a descendant, or
     /// while the node captures the pointer.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnPointerUp: Handler<PointerButtonEvent>;
     /// A pointer moved over the node or a descendant, or while the node
     /// captures the pointer.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnPointerMove: Handler<PointerUpdate>;
     /// A pointer entered the node and its descendants. Not propagated.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnPointerEnter: Handler<PointerInfo>;
     /// A pointer left the node and its descendants. Not propagated.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnPointerLeave: Handler<PointerInfo>;
     /// A wheel or touchpad scrolled over the node or a descendant. The
     /// default action scrolls the innermost scroll container.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnScroll: Handler<PointerScrollEvent>;
     /// The node or a descendant was clicked.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnClick: Handler<ClickEvent>;
     /// A key was pressed while the node or a descendant has focus.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnKeyDown: Handler<KeyboardEvent>;
     /// A key was released while the node or a descendant has focus.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnKeyUp: Handler<KeyboardEvent>;
     /// The node gained focus. Not propagated.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnFocus: Handler<FocusEvent>;
     /// The node lost focus. Not propagated.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnBlur: Handler<FocusEvent>;
 
     /// Whether the node can be focused, by a press or with Tab, in tree
@@ -88,10 +92,10 @@ define_style_props!(
 );
 
 /// A prop holding a [`Handler`].
-pub trait HandlerProp: ReactiveProp + Copy {
+pub trait HandlerProp: MergeProp + Clone {
     type Event: 'static;
 
-    fn handler(self) -> Handler<Self::Event>;
+    fn handler(&self) -> &Handler<Self::Event>;
 }
 
 macro_rules! handler_props {
@@ -102,11 +106,17 @@ macro_rules! handler_props {
             }
         }
 
+        impl MergeProp for $prop {
+            fn merge(&mut self, other: Self) {
+                self.0.append(other.0);
+            }
+        }
+
         impl HandlerProp for $prop {
             type Event = $event;
 
-            fn handler(self) -> Handler<$event> {
-                self.0
+            fn handler(&self) -> &Handler<$event> {
+                &self.0
             }
         }
     )*};
@@ -138,13 +148,13 @@ impl ReactiveProp for Cursor {
     }
 }
 
-/// Generate helpers setting the handler prop `$prop` to a new [`Handler`].
+/// Generate helpers adding a listener to the handler prop `$prop`.
 macro_rules! handler_helpers {
     ($($(#[$attr:meta])* $name:ident: $prop:ty => $event:ty;)*) => {$(
         $(#[$attr])*
         #[track_caller]
         fn $name(self, handler: impl FnMut(&mut EventCx, &$event) + 'static) -> Self {
-            self.bind::<$prop, Handler<$event>>(Handler::new(handler))
+            self.merge(<$prop>::from(Handler::new(handler)))
         }
     )*};
 }
@@ -153,8 +163,8 @@ macro_rules! handler_helpers {
 /// props, [`Focusable`] and [`Cursor`].
 ///
 /// Each handler is created under the current owner, the owner of the
-/// component building the node, and runs under it. Setting a handler again
-/// replaces the earlier one.
+/// component building the node, and runs under it. Adding a handler keeps
+/// the earlier ones, which run first.
 pub trait InputStyled: Styled {
     /// Let the node be focused, by a press or with Tab, in tree order.
     fn focusable(self, value: impl Into<Signal<bool>>) -> Self {

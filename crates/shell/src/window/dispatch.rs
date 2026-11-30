@@ -104,7 +104,7 @@ impl Window {
         let handlers: Vec<_> = {
             let tree = self.ui.tree().borrow();
             path.iter()
-                .filter_map(|&node| Some((node, tree.ui.prop::<P>(node)?.handler())))
+                .filter_map(|&node| Some((node, tree.ui.prop::<P>(node)?.handler().clone())))
                 .collect()
         };
 

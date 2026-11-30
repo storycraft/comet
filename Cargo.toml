@@ -35,6 +35,7 @@ parley = "0.13.0"
 peniko = "0.6.0"
 reactive_graph = { version = "0.2.16", features = ["effects"] }
 slotmap = "1.1.1"
+smallvec = "1.16.4"
 taffy = { version = "0.15.1", default-features = false, features = ["std"] }
 ui-events = "0.3.0"
 usvg = { version = "0.50.0", default-features = false }
