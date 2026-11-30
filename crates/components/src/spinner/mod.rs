@@ -53,7 +53,7 @@ pub fn spinner<'a>(
     let radius = (100.0 - dot) / 2.0;
     let color = palette::ACCENT;
 
-    style(
+    let node = style(
         node.role(accesskit::Role::ProgressIndicator)
             .display_outer(bx::DisplayOuter::Inline)
             .display_inner(bx::DisplayInner::FlowRoot)
@@ -61,29 +61,28 @@ pub fn spinner<'a>(
             .position(taffy::Position::Relative)
             .transform_origin(point(percent(50), percent(50)))
             .transform(Signal::derive(move || Affine::rotate(step.get() * TAU))),
-    )
-    .children(move |cx| {
-        (0..DOTS)
-            .map(|index| {
-                let angle = index as f64 / DOTS as f64 * TAU;
-                let (x, y) = (radius * angle.sin(), -radius * angle.cos());
+    );
+    let node_key = node.key();
+    let cx = &node.open();
+    for index in 0..DOTS {
+        let angle = index as f64 / DOTS as f64 * TAU;
+        let (x, y) = (radius * angle.sin(), -radius * angle.cos());
 
-                cx.div()
-                    .position(taffy::Position::Absolute)
-                    .inset(sides(
-                        percent(radius + y),
-                        auto(),
-                        auto(),
-                        percent(radius + x),
-                    ))
-                    .size(size(percent(dot), percent(dot)))
-                    .border_radius(all(percent(50)))
-                    .background(solid(color))
-                    // The leading dot is the brightest, the others fade
-                    // behind it.
-                    .opacity(0.15 + 0.85 * (index + 1) as f64 / DOTS as f64)
-                    .build()
-            })
-            .collect::<Vec<_>>()
-    })
+        cx.div()
+            .position(taffy::Position::Absolute)
+            .inset(sides(
+                percent(radius + y),
+                auto(),
+                auto(),
+                percent(radius + x),
+            ))
+            .size(size(percent(dot), percent(dot)))
+            .border_radius(all(percent(50)))
+            .background(solid(color))
+            // The leading dot is the brightest, the others fade
+            // behind it.
+            .opacity(0.15 + 0.85 * (index + 1) as f64 / DOTS as f64)
+            .append();
+    }
+    node_key
 }

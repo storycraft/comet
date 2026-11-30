@@ -3,7 +3,6 @@
 pub use comet_accesskit::reactivity::AxStyled;
 pub use comet_shell::event::Handler;
 
-
 #[cfg(feature = "input")]
 pub use crate::button::button;
 #[cfg(feature = "input")]

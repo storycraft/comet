@@ -67,5 +67,5 @@ pub fn svg<'a>(
             .display_inner(bx::DisplayInner::Content(id))
             .object_fit(ObjectFit::Contain),
     )
-    .build()
+    .append()
 }

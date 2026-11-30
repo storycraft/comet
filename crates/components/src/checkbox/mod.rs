@@ -18,7 +18,7 @@ use reactive_graph::{
 
 use crate::{
     common::palette::{self},
-    common::{Track, activatable, fade, mark_disabled, focus_ring, interaction, own_content},
+    common::{Track, activatable, fade, focus_ring, interaction, mark_disabled, own_content},
 };
 
 /// Side of the box, in pixels.
@@ -48,6 +48,8 @@ pub fn checkbox<'a>(
 ) -> NodeKey {
     let node = cx.div();
     let value = checked;
+    // Children are built detached, before the node, which refers to them,
+    // and placed in it once it is built.
     // The label names the control.
     let label = label.map(|label| cx.text_with(move || label.get()).build());
     let node = node.role(accesskit::Role::CheckBox).checked(checked);
@@ -97,17 +99,22 @@ pub fn checkbox<'a>(
             (true, true) => accent_hover,
             (false, _) => surface,
         }))
-        .children(|cx| {
-            cx.div()
-                .display_inner(bx::DisplayInner::Content(check))
-                .object_fit(ObjectFit::Contain)
-                .flex_shrink(0.0)
-                .size(size(px(MARK), px(MARK)))
-                .opacity(Signal::derive(move || if value.get() { 1.0 } else { 0.0 }))
-                .build()
-        });
+        .build();
+    cx.within(square)
+        .div()
+        .display_inner(bx::DisplayInner::Content(check))
+        .object_fit(ObjectFit::Contain)
+        .flex_shrink(0.0)
+        .size(size(px(MARK), px(MARK)))
+        .opacity(Signal::derive(move || if value.get() { 1.0 } else { 0.0 }))
+        .append();
 
-    style(node).children(move |_| {
-        std::iter::once(square).chain(label)
-    })
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    cx.append(square);
+    if let Some(label) = label {
+        cx.append(label);
+    }
+    node_key
 }

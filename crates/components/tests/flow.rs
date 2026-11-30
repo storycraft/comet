@@ -11,18 +11,13 @@ use reactive_graph::{
     traits::{Get, Set, Update},
 };
 
-/// A window whose root holds the view of `view`, with what it returned.
-fn window<T: 'static>(view: impl FnOnce(&UiCx) -> (Vec<NodeKey>, T) + 'static) -> (Window, T) {
+/// A window whose root holds the nodes `view` builds, with what it
+/// returned.
+fn window<T: 'static>(view: impl FnOnce(&UiCx) -> T + 'static) -> (Window, T) {
     let out = Rc::new(Cell::new(None));
     let window = Window::new({
         let out = out.clone();
-        move |cx| {
-            cx.div().children(move |cx| {
-                let (nodes, value) = view(cx);
-                out.set(Some(value));
-                nodes
-            })
-        }
+        move |cx| out.set(Some(view(cx)))
     });
 
     (window, out.take().expect("the view is built"))
@@ -49,12 +44,15 @@ fn texts(window: &Window) -> Vec<String> {
 fn show_switches_content() {
     let (mut window, when) = window(|cx| {
         let when = RwSignal::new(true);
-        let view = show(cx)
+        show(cx)
             .when(when)
-            .children(|cx: &UiCx| cx.text("shown").build())
-            .fallback(|cx: &UiCx| [cx.text("fallback").build(), cx.text("two").build()])
+            .children(|cx: &UiCx| cx.text("shown").append())
+            .fallback(|cx: &UiCx| {
+                cx.text("fallback").append();
+                cx.text("two").append();
+            })
             .build();
-        (view, when)
+        when
     });
     assert_eq!(texts(&window), ["shown"]);
 
@@ -71,15 +69,13 @@ fn show_switches_content() {
 fn show_keeps_its_place_among_siblings() {
     let (mut window, when) = window(|cx| {
         let when = RwSignal::new(false);
-        let mut view = vec![cx.text("before").build()];
-        view.extend(
-            show(cx)
-                .when(when)
-                .children(|cx: &UiCx| cx.text("middle").build())
-                .build(),
-        );
-        view.push(cx.text("after").build());
-        (view, when)
+        cx.text("before").append();
+        show(cx)
+            .when(when)
+            .children(|cx: &UiCx| cx.text("middle").append())
+            .build();
+        cx.text("after").append();
+        when
     });
     assert_eq!(texts(&window), ["before", "after"]);
 
@@ -92,16 +88,16 @@ fn show_keeps_its_place_among_siblings() {
 fn nested_show_is_removed_with_its_parent() {
     let (mut window, (outer, inner)) = window(|cx| {
         let (outer, inner) = (RwSignal::new(true), RwSignal::new(false));
-        let view = show(cx)
+        show(cx)
             .when(outer)
             .children(move |cx: &UiCx| {
                 show(cx)
                     .when(inner)
-                    .children(|cx: &UiCx| cx.text("inner").build())
+                    .children(|cx: &UiCx| cx.text("inner").append())
                     .build()
             })
             .build();
-        (view, (outer, inner))
+        (outer, inner)
     });
 
     inner.set(true);
@@ -117,16 +113,16 @@ fn nested_show_is_removed_with_its_parent() {
 fn index_reuses_equal_items() {
     let (mut window, items) = window(|cx| {
         let items = RwSignal::new(vec!["a", "b", "c"]);
-        let view = index(cx)
+        index(cx)
             .each(items)
             .children(
                 |cx: &UiCx, item: &'static str, position: ReadSignal<usize>| {
                     cx.text_with(move || format!("{item}{}", position.get()))
-                        .build()
+                        .append()
                 },
             )
             .build();
-        (view, items)
+        items
     });
     assert_eq!(texts(&window), ["a0", "b1", "c2"]);
     let keys = |window: &Window| -> Vec<NodeKey> {
@@ -153,7 +149,33 @@ fn index_reuses_equal_items() {
         tree.ui.kind(before[0]).is_none(),
         "removed items are deleted"
     );
-    assert_eq!(tree.ui.children(window.root()).nth(1), Some(before[1]));
+    drop(tree);
+    assert_eq!(keys(&window)[0], before[1]);
+}
+
+#[test]
+fn index_items_build_any_number_of_nodes() {
+    let (mut window, items) = window(|cx| {
+        let items = RwSignal::new(vec![1, 2]);
+        index(cx)
+            .each(items)
+            .children(|cx: &UiCx, item: usize, _| {
+                for part in 0..item {
+                    cx.text(format!("{item}.{part}")).append();
+                }
+            })
+            .build();
+        cx.text("after").append();
+        items
+    });
+    assert_eq!(texts(&window), ["1.0", "2.0", "2.1", "after"]);
+
+    items.set(vec![2, 3, 1]);
+    window.poll();
+    assert_eq!(
+        texts(&window),
+        ["2.0", "2.1", "3.0", "3.1", "3.2", "1.0", "after"]
+    );
 }
 
 #[test]
@@ -162,7 +184,8 @@ fn dynamic_moves_detached_nodes() {
         let first = cx.text("first").build();
         let second = cx.text("second").build();
         let shown = RwSignal::new(Some(first));
-        (dynamic(cx).node(shown).build(), (shown, first, second))
+        dynamic(cx).node(shown).build();
+        (shown, first, second)
     });
     assert_eq!(texts(&window), ["first"]);
 

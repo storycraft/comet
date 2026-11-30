@@ -25,11 +25,9 @@ fn focused<T: 'static>(control: impl FnOnce(&UiCx) -> (NodeKey, T) + 'static) ->
     let mut window = Window::new({
         let out = out.clone();
         move |cx| {
-            cx.div().children(move |cx| {
-                let (node, value) = control(cx);
-                *out.borrow_mut() = Some((node, value));
-                node
-            })
+            let cx = &cx.div().open();
+            let (node, value) = control(cx);
+            *out.borrow_mut() = Some((node, value));
         }
     });
     window.resize(PhysicalSize::new(400, 300), 1.0);
@@ -158,7 +156,11 @@ fn text_field_scrolls_to_the_caret() {
         let trees = &window.pipeline().trees;
         let key = trees.box_fragment(node).expect("the field has a box");
         let width = trees.fragments.get(key).unwrap().layout.geometry.size.width;
-        (width, trees.scroll_range(node).unwrap().x, trees.scroll(key).x)
+        (
+            width,
+            trees.scroll_range(node).unwrap().x,
+            trees.scroll(key).x,
+        )
     };
 
     typed(&mut window, &"wide text ".repeat(8));

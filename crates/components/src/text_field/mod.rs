@@ -33,7 +33,7 @@ use reactive_graph::{
 use ui_events::keyboard::{Key, Modifiers, NamedKey};
 
 use crate::common::{
-    Track, emit, fade, mark_disabled, focus_ring, interaction, keep,
+    Track, emit, fade, focus_ring, interaction, keep, mark_disabled,
     palette::{self, solid},
 };
 
@@ -76,18 +76,20 @@ pub fn text_field<'a>(
     let range = RwSignal::new(None::<(usize, usize)>);
     let (blink, set_blink) = signal(0.0);
 
+    // Children are built detached, before the node, whose handlers refer to
+    // them, and placed in it once it is built.
     let before = cx
         .text_with(move || {
             let text = text.get();
             text[..boundary(&text, caret.get())].to_owned()
         })
-        .build();
+        .append();
     let after = cx
         .text_with(move || {
             let text = text.get();
             text[boundary(&text, caret.get())..].to_owned()
         })
-        .build();
+        .append();
     let hint = cx
         .text_with(move || match placeholder {
             Some(placeholder) if text.get().is_empty() => placeholder.get(),
@@ -95,7 +97,7 @@ pub fn text_field<'a>(
         })
         .selectable(AutoValue::Value(UserSelect::None))
         .color(AutoValue::Value(solid(palette::MUTED)))
-        .build();
+        .append();
 
     // Moves the caret to `position`, collapsing the window's selection
     // there, in the text before the caret.
@@ -272,14 +274,6 @@ pub fn text_field<'a>(
         Signal::derive(move || state.focused.get() && range.get().is_none() && blink.get() < 0.5);
     // The caret, in a box reaching the side padding around it, which is
     // scrolled into view so the caret keeps clear of the border.
-    let bar = cx
-        .div()
-        .position(taffy::Position::Absolute)
-        .inset(sides(px(0), auto(), auto(), px(PADDING_X - 0.75)))
-        .size(size(px(1.5), percent(100)))
-        .background(solid(palette::TEXT))
-        .opacity(Signal::derive(move || if shown.get() { 1.0 } else { 0.0 }))
-        .build();
     let caret_box = cx
         .div()
         .display_outer(bx::DisplayOuter::Inline)
@@ -288,7 +282,15 @@ pub fn text_field<'a>(
         .size(size(px(PADDING_X * 2.0), em(1.2)))
         // Takes no width, and reaches below the baseline.
         .margin(sides(px(0), px(-PADDING_X), em(-0.25), px(-PADDING_X)))
-        .children(move |_| bar);
+        .build();
+    cx.within(caret_box)
+        .div()
+        .position(taffy::Position::Absolute)
+        .inset(sides(px(0), auto(), auto(), px(PADDING_X - 0.75)))
+        .size(size(px(1.5), percent(100)))
+        .background(solid(palette::TEXT))
+        .opacity(Signal::derive(move || if shown.get() { 1.0 } else { 0.0 }))
+        .append();
 
     // Scroll the caret into view when it moves or the text changes, while
     // focused.
@@ -303,7 +305,13 @@ pub fn text_field<'a>(
         keep(effect);
     }
 
-    style(node).children(move |_| [before, caret_box, after, hint])
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    for node in [before, caret_box, after, hint] {
+        cx.append(node);
+    }
+    node_key
 }
 
 /// `index` clamped to the text and moved back to a character boundary.

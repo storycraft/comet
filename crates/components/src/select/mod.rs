@@ -26,7 +26,7 @@ use ui_events::{
 
 use crate::{
     common::{
-        Track, activatable, corner_mark, fade, mark_disabled, focus_ring, interaction,
+        Track, activatable, corner_mark, fade, focus_ring, interaction, mark_disabled,
         palette::{self, solid},
     },
     index::index,
@@ -171,8 +171,11 @@ where
         .min_size(size(px(160), auto()))
         .position(taffy::Position::Relative);
 
-    style(node).children(move |cx| {
-        let trigger = focus_ring(cx.div(), state.focused)
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    {
+        let cx = &focus_ring(cx.div(), state.focused)
             .flex()
             .align_items(taffy::AlignItems::CENTER)
             .justify_content(taffy::JustifyContent::SPACE_BETWEEN)
@@ -188,67 +191,61 @@ where
                 }
             }))
             .background(solid(palette::SURFACE))
-            .children(move |cx| {
-                [
-                    cx.text_with(move || current.get().unwrap_or_else(|| placeholder.get()))
-                        .color(Signal::derive(move || {
-                            AutoValue::Value(solid(if current.get().is_some() {
-                                palette::TEXT
-                            } else {
-                                palette::MUTED
-                            }))
-                        }))
-                        .build(),
-                    // A chevron: an L pointing down, or up while open.
-                    corner_mark(cx, (7.0, 7.0), 1.5, palette::MUTED, |node| {
-                        node.margin(Signal::derive(move || {
-                            let top = if open.get() { 3.0 } else { -3.0 };
-                            sides(px(top), px(2), px(0), px(0))
-                        }))
-                        .transform(Signal::derive(move || {
-                            kurbo::Affine::rotate(if open.get() {
-                                -3.0 * core::f64::consts::FRAC_PI_4
-                            } else {
-                                core::f64::consts::FRAC_PI_4
-                            })
-                        }))
-                    }),
-                ]
-            });
+            .open();
+        cx.text_with(move || current.get().unwrap_or_else(|| placeholder.get()))
+            .color(Signal::derive(move || {
+                AutoValue::Value(solid(if current.get().is_some() {
+                    palette::TEXT
+                } else {
+                    palette::MUTED
+                }))
+            }))
+            .append();
+        // A chevron: an L pointing down, or up while open.
+        corner_mark(cx, (7.0, 7.0), 1.5, palette::MUTED, |node| {
+            node.margin(Signal::derive(move || {
+                let top = if open.get() { 3.0 } else { -3.0 };
+                sides(px(top), px(2), px(0), px(0))
+            }))
+            .transform(Signal::derive(move || {
+                kurbo::Affine::rotate(if open.get() {
+                    -3.0 * core::f64::consts::FRAC_PI_4
+                } else {
+                    core::f64::consts::FRAC_PI_4
+                })
+            }))
+        });
+    }
 
-        let list = show(cx)
-            .when(open)
-            .children(move |cx: &comet_reactivity::cx::UiCx| {
-                cx.div()
-                    .role(accesskit::Role::ListBox)
-                    .position(taffy::Position::Absolute)
-                    .inset(sides(percent(100), auto(), auto(), px(0)))
-                    .min_size(size(percent(100), auto()))
-                    .margin(sides(px(4), px(0), px(0), px(0)))
-                    .padding(axis(px(4), px(0)))
-                    .z_index(AutoValue::Value(10))
-                    .background(solid(palette::SURFACE))
-                    .border(all(px(1)))
-                    .border_fill(solid(palette::BORDER))
-                    .border_radius(all(px(palette::RADIUS)))
-                    .selectable(AutoValue::Value(UserSelect::None))
-                    .children(move |cx| {
-                        index(cx)
-                            .each(options)
-                            .children(
-                                move |cx: &comet_reactivity::cx::UiCx,
-                                      option: SelectOption<T>,
-                                      _| {
-                                    option_row(cx.div(), value, option, set_open)
-                                },
-                            )
-                            .build()
-                    })
-            })
-            .build();
-
-        std::iter::once(trigger).chain(list)
-    })
+    show(cx)
+        .when(open)
+        .children(move |cx: &comet_reactivity::cx::UiCx| {
+            let cx = &cx
+                .div()
+                .role(accesskit::Role::ListBox)
+                .position(taffy::Position::Absolute)
+                .inset(sides(percent(100), auto(), auto(), px(0)))
+                .min_size(size(percent(100), auto()))
+                .margin(sides(px(4), px(0), px(0), px(0)))
+                .padding(axis(px(4), px(0)))
+                .z_index(AutoValue::Value(10))
+                .background(solid(palette::SURFACE))
+                .border(all(px(1)))
+                .border_fill(solid(palette::BORDER))
+                .border_radius(all(px(palette::RADIUS)))
+                .selectable(AutoValue::Value(UserSelect::None))
+                .open();
+            index(cx)
+                .each(options)
+                .children(
+                    move |cx: &comet_reactivity::cx::UiCx, option: SelectOption<T>, _| {
+                        option_row(cx.div(), value, option, set_open)
+                    },
+                )
+                .build();
+        })
+        .build();
+    node_key
 }
 
 /// The row of `option` in the list, choosing it when pressed.
@@ -274,7 +271,8 @@ where
     };
     let label = option.label.clone();
 
-    node.role(accesskit::Role::ListBoxOption)
+    let node = node
+        .role(accesskit::Role::ListBoxOption)
         .cursor(AutoValue::Value(Some(CursorIcon::Pointer)))
         .padding(axis(px(6), px(12)))
         .font_weight(Signal::derive(move || {
@@ -297,6 +295,9 @@ where
             cx.stop_propagation();
             value.set(Some(option.value.clone()));
             set_open.set(false);
-        })
-        .children(move |cx| cx.text(label).build())
+        });
+    let node_key = node.key();
+    let cx = &node.open();
+    cx.text(label).append();
+    node_key
 }

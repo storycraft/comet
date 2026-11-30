@@ -29,25 +29,22 @@ fn with_role(nodes: &[(NodeId, Node)], role: Role) -> &Node {
 fn controls_expose_their_state() {
     let checked = RwSignal::new(true);
     let mut window = Window::new(move |cx| {
-        cx.div().children(move |cx| {
-            [
-                heading(cx, 2).text("Title").build(|node| node),
-                checkbox(cx)
-                    .checked(checked)
-                    .label("Agree")
-                    .disabled(true)
-                    .build(|node| node),
-                slider(cx)
-                    .value(RwSignal::new(0.5))
-                    .step(0.25)
-                    .build(|node| node),
-                text_field(cx)
-                    .value(RwSignal::new("typed".to_owned()))
-                    .placeholder("Name")
-                    .build(|node| node),
-                progress_bar(cx).value(0.3).build(|node| node),
-            ]
-        })
+        let cx = &cx.div().open();
+        heading(cx, 2).text("Title").build(|node| node);
+        checkbox(cx)
+            .checked(checked)
+            .label("Agree")
+            .disabled(true)
+            .build(|node| node);
+        slider(cx)
+            .value(RwSignal::new(0.5))
+            .step(0.25)
+            .build(|node| node);
+        text_field(cx)
+            .value(RwSignal::new("typed".to_owned()))
+            .placeholder("Name")
+            .build(|node| node);
+        progress_bar(cx).value(0.3).build(|node| node);
     });
     window.resize(PhysicalSize::new(600, 400), 1.0);
     let nodes = nodes(&mut window);

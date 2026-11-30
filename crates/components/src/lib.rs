@@ -1,8 +1,9 @@
 //! Basic UI components for comet.
 //!
 //! Every visual component is a function taking the [`UiCx`] to build in,
-//! followed by a [`bon`] builder of its arguments. Its finishing `build`
-//! takes a closure styling the component's root node, applied after the
+//! followed by a [`bon`] builder of its arguments. Its root node is
+//! appended to the parent of the context. Its finishing `build` takes a
+//! closure styling the component's root node, applied after the
 //! component's own styles, so it can change any of them:
 //!
 //! ```ignore
@@ -21,7 +22,9 @@
 //!
 //! The control flow components, [`show`](show::show),
 //! [`dynamic`](dynamic::dynamic) and [`index`](index::index), change which
-//! nodes are attached in their place as signals change.
+//! nodes are attached in their place as signals change. They keep their
+//! nodes between markers among the children of the parent they are built
+//! in, so they need one.
 //!
 //! Components are grouped by features, all enabled by default:
 //!

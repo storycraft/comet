@@ -18,7 +18,7 @@ use reactive_graph::{
 
 use crate::{
     common::palette::{self, solid},
-    common::{TRANSITION, Track, activatable, fade, mark_disabled, focus_ring, interaction},
+    common::{TRANSITION, Track, activatable, fade, focus_ring, interaction, mark_disabled},
 };
 
 const TRACK_WIDTH: f64 = 36.0;
@@ -47,6 +47,8 @@ pub fn switch<'a>(
 ) -> NodeKey {
     let node = cx.div();
     let value = checked;
+    // Children are built detached, before the node, which refers to them,
+    // and placed in it once it is built.
     // The label names the control.
     let label = label.map(|label| cx.text_with(move || label.get()).build());
     let node = node.role(accesskit::Role::Switch).checked(checked);
@@ -87,23 +89,30 @@ pub fn switch<'a>(
             (true, false) => on,
             (false, _) => off,
         }))
-        .children(|cx| {
-            let side = TRACK_HEIGHT - INSET * 2.0;
-            let travel = TRACK_WIDTH - TRACK_HEIGHT;
+        .build();
+    {
+        let cx = &cx.within(track);
+        let side = TRACK_HEIGHT - INSET * 2.0;
+        let travel = TRACK_WIDTH - TRACK_HEIGHT;
 
-            cx.div()
-                .position(taffy::Position::Absolute)
-                .inset(sides(px(INSET), auto(), auto(), px(INSET)))
-                .size(size(px(side), px(side)))
-                .border_radius(all(px(side / 2.0)))
-                .background(solid(knob))
-                .transform(Signal::derive(move || {
-                    Affine::translate((progress.get() * travel, 0.0))
-                }))
-                .build()
-        });
+        cx.div()
+            .position(taffy::Position::Absolute)
+            .inset(sides(px(INSET), auto(), auto(), px(INSET)))
+            .size(size(px(side), px(side)))
+            .border_radius(all(px(side / 2.0)))
+            .background(solid(knob))
+            .transform(Signal::derive(move || {
+                Affine::translate((progress.get() * travel, 0.0))
+            }))
+            .append();
+    }
 
-    style(node).children(move |_| {
-        std::iter::once(track).chain(label)
-    })
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    cx.append(track);
+    if let Some(label) = label {
+        cx.append(label);
+    }
+    node_key
 }

@@ -1,6 +1,6 @@
 //! Lists of components built from the items of a signal.
 
-use std::{cell::RefCell, fmt, rc::Rc};
+use std::{fmt, rc::Rc};
 
 use comet_reactivity::{cx::UiCx, region::Region};
 use comet_tree::node::NodeKey;
@@ -15,19 +15,22 @@ use reactive_graph::{
 use crate::common::{build_owned, keep};
 
 /// The component of an item of an [`index`]: called with the item and a
-/// signal of its position in the list, it builds the item's node.
+/// signal of its position in the list, it builds the item's nodes.
 ///
-/// Created from any `Fn(&UiCx, T, ReadSignal<usize>) -> NodeKey` closure.
+/// Created from any `Fn(&UiCx, T, ReadSignal<usize>)` closure; the value it
+/// returns is dropped.
 pub struct ItemFn<T: 'static>(Rc<ItemFnInner<T>>);
 
-type ItemFnInner<T> = dyn Fn(&UiCx, T, ReadSignal<usize>) -> NodeKey;
+type ItemFnInner<T> = dyn Fn(&UiCx, T, ReadSignal<usize>);
 
-impl<T, F> From<F> for ItemFn<T>
+impl<T, F, R> From<F> for ItemFn<T>
 where
-    F: Fn(&UiCx, T, ReadSignal<usize>) -> NodeKey + 'static,
+    F: Fn(&UiCx, T, ReadSignal<usize>) -> R + 'static,
 {
     fn from(f: F) -> Self {
-        Self(Rc::new(f))
+        Self(Rc::new(move |cx, item, index| {
+            f(cx, item, index);
+        }))
     }
 }
 
@@ -37,66 +40,57 @@ impl<T> fmt::Debug for ItemFn<T> {
     }
 }
 
-/// A built item.
+/// A built item, its nodes in a region of their own.
 struct Entry<T> {
     item: T,
-    node: NodeKey,
+    region: Region,
     owner: Owner,
     index: RwSignal<usize>,
 }
 
-/// A node for each item of `each`, built by `children`, in the order of the
-/// items, in place of the returned view.
+/// The nodes of each item of `each`, built by `children`, in the order of
+/// the items, appended to the parent of `cx`.
 ///
-/// When `each` changes, the node of an item equal to an item of the earlier
-/// list is reused, moved to its new position, with its position signal
-/// updated; nodes of the other new items are built, each under its own
-/// owner, and those of the removed items deleted, their owners cleaned
-/// up. Equal items are matched in order. Components are built without
-/// tracking the signals they read.
+/// When `each` changes, the nodes of an item equal to an item of the
+/// earlier list are reused, moved to their new position, with their
+/// position signal updated; nodes of the other new items are built, each
+/// under its own owner, and those of the removed items deleted, their
+/// owners cleaned up. Equal items are matched in order. Components are
+/// built without tracking the signals they read.
 ///
-/// Returns a view to place among the children of a node, holding the
-/// initial nodes between two invisible markers: see [`Region`].
+/// The list and each of its items are kept between two invisible markers:
+/// see [`Region`].
 #[bon::builder(finish_fn = build)]
 pub fn index<T>(
     #[builder(start_fn)] cx: &UiCx,
     #[builder(into)] each: Signal<Vec<T>>,
-    /// Builds the node of an item.
+    /// Builds the nodes of an item.
     #[builder(into)]
     children: ItemFn<T>,
-) -> Vec<NodeKey>
-where
+) where
     T: Clone + PartialEq + Send + Sync + 'static,
 {
     let region = cx.region();
     let cx = cx.clone();
-    let initial = Rc::new(RefCell::new(Vec::new()));
+    let mut entries: Vec<Entry<T>> = Vec::new();
 
-    let effect = RenderEffect::new({
-        let (region, initial) = (region.clone(), initial.clone());
-        let mut entries: Vec<Entry<T>> = Vec::new();
-        let mut first = true;
-
-        move |_: Option<()>| {
-            let items = each.get();
-            entries = reconcile(&cx, &children, std::mem::take(&mut entries), items);
-            let nodes: Vec<NodeKey> = entries.iter().map(|entry| entry.node).collect();
-
-            if std::mem::take(&mut first) {
-                *initial.borrow_mut() = nodes;
-            } else {
-                arrange(&region, nodes);
-            }
-        }
+    let effect = RenderEffect::new(move |_: Option<()>| {
+        let items = each.get();
+        entries = reconcile(&cx, &region, &children, std::mem::take(&mut entries), items);
+        arrange(&region, &entries);
     });
     keep(effect);
-
-    region.view(initial.take())
 }
 
 /// The entries of `items`, reusing equal items of `old` and building the
-/// others. Old entries left over are deleted.
-fn reconcile<T>(cx: &UiCx, children: &ItemFn<T>, old: Vec<Entry<T>>, items: Vec<T>) -> Vec<Entry<T>>
+/// others at the end of `list`. Old entries left over are deleted.
+fn reconcile<T>(
+    cx: &UiCx,
+    list: &Region,
+    children: &ItemFn<T>,
+    old: Vec<Entry<T>>,
+    items: Vec<T>,
+) -> Vec<Entry<T>>
 where
     T: Clone + PartialEq + Send + Sync + 'static,
 {
@@ -121,35 +115,49 @@ where
                 entries.push(entry);
             }
             None => {
-                let mut index = None;
-                let (owner, node) = build_owned(cx, |cx| {
+                let region = list.build(cx, |cx| cx.region());
+                let (owner, index) = build_owned(cx, |cx| {
                     // Created under the item's owner, to go with it.
-                    let signal = RwSignal::new(position);
-                    index = Some(signal);
-                    (children.0)(cx, item.clone(), signal.read_only())
+                    let index = RwSignal::new(position);
+                    region.build(cx, |cx| (children.0)(cx, item.clone(), index.read_only()));
+                    index
                 });
 
                 entries.push(Entry {
                     item,
-                    node: node[0],
+                    region,
                     owner,
-                    index: index.expect("the item is built"),
+                    index,
                 });
             }
         }
     }
 
     for entry in old.into_iter().flatten() {
-        cx.tree().borrow_mut().delete(entry.node);
+        entry.region.clear();
+        let mut tree = cx.tree().borrow_mut();
+        tree.delete(entry.region.start());
+        tree.delete(entry.region.end());
+        drop(tree);
         entry.owner.cleanup();
     }
 
     entries
 }
 
-/// Put `nodes` in order between the markers of `region`, moving them only
-/// when the order changed.
-fn arrange(region: &Region, nodes: Vec<NodeKey>) {
+/// Put the nodes of `entries` in order between the markers of `region`,
+/// moving them only when the order changed.
+fn arrange<T>(region: &Region, entries: &[Entry<T>]) {
+    let nodes: Vec<NodeKey> = entries
+        .iter()
+        .flat_map(|entry| {
+            let region = &entry.region;
+            std::iter::once(region.start())
+                .chain(region.content())
+                .chain(std::iter::once(region.end()))
+        })
+        .collect();
+
     if region.content() != nodes {
         region.push(nodes);
     }

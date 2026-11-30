@@ -39,7 +39,7 @@ pub fn link<'a>(
     let node = focus_ring(node, state.focused);
     let (color, hover) = (palette::LINK, palette::LINK_HOVER);
 
-    style(
+    let node = style(
         node.display_outer(bx::DisplayOuter::Inline)
             .color({
                 let fill = fade(move || if state.hovered.get() { hover } else { color });
@@ -53,6 +53,9 @@ pub fn link<'a>(
                     peniko::Color::TRANSPARENT
                 }
             })),
-    )
-    .children(move |cx| cx.text_with(move || text.get()).build())
+    );
+    let node_key = node.key();
+    let cx = &node.open();
+    cx.text_with(move || text.get()).append();
+    node_key
 }

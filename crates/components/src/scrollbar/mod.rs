@@ -9,7 +9,6 @@ use comet_paint::style::{ScrollLeft, ScrollTop, UserSelect};
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,
-    view::IntoView,
 };
 use comet_shell::{
     measure::{BoxMetrics, use_box_metrics},
@@ -194,44 +193,46 @@ pub fn scrollbar<'a>(
         });
 
     let (idle, active) = (palette::SCROLLBAR, palette::SCROLLBAR_HOVER);
-    style(node).children(move |cx| {
-        let thumb = cx
-            .div()
-            .position(taffy::Position::Absolute)
-            .border_radius(all(px(THICKNESS / 2.0)))
-            .background(fade(move || {
-                if hover.hovered.get() || drag.get().is_some() {
-                    active
-                } else {
-                    idle
-                }
-            }));
-        let placed = Signal::derive(move || {
-            state.get().unwrap_or(Thumb {
-                offset: 0.0,
-                length: 0.0,
-                ratio: 0.0,
-            })
-        });
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    let thumb = cx
+        .div()
+        .position(taffy::Position::Absolute)
+        .border_radius(all(px(THICKNESS / 2.0)))
+        .background(fade(move || {
+            if hover.hovered.get() || drag.get().is_some() {
+                active
+            } else {
+                idle
+            }
+        }));
+    let placed = Signal::derive(move || {
+        state.get().unwrap_or(Thumb {
+            offset: 0.0,
+            length: 0.0,
+            ratio: 0.0,
+        })
+    });
 
-        match axis {
-            ScrollAxis::Vertical => thumb
-                .inset(Signal::derive(move || {
-                    sides(px(placed.get().offset), px(0), auto(), px(0))
-                }))
-                .size(Signal::derive(move || {
-                    size(auto(), px(placed.get().length))
-                })),
-            ScrollAxis::Horizontal => thumb
-                .inset(Signal::derive(move || {
-                    sides(px(0), auto(), px(0), px(placed.get().offset))
-                }))
-                .size(Signal::derive(move || {
-                    size(px(placed.get().length), auto())
-                })),
-        }
-        .build()
-    })
+    match axis {
+        ScrollAxis::Vertical => thumb
+            .inset(Signal::derive(move || {
+                sides(px(placed.get().offset), px(0), auto(), px(0))
+            }))
+            .size(Signal::derive(move || {
+                size(auto(), px(placed.get().length))
+            })),
+        ScrollAxis::Horizontal => thumb
+            .inset(Signal::derive(move || {
+                sides(px(0), auto(), px(0), px(placed.get().offset))
+            }))
+            .size(Signal::derive(move || {
+                size(px(placed.get().length), auto())
+            })),
+    }
+    .append();
+    node_key
 }
 
 fn thumb_untracked(
@@ -242,7 +243,7 @@ fn thumb_untracked(
     Some((track?.get_untracked()?, target?.get_untracked()?))
 }
 
-/// A box scrolling the view of `content` along `axes`, with
+/// A box scrolling the nodes `content` builds along `axes`, with
 /// [`scrollbar`]s over its edges, which the wheel and the scrollbars
 /// scroll.
 ///
@@ -250,12 +251,12 @@ fn thumb_untracked(
 /// maximum one, for its content to overflow. The content is laid out in an
 /// inner scroll container filling it.
 #[bon::builder(finish_fn = build)]
-pub fn scroll_area<'a, V: IntoView>(
+pub fn scroll_area<'a, R>(
     #[builder(start_fn)] cx: &'a UiCx,
     /// Styles the root node, after the component's own styles.
     #[builder(finish_fn)]
     style: impl for<'b> FnOnce(NodeBuild<'b>) -> NodeBuild<'b>,
-    content: impl FnOnce(&UiCx) -> V,
+    content: impl FnOnce(&UiCx) -> R,
     /// Whether it scrolls vertically.
     #[builder(default = true)]
     vertical: bool,
@@ -268,40 +269,47 @@ pub fn scroll_area<'a, V: IntoView>(
         .position(taffy::Position::Relative)
         .overflow(Point::new(taffy::Overflow::Hidden, taffy::Overflow::Hidden));
 
-    style(node).children(move |cx| {
-        let kind = |scrolls: bool| {
-            if scrolls {
-                taffy::Overflow::Scroll
-            } else {
-                taffy::Overflow::Hidden
-            }
-        };
-        let viewport = cx
-            .div()
-            .size(size(percent(100), percent(100)))
-            .max_size(size(percent(100), percent(100)))
-            .overflow(Point::new(kind(horizontal), kind(vertical)))
-            .children(content);
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    let kind = |scrolls: bool| {
+        if scrolls {
+            taffy::Overflow::Scroll
+        } else {
+            taffy::Overflow::Hidden
+        }
+    };
+    let viewport = cx
+        .div()
+        .size(size(percent(100), percent(100)))
+        .max_size(size(percent(100), percent(100)))
+        .overflow(Point::new(kind(horizontal), kind(vertical)));
+    let viewport_key = viewport.key();
+    content(&viewport.open());
+    let viewport = viewport_key;
 
-        let bar = |axis: ScrollAxis| {
-            scrollbar(cx)
-                .target(viewport)
-                .axis(axis)
-                .build(move |track| {
-                    let track = track.position(taffy::Position::Absolute);
-                    match axis {
-                        ScrollAxis::Vertical => track
-                            .inset(sides(px(2), px(2), px(2), auto()))
-                            .size(size(px(THICKNESS), auto())),
-                        ScrollAxis::Horizontal => track
-                            .inset(sides(auto(), px(2), px(2), px(2)))
-                            .size(size(auto(), px(THICKNESS))),
-                    }
-                })
-        };
+    let bar = |axis: ScrollAxis| {
+        scrollbar(cx)
+            .target(viewport)
+            .axis(axis)
+            .build(move |track| {
+                let track = track.position(taffy::Position::Absolute);
+                match axis {
+                    ScrollAxis::Vertical => track
+                        .inset(sides(px(2), px(2), px(2), auto()))
+                        .size(size(px(THICKNESS), auto())),
+                    ScrollAxis::Horizontal => track
+                        .inset(sides(auto(), px(2), px(2), px(2)))
+                        .size(size(auto(), px(THICKNESS))),
+                }
+            })
+    };
 
-        let vertical = vertical.then(|| bar(ScrollAxis::Vertical));
-        let horizontal = horizontal.then(|| bar(ScrollAxis::Horizontal));
-        std::iter::once(viewport).chain(vertical).chain(horizontal)
-    })
+    if vertical {
+        bar(ScrollAxis::Vertical);
+    }
+    if horizontal {
+        bar(ScrollAxis::Horizontal);
+    }
+    node_key
 }

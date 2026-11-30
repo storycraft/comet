@@ -20,7 +20,7 @@ use ui_events::keyboard::{Key, NamedKey};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Track, mark_disabled, focus_ring, interaction},
+    common::{Track, focus_ring, interaction, mark_disabled},
 };
 
 const HEIGHT: f64 = 20.0;
@@ -150,54 +150,56 @@ pub fn slider<'a>(
     let (rail, fill, thumb) = (palette::TRACK, palette::ACCENT, palette::SURFACE);
     let thumb_border = palette::ACCENT;
 
-    style(
+    let node = style(
         node.size(size(px(160), px(HEIGHT)))
             .position(taffy::Position::Relative),
-    )
-    .children(move |cx| {
-        // The thumb's centre runs along this box, half a thumb in from
-        // either end, which the rail and its fill span.
-        cx.div()
+    );
+    let node_key = node.key();
+    let cx = &node.open();
+    // The thumb's centre runs along this box, half a thumb in from
+    // either end, which the rail and its fill span.
+    {
+        let cx = &cx
+            .div()
             .position(taffy::Position::Absolute)
             .inset(sides(px(0), px(THUMB / 2.0), px(0), px(THUMB / 2.0)))
-            .children(move |cx| {
-                let top = (HEIGHT - RAIL) / 2.0;
-                [
-                    cx.div()
-                        .position(taffy::Position::Absolute)
-                        .inset(sides(px(top), px(0), auto(), px(0)))
-                        .size(size(auto(), px(RAIL)))
-                        .border_radius(all(px(RAIL / 2.0)))
-                        .background(solid(rail))
-                        .build(),
-                    cx.div()
-                        .position(taffy::Position::Absolute)
-                        .inset(sides(px(top), auto(), auto(), px(0)))
-                        .size(Signal::derive(move || {
-                            size(percent(fraction.get() * 100.0), px(RAIL))
-                        }))
-                        .border_radius(all(px(RAIL / 2.0)))
-                        .background(solid(fill))
-                        .build(),
-                    cx.div()
-                        .position(taffy::Position::Absolute)
-                        .inset(Signal::derive(move || {
-                            sides(
-                                px((HEIGHT - THUMB) / 2.0),
-                                auto(),
-                                auto(),
-                                percent(fraction.get() * 100.0),
-                            )
-                        }))
-                        .size(size(px(THUMB), px(THUMB)))
-                        // Centred on its position.
-                        .transform(Affine::translate((-THUMB / 2.0, 0.0)))
-                        .border_radius(all(px(THUMB / 2.0)))
-                        .border(all(px(2)))
-                        .border_fill(solid(thumb_border))
-                        .background(solid(thumb))
-                        .build(),
-                ]
-            })
-    })
+            .open();
+        let top = (HEIGHT - RAIL) / 2.0;
+        cx.div()
+            .position(taffy::Position::Absolute)
+            .inset(sides(px(top), px(0), auto(), px(0)))
+            .size(size(auto(), px(RAIL)))
+            .border_radius(all(px(RAIL / 2.0)))
+            .background(solid(rail))
+            .append();
+        cx.div()
+            .position(taffy::Position::Absolute)
+            .inset(sides(px(top), auto(), auto(), px(0)))
+            .size(Signal::derive(move || {
+                size(percent(fraction.get() * 100.0), px(RAIL))
+            }))
+            .border_radius(all(px(RAIL / 2.0)))
+            .background(solid(fill))
+            .append();
+        cx.div()
+            .position(taffy::Position::Absolute)
+            .inset(Signal::derive(move || {
+                sides(
+                    px((HEIGHT - THUMB) / 2.0),
+                    auto(),
+                    auto(),
+                    percent(fraction.get() * 100.0),
+                )
+            }))
+            .size(size(px(THUMB), px(THUMB)))
+            // Centred on its position.
+            .transform(Affine::translate((-THUMB / 2.0, 0.0)))
+            .border_radius(all(px(THUMB / 2.0)))
+            .border(all(px(2)))
+            .border_fill(solid(thumb_border))
+            .background(solid(thumb))
+            .append();
+    }
+
+    node_key
 }

@@ -88,7 +88,11 @@ fn styled_text<'a>(
     text: Signal<String>,
     style: impl FnOnce(NodeBuild<'a>) -> NodeBuild<'a>,
 ) -> NodeKey {
-    style(kind.apply(cx.div())).children(move |cx| cx.text_with(move || text.get()).build())
+    let node = style(kind.apply(cx.div()));
+    let node_key = node.key();
+    let cx = &node.open();
+    cx.text_with(move || text.get()).append();
+    node_key
 }
 
 /// A heading of `level` 1 to 6, the largest being 1.

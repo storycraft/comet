@@ -13,7 +13,7 @@ use reactive_graph::{traits::Get, wrappers::read::Signal};
 
 use crate::{
     common::palette::{self, solid},
-    common::{Track, activatable, emit, fade, mark_disabled, focus_ring, interaction},
+    common::{Track, activatable, emit, fade, focus_ring, interaction, mark_disabled},
 };
 
 /// A button showing an optional `icon` before its `label`, calling
@@ -31,7 +31,10 @@ pub fn button<'a>(
     /// Text of the button.
     #[builder(into)]
     label: Option<Signal<String>>,
-    /// A node shown before the label, such as an [`svg`](crate::svg).
+    /// A node shown before the label, such as an [`svg`](crate::svg),
+    /// built by the caller, usually
+    /// [detached](comet_reactivity::cx::NodeBuild::build), and moved into the
+    /// button.
     icon: Option<NodeKey>,
     /// Ignore activations, faded.
     #[builder(into, default)]
@@ -51,7 +54,7 @@ pub fn button<'a>(
         palette::ACCENT_PRESSED,
     );
 
-    style(
+    let node = style(
         node.display_outer(bx::DisplayOuter::Inline)
             .flex()
             .align_items(taffy::AlignItems::CENTER)
@@ -70,9 +73,14 @@ pub fn button<'a>(
                     fill
                 }
             })),
-    )
-    .children(move |cx| {
-        let label = label.map(|label| cx.text_with(move || label.get()).build());
-        icon.into_iter().chain(label)
-    })
+    );
+    let node_key = node.key();
+    let cx = &node.open();
+    if let Some(icon) = icon {
+        cx.append(icon);
+    }
+    if let Some(label) = label {
+        cx.text_with(move || label.get()).append();
+    }
+    node_key
 }

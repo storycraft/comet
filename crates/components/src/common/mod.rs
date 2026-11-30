@@ -8,8 +8,8 @@ use comet_geometry::{AutoValue, unit::px};
 use comet_paint::style::{Paint, UserSelect};
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
+    region::Region,
     style::{FlexStyled, Styled},
-    view::IntoView,
 };
 use comet_shell::{
     cursor::CursorIcon,
@@ -209,28 +209,27 @@ pub fn mark_disabled(node: NodeBuild<'_>, disabled: Signal<bool>) -> NodeBuild<'
     .disabled(disabled)
 }
 
-/// A component function building a view, called again each time a control
-/// flow component builds its content. Created from any
-/// `Fn(&UiCx) -> impl IntoView` closure.
+/// A component function building nodes, called again each time a control
+/// flow component builds its content. Created from any `Fn(&UiCx)`
+/// closure; the value it returns is dropped.
 #[derive(Clone)]
-pub struct ViewFn(Rc<ViewFnInner>);
-
-type ViewFnInner = dyn Fn(&UiCx) -> Vec<NodeKey>;
+pub struct ViewFn(Rc<dyn Fn(&UiCx)>);
 
 impl ViewFn {
-    pub fn new<V: IntoView>(f: impl Fn(&UiCx) -> V + 'static) -> Self {
-        Self(Rc::new(move |cx| f(cx).into_iter().collect()))
+    pub fn new<R>(f: impl Fn(&UiCx) -> R + 'static) -> Self {
+        Self(Rc::new(move |cx| {
+            f(cx);
+        }))
     }
 
-    pub fn call(&self, cx: &UiCx) -> Vec<NodeKey> {
+    pub fn call(&self, cx: &UiCx) {
         (self.0)(cx)
     }
 }
 
-impl<F, V> From<F> for ViewFn
+impl<F, R> From<F> for ViewFn
 where
-    F: Fn(&UiCx) -> V + 'static,
-    V: IntoView,
+    F: Fn(&UiCx) -> R + 'static,
 {
     fn from(f: F) -> Self {
         Self::new(f)
@@ -243,52 +242,60 @@ impl fmt::Debug for ViewFn {
     }
 }
 
-/// Content built under its own owner, cleaned up when it is replaced.
+/// Content of a region built under its own owner, cleaned up when it is
+/// replaced.
 ///
 /// Control flow components build each piece of content under a child of
 /// their own owner, outside of the effect deciding what to show: an
 /// effect's owner is cleaned up every time it runs again.
 pub(crate) struct Branch {
     cx: UiCx,
+    region: Region,
     owner: Option<Owner>,
 }
 
 impl Branch {
+    /// A branch building into a new region appended to the parent of `cx`.
     pub fn new(cx: &UiCx) -> Self {
         Self {
+            region: cx.region(),
             cx: cx.clone(),
             owner: None,
         }
     }
 
-    /// Build the view of `f` under a new child owner, without tracking the
-    /// signals it reads, replacing the earlier content's owner.
-    pub fn build<V: IntoView>(&mut self, f: impl FnOnce(&UiCx) -> V) -> Vec<NodeKey> {
-        self.dispose();
-        let (owner, nodes) = build_owned(&self.cx, f);
+    /// Delete the content and clean up its owner, then build `f` at the
+    /// end of the region under a new child owner, without tracking the
+    /// signals it reads.
+    pub fn replace<R>(&mut self, f: impl FnOnce(&UiCx) -> R) -> R {
+        self.clear();
+        let region = self.region.clone();
+        let (owner, value) = build_owned(&self.cx, |cx| region.build(cx, f));
         self.owner = Some(owner);
-        nodes
+        value
     }
 
-    /// Clean up the owner of the content.
-    pub fn dispose(&mut self) {
+    /// Delete the content and clean up its owner.
+    pub fn clear(&mut self) {
+        self.region.clear();
         if let Some(owner) = self.owner.take() {
             owner.cleanup();
         }
     }
 }
 
-/// Build the view of `f` under a new child owner of `cx`, without tracking
-/// the signals it reads. Returns the owner, to clean up with the view.
-pub(crate) fn build_owned<V: IntoView>(
-    cx: &UiCx,
-    f: impl FnOnce(&UiCx) -> V,
-) -> (Owner, Vec<NodeKey>) {
+/// Run `f` with `cx` under a new child owner of its owner, without tracking
+/// the signals it reads. Returns the owner, to clean up with the nodes `f`
+/// built.
+pub(crate) fn build_owned<R>(cx: &UiCx, f: impl FnOnce(&UiCx) -> R) -> (Owner, R) {
     let owner = cx.owner().child();
-    let child = UiCx::with_owner(cx.tree().clone(), owner.clone());
-    let nodes = untrack(|| owner.with(|| f(&child).into_iter().collect()));
+    let mut child = UiCx::with_owner(cx.tree().clone(), owner.clone());
+    if let Some(parent) = cx.parent() {
+        child = child.within(parent);
+    }
+    let value = untrack(|| owner.with(|| f(&child)));
 
-    (owner, nodes)
+    (owner, value)
 }
 
 /// Keep `effect` until the current owner is cleaned up.
@@ -353,24 +360,24 @@ pub(crate) fn corner_mark<'a>(
         .position(taffy::Position::Relative)
         .flex_shrink(0.0);
 
-    style(node).children(move |cx| {
-        let bar = |inset, size| {
-            cx.div()
-                .position(taffy::Position::Absolute)
-                .inset(inset)
-                .size(size)
-                .background(solid(color))
-                .build()
-        };
-        [
-            bar(
-                sides(px(0), px(0), auto(), auto()),
-                size(px(thickness), percent(100)),
-            ),
-            bar(
-                sides(auto(), auto(), px(0), px(0)),
-                size(percent(100), px(thickness)),
-            ),
-        ]
-    })
+    let node = style(node);
+    let node_key = node.key();
+    let cx = &node.open();
+    let bar = |inset, size| {
+        cx.div()
+            .position(taffy::Position::Absolute)
+            .inset(inset)
+            .size(size)
+            .background(solid(color))
+            .append()
+    };
+    bar(
+        sides(px(0), px(0), auto(), auto()),
+        size(px(thickness), percent(100)),
+    );
+    bar(
+        sides(auto(), auto(), px(0), px(0)),
+        size(percent(100), px(thickness)),
+    );
+    node_key
 }
