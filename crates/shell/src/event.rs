@@ -67,11 +67,16 @@ impl<E: 'static> Handler<E> {
     }
 
     /// Run the listeners in order with `cx`, such as from another handler
-    /// forwarding its event. Returns whether any ran: listeners disposed, or
-    /// already running further up the stack, are skipped.
+    /// forwarding its event, until one
+    /// [stops immediate propagation](EventCx::stop_immediate_propagation).
+    /// Returns whether any ran: listeners disposed, or already running
+    /// further up the stack, are skipped.
     pub fn call(&self, cx: &mut EventCx, event: &E) -> bool {
         let mut ran = false;
         for listener in &self.0 {
+            if cx.stopped == Stop::Immediate {
+                break;
+            }
             ran |= listener
                 .try_update_value(
                     |inner| match inner.owner.as_ref().and_then(WeakOwner::upgrade) {
@@ -146,6 +151,17 @@ pub(crate) enum Request {
     ReleasePointer,
 }
 
+/// How far the propagation of an event was stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Stop {
+    /// Every handler is called.
+    None,
+    /// The listeners of the current node still run; the ancestors' do not.
+    Propagation,
+    /// No other listener runs, not even of the current node.
+    Immediate,
+}
+
 /// Context of an event being dispatched to its handlers.
 #[derive(Debug)]
 pub struct EventCx {
@@ -153,7 +169,7 @@ pub struct EventCx {
     current: Option<NodeKey>,
     position: Option<Point>,
     local_position: Option<Point>,
-    stopped: bool,
+    stopped: Stop,
     default_prevented: bool,
     pub(crate) requests: Vec<Request>,
 }
@@ -169,7 +185,7 @@ impl EventCx {
             current: None,
             position,
             local_position: local,
-            stopped: false,
+            stopped: Stop::None,
             default_prevented: false,
             requests: Vec::new(),
         }
@@ -180,7 +196,7 @@ impl EventCx {
     }
 
     pub(crate) fn is_stopped(&self) -> bool {
-        self.stopped
+        self.stopped != Stop::None
     }
 
     /// The node the event was dispatched to. `None` for pointer events
@@ -210,10 +226,17 @@ impl EventCx {
     }
 
     /// Do not call the remaining handlers: those of the ancestors, and the
-    /// bubbling window listeners. Stopped by a capturing window listener,
-    /// the nodes get no handler call.
+    /// bubbling window listeners. The other listeners of the current node
+    /// still run. Stopped by a capturing window listener, the nodes get no
+    /// handler call.
     pub fn stop_propagation(&mut self) {
-        self.stopped = true;
+        self.stopped = self.stopped.max(Stop::Propagation);
+    }
+
+    /// Like [`stop_propagation`](Self::stop_propagation), and do not call the
+    /// remaining listeners of the current node either.
+    pub fn stop_immediate_propagation(&mut self) {
+        self.stopped = Stop::Immediate;
     }
 
     /// Skip the window's default action, such as focusing on press or
