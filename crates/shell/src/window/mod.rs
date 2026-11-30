@@ -82,9 +82,9 @@ pub struct Window {
 
 impl Window {
     /// Build the UI with the `root` component, under a new owner providing
-    /// the window's [`WindowState`] as context. The node it returns is the
-    /// root of the layout.
-    pub fn new(root: impl FnOnce(&UiCx) -> NodeKey) -> Self {
+    /// the window's [`WindowState`] as context. It builds its nodes inside
+    /// the root node: see [`UiRoot`].
+    pub fn new<R>(root: impl FnOnce(&UiCx) -> R) -> Self {
         let owner = Owner::new();
         // Bindings made while providing the context need the executor.
         crate::runtime::init_executor();
@@ -132,7 +132,7 @@ impl Window {
         &self.ui
     }
 
-    /// The node built by the root component.
+    /// The root node, holding the nodes built by the root component.
     pub fn root(&self) -> NodeKey {
         self.ui.root()
     }

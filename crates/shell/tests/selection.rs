@@ -94,22 +94,31 @@ fn window() -> (Window, Rc<RefCell<Nodes>>) {
     let nodes = Rc::new(RefCell::new(Nodes::default()));
     let window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let mut nodes = nodes.borrow_mut();
-            let focusable =
-                |cx: &UiCx| cx.div().size(size(px(400), px(30))).focusable(true).build();
-            let paragraph =
-                |cx: &UiCx, text: NodeKey| cx.div().size(size(px(400), px(30))).children(|_| text);
+            let focusable = |cx: &UiCx| {
+                cx.div()
+                    .size(size(px(400), px(30)))
+                    .focusable(true)
+                    .append()
+            };
+            let paragraph = |cx: &UiCx, text: NodeKey| {
+                let cx = cx.div().size(size(px(400), px(30))).open();
+                adopt(&cx, text);
+                cx.parent().unwrap()
+            };
 
             let before = focusable(cx);
-            let first = cx.text(FIRST).build();
-            let second = cx.text(SECOND).build();
+            let first = cx.text(FIRST).append();
+            let second = cx.text(SECOND).append();
             let (first_paragraph, second_paragraph) = (paragraph(cx, first), paragraph(cx, second));
             let plain = cx
                 .div()
                 .size(size(px(400), px(30)))
                 .selectable(AutoValue::Value(UserSelect::None))
-                .children(|cx| cx.text("Not selectable").build());
+                .build();
+            cx.within(plain).text("Not selectable").append();
             let after = focusable(cx);
             *nodes = Nodes {
                 before: Some(before),
@@ -118,8 +127,16 @@ fn window() -> (Window, Rc<RefCell<Nodes>>) {
                 after: Some(after),
             };
 
-            cx.div()
-                .children(|_| [before, first_paragraph, second_paragraph, plain, after])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(
+                    cx,
+                    [before, first_paragraph, second_paragraph, plain, after],
+                );
+                built_key
+            }
         }
     });
 
@@ -129,6 +146,14 @@ fn window() -> (Window, Rc<RefCell<Nodes>>) {
 /// The node and index of the anchor and the extent.
 fn ends(selection: Selection) -> [(NodeKey, usize); 2] {
     [selection.anchor, selection.extent].map(|position| (position.node, position.index))
+}
+
+/// Place `nodes` at the end of `cx`'s parent, in order, moving those
+/// built elsewhere.
+fn adopt(cx: &UiCx, nodes: impl IntoIterator<Item = NodeKey>) {
+    for node in nodes {
+        cx.append(node);
+    }
 }
 
 #[test]
@@ -295,24 +320,39 @@ fn tab_without_focus_moves_around_the_selection() {
     let nodes = Rc::new(RefCell::new(Vec::new()));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
-            let focusable =
-                |cx: &UiCx| cx.div().size(size(px(400), px(30))).focusable(true).build();
-            let paragraph =
-                |cx: &UiCx, text: NodeKey| cx.div().size(size(px(400), px(30))).children(|_| text);
-            let (first, second) = (cx.text(FIRST).build(), cx.text(SECOND).build());
+        move |root: &UiCx| {
+            let cx = root;
+            let focusable = |cx: &UiCx| {
+                cx.div()
+                    .size(size(px(400), px(30)))
+                    .focusable(true)
+                    .append()
+            };
+            let paragraph = |cx: &UiCx, text: NodeKey| {
+                let cx = cx.div().size(size(px(400), px(30))).open();
+                adopt(&cx, text);
+                cx.parent().unwrap()
+            };
+            let (first, second) = (cx.text(FIRST).append(), cx.text(SECOND).append());
             let (top, middle, bottom) = (focusable(cx), focusable(cx), focusable(cx));
             *nodes.borrow_mut() = vec![top, first, middle, second, bottom];
 
-            cx.div().children(|cx| {
-                [
-                    top,
-                    paragraph(cx, first),
-                    middle,
-                    paragraph(cx, second),
-                    bottom,
-                ]
-            })
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(
+                    cx,
+                    [
+                        top,
+                        paragraph(cx, first),
+                        middle,
+                        paragraph(cx, second),
+                        bottom,
+                    ],
+                );
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -353,19 +393,36 @@ fn unselectable_spans_in_selectable_text_are_not_selected() {
     let text = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let text = text.clone();
-        move |cx: &UiCx| {
-            let selectable = cx.text("Selectable ").build();
+        move |root: &UiCx| {
+            let cx = root;
+            let selectable = cx.text("Selectable ").append();
             *text.borrow_mut() = Some(selectable);
-            let key = cx.div().size(size(px(400), px(30))).children(|cx| {
-                [
-                    selectable,
-                    cx.div()
-                        .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
-                        .selectable(AutoValue::Value(UserSelect::None))
-                        .children(|cx| cx.text("not selectable").build()),
-                ]
-            });
-            cx.div().children(|_| [key])
+            let key = {
+                let built = cx.div().size(size(px(400), px(30)));
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(
+                    cx,
+                    [selectable, {
+                        let built = cx
+                            .div()
+                            .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
+                            .selectable(AutoValue::Value(UserSelect::None));
+                        let built_key = built.key();
+                        let cx = &built.open();
+                        cx.text("not selectable").append();
+                        built_key
+                    }],
+                );
+                built_key
+            };
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [key]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -387,26 +444,44 @@ fn auto_keeps_whether_the_node_above_is_selectable() {
     let text = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let text = text.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let span = |cx: &UiCx, value: &'static str, selectable| {
-                let node = cx.text(value).build();
+                let node = cx.text(value).append();
                 text.borrow_mut().get_or_insert(node);
-                cx.div()
-                    .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
-                    .selectable(selectable)
-                    .children(|_| node)
+                {
+                    let built = cx
+                        .div()
+                        .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
+                        .selectable(selectable);
+                    let built_key = built.key();
+                    let cx = &built.open();
+                    adopt(cx, node);
+                    built_key
+                }
             };
             let key = cx
                 .div()
                 .size(size(px(400), px(30)))
                 .selectable(AutoValue::Value(UserSelect::None))
-                .children(|cx| {
+                .build();
+            {
+                let cx = &cx.within(key);
+                adopt(
+                    cx,
                     [
                         span(cx, "Selectable", AutoValue::Value(UserSelect::Text)),
                         span(cx, " not selectable", AutoValue::Auto),
-                    ]
-                });
-            cx.div().children(|_| [key])
+                    ],
+                );
+            }
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [key]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -431,15 +506,30 @@ fn text_between_block_boxes_is_selected() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
-            let focusable =
-                |cx: &UiCx| cx.div().size(size(px(400), px(40))).focusable(true).build();
+        move |root: &UiCx| {
+            let cx = root;
+            let focusable = |cx: &UiCx| {
+                cx.div()
+                    .size(size(px(400), px(40)))
+                    .focusable(true)
+                    .append()
+            };
             let block = focusable(cx);
-            let (first, second) = (cx.text(FIRST).build(), cx.text(SECOND).build());
-            let paragraph = cx.div().children(|_| [first, block, second]);
+            let (first, second) = (cx.text(FIRST).append(), cx.text(SECOND).append());
+            let paragraph = cx.div().build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [first, block, second]);
+            }
             let after = focusable(cx);
             *nodes.borrow_mut() = Some((first, block, second, after));
-            cx.div().children(|_| [paragraph, after])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph, after]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -539,12 +629,23 @@ fn the_highlight_covers_the_runs_between_block_boxes() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
-            let block = cx.div().size(size(px(400), px(40))).build();
-            let (first, second) = (cx.text(FIRST).build(), cx.text(SECOND).build());
-            let paragraph = cx.div().children(|_| [first, block, second]);
+        move |root: &UiCx| {
+            let cx = root;
+            let block = cx.div().size(size(px(400), px(40))).append();
+            let (first, second) = (cx.text(FIRST).append(), cx.text(SECOND).append());
+            let paragraph = cx.div().build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [first, block, second]);
+            }
             *nodes.borrow_mut() = Some((first, second));
-            cx.div().children(|_| [paragraph])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -573,23 +674,35 @@ fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let (hello, inner, world) = (
-                cx.text("Hello ").build(),
-                cx.text("inner").build(),
-                cx.text(" world").build(),
+                cx.text("Hello ").append(),
+                cx.text("inner").append(),
+                cx.text(" world").append(),
             );
             let inline_box = cx
                 .div()
                 .display_outer(DisplayOuter::Inline)
                 .display_inner(DisplayInner::FlowRoot)
-                .children(|_| inner);
-            let paragraph = cx
-                .div()
-                .size(size(px(400), px(30)))
-                .children(|_| [hello, inline_box, world]);
+                .build();
+            {
+                let cx = &cx.within(inline_box);
+                adopt(cx, inner);
+            }
+            let paragraph = cx.div().size(size(px(400), px(30))).build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [hello, inline_box, world]);
+            }
             *nodes.borrow_mut() = Some((hello, inline_box, inner, world));
-            cx.div().children(|_| [paragraph])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -661,18 +774,30 @@ fn positions_are_offsets_into_their_own_text_node() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
-            let (hello, world) = (cx.text("Hello ").build(), cx.text("world").build());
+        move |root: &UiCx| {
+            let cx = root;
+            let (hello, world) = (cx.text("Hello ").append(), cx.text("world").append());
             *nodes.borrow_mut() = Some((hello, world));
             let span = cx
                 .div()
                 .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
-                .children(|_| world);
-            let paragraph = cx
-                .div()
-                .size(size(px(400), px(30)))
-                .children(|_| [hello, span]);
-            cx.div().children(|_| [paragraph])
+                .build();
+            {
+                let cx = &cx.within(span);
+                adopt(cx, world);
+            }
+            let paragraph = cx.div().size(size(px(400), px(30))).build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [hello, span]);
+            }
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -788,28 +913,38 @@ fn selected_text_is_chunked_by_text_node_without_unselectable_text() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let (one, three, four) = (
-                cx.text("One ").build(),
-                cx.text("three ").build(),
-                cx.text(" four").build(),
+                cx.text("One ").append(),
+                cx.text("three ").append(),
+                cx.text(" four").append(),
             );
             let span = cx
                 .div()
                 .display_outer(DisplayOuter::Inline)
                 .selectable(AutoValue::Value(UserSelect::None))
-                .children(|cx| cx.text("two ").build());
+                .build();
+            cx.within(span).text("two ").append();
             let inline_box = cx
                 .div()
                 .display_outer(DisplayOuter::Inline)
                 .display_inner(DisplayInner::FlowRoot)
-                .children(|cx| cx.text("inner").build());
+                .build();
+            cx.within(inline_box).text("inner").append();
             *nodes.borrow_mut() = Some((one, four));
-            let paragraph = cx
-                .div()
-                .size(size(px(400), px(30)))
-                .children(|_| [one, span, three, inline_box, four]);
-            cx.div().children(|_| [paragraph])
+            let paragraph = cx.div().size(size(px(400), px(30))).build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [one, span, three, inline_box, four]);
+            }
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -828,12 +963,23 @@ fn selected_text_breaks_between_runs_of_block_boxes() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
-            let block = cx.div().size(size(px(400), px(40))).build();
-            let (first, second) = (cx.text(FIRST).build(), cx.text(SECOND).build());
+        move |root: &UiCx| {
+            let cx = root;
+            let block = cx.div().size(size(px(400), px(40))).append();
+            let (first, second) = (cx.text(FIRST).append(), cx.text(SECOND).append());
             *nodes.borrow_mut() = Some((first, second));
-            let paragraph = cx.div().children(|_| [first, block, second]);
-            cx.div().children(|_| [paragraph])
+            let paragraph = cx.div().build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [first, block, second]);
+            }
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -857,15 +1003,26 @@ fn selection_follows_the_scroll_of_the_box_holding_the_text() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
-            let text = cx.text(TEXT).build();
+        move |root: &UiCx| {
+            let cx = root;
+            let text = cx.text(TEXT).append();
             let paragraph = cx
                 .div()
                 .size(size(px(100), px(40)))
                 .overflow(StylePoint::new(Overflow::Visible, Overflow::Scroll))
-                .children(|_| text);
+                .build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, text);
+            }
             *nodes.borrow_mut() = Some((paragraph, text));
-            cx.div().children(|_| [paragraph])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -922,23 +1079,33 @@ fn selected_text_reads_boxes_out_of_flow_once_after_the_text() {
     let nodes = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let (hello, world, after) = (
-                cx.text("Hello ").build(),
-                cx.text("world").build(),
-                cx.text("after").build(),
+                cx.text("Hello ").append(),
+                cx.text("world").append(),
+                cx.text("after").append(),
             );
-            let positioned = cx
-                .div()
-                .position(Position::Absolute)
-                .children(|cx| cx.text("inside").build());
-            let paragraph = cx
-                .div()
-                .size(size(px(400), px(30)))
-                .children(|_| [hello, positioned, world]);
-            let next = cx.div().size(size(px(400), px(30))).children(|_| after);
+            let positioned = cx.div().position(Position::Absolute).build();
+            cx.within(positioned).text("inside").append();
+            let paragraph = cx.div().size(size(px(400), px(30))).build();
+            {
+                let cx = &cx.within(paragraph);
+                adopt(cx, [hello, positioned, world]);
+            }
+            let next = cx.div().size(size(px(400), px(30))).build();
+            {
+                let cx = &cx.within(next);
+                adopt(cx, after);
+            }
             *nodes.borrow_mut() = Some((hello, after));
-            cx.div().children(|_| [paragraph, next])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [paragraph, next]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -960,20 +1127,32 @@ fn text_wrapped_in_a_container_after_an_unselectable_box_is_selectable() {
     let text = Rc::new(RefCell::new(None));
     let mut window = Window::new({
         let text = text.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let (count, set_count) = reactive_graph::signal::signal(0u32);
             let label = cx
                 .text_with(move || format!("Clicked {} times", count.get()))
-                .build();
+                .append();
             *text.borrow_mut() = Some(label);
             let button = cx
                 .div()
                 .size(size(px(100), px(30)))
                 .selectable(AutoValue::Value(UserSelect::None))
                 .on_click(move |_, _| set_count.update(|count| *count += 1))
-                .children(|cx| cx.text("Count up").build());
-            let row = cx.div().flex().children(|_| [button, label]);
-            cx.div().children(|_| [row])
+                .build();
+            cx.within(button).text("Count up").append();
+            let row = cx.div().flex().build();
+            {
+                let cx = &cx.within(row);
+                adopt(cx, [button, label]);
+            }
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [row]);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -1009,14 +1188,19 @@ fn selections_starting_in_a_contain_node_stay_in_it() {
     let nodes = Rc::new(RefCell::new(Vec::new()));
     let mut window = Window::new({
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let paragraph = |cx: &UiCx, value: &'static str, select| {
-                let text = cx.text(value).build();
+                let text = cx.text(value).append();
                 let node = cx
                     .div()
                     .size(size(px(400), px(30)))
                     .selectable(select)
-                    .children(|_| text);
+                    .build();
+                {
+                    let cx = &cx.within(node);
+                    adopt(cx, text);
+                }
                 (node, text)
             };
             let (top, top_text) = paragraph(cx, "Top text", AutoValue::Auto);
@@ -1024,7 +1208,13 @@ fn selections_starting_in_a_contain_node_stay_in_it() {
                 paragraph(cx, "Card text", AutoValue::Value(UserSelect::Contain));
             let (bottom, bottom_text) = paragraph(cx, "Bottom text", AutoValue::Auto);
             *nodes.borrow_mut() = vec![top_text, card_text, bottom_text];
-            cx.div().children(|_| [top, card, bottom])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [top, card, bottom]);
+                built_key
+            }
         }
     });
     open(&mut window);

@@ -98,7 +98,7 @@ fn window_with(
                         move |_, _| push(&log, "node key")
                     })),
                 ))
-                .build();
+                .append();
             node.set(Some(key));
             key
         }
@@ -328,7 +328,7 @@ fn frame_delta_is_zero_first_then_the_frame_interval() {
         let deltas = deltas.clone();
         move |cx: &UiCx| {
             on_frame(move |_, frame| deltas.borrow_mut().push(frame.delta));
-            cx.div().build()
+            cx.div().append()
         }
     });
     open(&mut window);
@@ -357,7 +357,7 @@ fn stop_ends_the_frames() {
                     cx.stop();
                 }
             });
-            cx.div().build()
+            cx.div().append()
         }
     });
     open(&mut window);
@@ -383,7 +383,7 @@ fn next_frame_runs_once_and_request_frame_asks_for_one_more() {
                 cx.request_frame();
                 cx.stop();
             });
-            cx.div().build()
+            cx.div().append()
         }
     });
     open(&mut window);
@@ -400,7 +400,7 @@ fn frame_delta_restarts_after_idle() {
     let delta = Rc::new(Cell::new(None));
     let mut window = Window::new(|cx: &UiCx| {
         on_next_frame(|_| {});
-        cx.div().build()
+        cx.div().append()
     });
     open(&mut window);
     assert!(!window.needs_redraw(), "idle");

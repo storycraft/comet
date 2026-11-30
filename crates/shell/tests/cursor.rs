@@ -60,12 +60,19 @@ fn window() -> (Window, Setter) {
     let setter = Rc::new(RefCell::new(None));
     let window = Window::new({
         let setter = setter.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let (cursor, set_cursor) = signal(AutoValue::Auto);
             *setter.borrow_mut() = Some(set_cursor);
 
-            let plain = row(cx).build();
-            let text = row(cx).children(|cx| cx.text("Text").build());
+            let plain = row(cx).append();
+            let text = {
+                let built = row(cx);
+                let built_key = built.key();
+                let cx = &built.open();
+                cx.text("Text").append();
+                built_key
+            };
             let pointer = cx
                 .div()
                 // 80 high with 40 of padding above its content; positioned,
@@ -74,38 +81,53 @@ fn window() -> (Window, Setter) {
                 .padding(sides(px(40), px(0), px(0), px(0)))
                 .position(taffy::Position::Relative)
                 .cursor(AutoValue::Value(Some(CursorIcon::Pointer)))
-                .children(|cx| {
-                    let inherit = cx
-                        .div()
-                        .size(size(px(200), px(40)))
-                        .position(taffy::Position::Absolute)
-                        .cursor(AutoValue::Auto)
-                        .build();
-                    let crosshair = cx
-                        .div()
-                        .size(size(px(200), px(40)))
-                        .position(taffy::Position::Absolute)
-                        .inset(sides(px(0), auto(), auto(), px(200)))
-                        .cursor(AutoValue::Value(Some(CursorIcon::Crosshair)))
-                        .build();
-                    let labels = cx.div().children(|cx| {
-                        [
-                            cx.text("Grab")
-                                .cursor(AutoValue::Value(Some(CursorIcon::Grab)))
-                                .build(),
-                            cx.text(" label").build(),
-                        ]
-                    });
+                .build();
+            {
+                let cx = &cx.within(pointer);
+                let inherit = cx
+                    .div()
+                    .size(size(px(200), px(40)))
+                    .position(taffy::Position::Absolute)
+                    .cursor(AutoValue::Auto)
+                    .append();
+                let crosshair = cx
+                    .div()
+                    .size(size(px(200), px(40)))
+                    .position(taffy::Position::Absolute)
+                    .inset(sides(px(0), auto(), auto(), px(200)))
+                    .cursor(AutoValue::Value(Some(CursorIcon::Crosshair)))
+                    .append();
+                let labels = cx.div().build();
+                {
+                    let cx = &cx.within(labels);
+                    cx.text("Grab")
+                        .cursor(AutoValue::Value(Some(CursorIcon::Grab)))
+                        .append();
+                    cx.text(" label").append();
+                }
+                adopt(cx, [inherit, crosshair, labels]);
+            }
+            let bound = row(cx).cursor(cursor).append();
 
-                    [inherit, crosshair, labels]
-                });
-            let bound = row(cx).cursor(cursor).build();
-
-            cx.div().children(|_| [plain, text, pointer, bound])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [plain, text, pointer, bound]);
+                built_key
+            }
         }
     });
 
     (window, setter)
+}
+
+/// Place `nodes` at the end of `cx`'s parent, in order, moving those
+/// built elsewhere.
+fn adopt(cx: &UiCx, nodes: impl IntoIterator<Item = comet_tree::node::NodeKey>) {
+    for node in nodes {
+        cx.append(node);
+    }
 }
 
 #[test]

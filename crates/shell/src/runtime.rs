@@ -4,6 +4,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use any_spawner::{CustomExecutor, Executor, PinnedFuture, PinnedLocalFuture};
+use comet_accesskit::style::Role;
 use comet_reactivity::{cx::UiCx, tree::UiTree};
 use comet_tree::node::NodeKey;
 use futures::{
@@ -13,8 +14,11 @@ use futures::{
 
 /// A UI built with [`comet_reactivity`], in its own shared [`UiTree`].
 ///
-/// The node built by the root component is the root of the layout, laid
-/// out against the viewport.
+/// The root of the layout, laid out against the viewport, is a block box
+/// the runtime builds, with the [window](accesskit::Role::Window) role and
+/// no other styles. The root component builds its nodes inside it, so even
+/// its top-level nodes have a parent, and may be
+/// [regions](comet_reactivity::region::Region).
 ///
 /// Its bindings stop once it is dropped.
 pub struct UiRoot {
@@ -24,17 +28,21 @@ pub struct UiRoot {
 }
 
 impl UiRoot {
-    /// Build the UI by running `component` once, under a new owner.
+    /// Build the UI by running `component` once, under a new owner, with a
+    /// context appending to the root node. The value it returns is dropped.
     ///
     /// Sets up the executor of the current thread first, unless one is set up
     /// already. Bindings re-run on it when [`poll`](Self::poll) is called,
     /// which [`Window::poll`](crate::window::Window::poll) does for you.
-    pub fn new(component: impl FnOnce(&UiCx) -> NodeKey) -> Self {
+    pub fn new<R>(component: impl FnOnce(&UiCx) -> R) -> Self {
         init_executor();
 
         let tree = Rc::new(RefCell::new(UiTree::new()));
         let cx = UiCx::new(tree.clone());
-        let root = cx.build(component);
+        let root = cx.div().style((Role(accesskit::Role::Window),)).build();
+        // Under the same owner, which the root keeps.
+        let cx = cx.within(root);
+        cx.scope(component);
 
         Self { tree, cx, root }
     }
@@ -43,11 +51,12 @@ impl UiRoot {
         &self.tree
     }
 
+    /// The context the root component ran with, appending to the root node.
     pub fn cx(&self) -> &UiCx {
         &self.cx
     }
 
-    /// The node built by the root component.
+    /// The root node, holding the nodes built by the root component.
     pub fn root(&self) -> NodeKey {
         self.root
     }

@@ -91,11 +91,12 @@ fn window(log: &Log) -> (Window, Rc<RefCell<Option<Nodes>>>) {
     let window = Window::new({
         let log = log.clone();
         let nodes = nodes.clone();
-        move |cx: &UiCx| {
+        move |root: &UiCx| {
+            let cx = root;
             let outer_log = logger(&log, "outer");
             let inner_log = logger(&log, "inner");
             let second_log = logger(&log, "second");
-            let mut inner = None;
+            let inner;
 
             let outer = cx
                 .div()
@@ -114,43 +115,67 @@ fn window(log: &Log) -> (Window, Rc<RefCell<Option<Nodes>>>) {
                     move |_, _| log("focus")
                 })
                 .on_blur(move |_, _| outer_log("blur"))
-                .children(|cx| {
-                    let key = cx
-                        .div()
-                        .size(size(px(100), px(50)))
-                        .focusable(true)
-                        .on_click({
-                            let log = inner_log.clone();
-                            move |_, _| log("click")
-                        })
-                        .on_hover(move |entered| inner_log(if entered { "enter" } else { "leave" }))
-                        .build();
-                    inner = Some(key);
-                    key
-                });
+                .build();
+            {
+                let cx = &cx.within(outer);
+                let key = cx
+                    .div()
+                    .size(size(px(100), px(50)))
+                    .focusable(true)
+                    .on_click({
+                        let log = inner_log.clone();
+                        move |_, _| log("click")
+                    })
+                    .on_hover(move |entered| inner_log(if entered { "enter" } else { "leave" }))
+                    .append();
+                inner = Some(key);
+            }
             let second = cx
                 .div()
                 .size(size(px(200), px(100)))
                 .focusable(true)
                 .on_focus(move |_, _| second_log("focus"))
-                .build();
+                .append();
 
             *nodes.borrow_mut() = Some(Nodes {
                 outer,
                 inner: inner.unwrap(),
                 second,
             });
-            cx.div().children(|_| [outer, second])
+            {
+                let built = root.div();
+                let built_key = built.key();
+                let cx = &built.open();
+                adopt(cx, [outer, second]);
+                built_key
+            }
         }
     });
 
     (window, nodes)
 }
 
+/// The first node the root component built.
+fn top(window: &Window) -> NodeKey {
+    let tree = window.ui().tree().borrow();
+    tree.ui
+        .children(window.root())
+        .next()
+        .expect("a top-level node")
+}
+
 fn open(window: &mut Window) {
     window.resize(PhysicalSize::new(400, 300), 1.0);
     window.poll();
     assert!(window.layout(), "lays out");
+}
+
+/// Place `nodes` at the end of `cx`'s parent, in order, moving those
+/// built elsewhere.
+fn adopt(cx: &UiCx, nodes: impl IntoIterator<Item = NodeKey>) {
+    for node in nodes {
+        cx.append(node);
+    }
 }
 
 #[test]
@@ -195,22 +220,25 @@ fn stop_propagation_skips_ancestors() {
         let stopper = stopper.clone();
         move |cx: &UiCx| {
             let parent_log = logger(&log, "parent");
-            cx.div()
-                .size(size(px(100), px(100)))
-                .on_pointer_down(move |_, _| parent_log("down"))
-                .children(|cx| {
-                    let child_log = logger(&log, "child");
-                    let key = cx
-                        .div()
-                        .size(size(px(50), px(50)))
-                        .on_pointer_down(move |cx, _| {
-                            child_log("down");
-                            cx.stop_propagation();
-                        })
-                        .build();
-                    *stopper.borrow_mut() = Some(key);
-                    key
-                })
+            {
+                let built = cx
+                    .div()
+                    .size(size(px(100), px(100)))
+                    .on_pointer_down(move |_, _| parent_log("down"));
+                let built_key = built.key();
+                let cx = &built.open();
+                let child_log = logger(&log, "child");
+                let key = cx
+                    .div()
+                    .size(size(px(50), px(50)))
+                    .on_pointer_down(move |cx, _| {
+                        child_log("down");
+                        cx.stop_propagation();
+                    })
+                    .append();
+                *stopper.borrow_mut() = Some(key);
+                built_key
+            }
         }
     });
     open(&mut window);
@@ -318,13 +346,15 @@ fn focus_follows_the_focused_node_signal() {
 #[test]
 fn wheel_scrolls_the_innermost_scroll_container() {
     let mut window = Window::new(|cx: &UiCx| {
-        cx.div()
+        let cx = &cx
+            .div()
             .size(size(px(100), px(100)))
             .overflow(StylePoint::new(Overflow::Scroll, Overflow::Scroll))
-            .children(|cx| cx.div().size(size(px(100), px(300))).build())
+            .open();
+        cx.div().size(size(px(100), px(300))).append();
     });
     open(&mut window);
-    let scroller = window.root();
+    let scroller = top(&window);
 
     window.pointer_event(&PointerEvent::Scroll(PointerScrollEvent {
         pointer: MOUSE,
@@ -349,12 +379,11 @@ fn wheel_does_not_pass_to_outer_container_at_the_end() {
     let mut window = Window::new({
         let inner = inner.clone();
         move |cx: &UiCx| {
-            scroll_box(cx).children(|cx| {
-                let key =
-                    scroll_box(cx).children(|cx| cx.div().size(size(px(100), px(300))).build());
-                inner.set(Some(key));
-                vec![key, cx.div().size(size(px(100), px(300))).build()]
-            })
+            let cx = &scroll_box(cx).open();
+            let key = scroll_box(cx).append();
+            cx.within(key).div().size(size(px(100), px(300))).append();
+            inner.set(Some(key));
+            vec![key, cx.div().size(size(px(100), px(300))).append()];
         }
     });
     open(&mut window);
@@ -367,7 +396,7 @@ fn wheel_does_not_pass_to_outer_container_at_the_end() {
         state: state(10.0, 10.0),
     }));
     assert_eq!(scroll_top(&window, inner), 0.0);
-    assert_eq!(scroll_top(&window, window.root()), 0.0, "not passed out");
+    assert_eq!(scroll_top(&window, top(&window)), 0.0, "not passed out");
 
     // Down, past the end of the inner container.
     for _ in 0..20 {
@@ -378,7 +407,7 @@ fn wheel_does_not_pass_to_outer_container_at_the_end() {
         }));
     }
     assert_eq!(scroll_top(&window, inner), 200.0, "at its end");
-    assert_eq!(scroll_top(&window, window.root()), 0.0, "not passed out");
+    assert_eq!(scroll_top(&window, top(&window)), 0.0, "not passed out");
 }
 
 #[test]
@@ -407,7 +436,11 @@ fn keys_do_not_click_the_focused_node() {
 
 /// A focusable 100×50 row.
 fn row(cx: &UiCx, rows: &RefCell<Vec<NodeKey>>) -> NodeKey {
-    let key = cx.div().size(size(px(100), px(50))).focusable(true).build();
+    let key = cx
+        .div()
+        .size(size(px(100), px(50)))
+        .focusable(true)
+        .append();
     rows.borrow_mut().push(key);
     key
 }
@@ -435,7 +468,10 @@ fn list(count: usize) -> (Window, Rc<RefCell<Vec<NodeKey>>>) {
     let window = Window::new({
         let rows = rows.clone();
         move |cx: &UiCx| {
-            scroll_box(cx).children(|cx| (0..count).map(|_| row(cx, &rows)).collect::<Vec<_>>())
+            let cx = &scroll_box(cx).open();
+            for _ in 0..count {
+                row(cx, &rows);
+            }
         }
     });
 
@@ -446,7 +482,7 @@ fn list(count: usize) -> (Window, Rc<RefCell<Vec<NodeKey>>>) {
 fn focus_scrolls_the_node_into_view() {
     let (mut window, _) = list(6);
     open(&mut window);
-    let root = window.root();
+    let root = top(&window);
     let tab = key_down(Key::Named(NamedKey::Tab), Modifiers::empty());
     let back = key_down(Key::Named(NamedKey::Tab), Modifiers::SHIFT);
     let press = |window: &mut Window, key: &KeyboardEvent| {
@@ -476,7 +512,7 @@ fn focus_before_the_first_layout_is_revealed_by_it() {
     open(&mut window);
 
     assert_eq!(
-        scroll_top(&window, window.root()),
+        scroll_top(&window, top(&window)),
         150.0,
         "the last row ends at the bottom"
     );
@@ -490,13 +526,16 @@ fn focus_scrolls_nested_containers_from_the_innermost() {
     let mut window = Window::new({
         let (rows, inner) = (rows.clone(), inner.clone());
         move |cx: &UiCx| {
-            scroll_box(cx).children(|cx| {
-                let spacer = cx.div().size(size(px(100), px(150))).build();
-                let key = scroll_box(cx)
-                    .children(|cx| (0..4).map(|_| row(cx, &rows)).collect::<Vec<_>>());
-                *inner.borrow_mut() = Some(key);
-                [spacer, key]
-            })
+            let cx = &scroll_box(cx).open();
+            cx.div().size(size(px(100), px(150))).append();
+            let key = scroll_box(cx).append();
+            {
+                let cx = &cx.within(key);
+                for _ in 0..4 {
+                    row(cx, &rows);
+                }
+            }
+            *inner.borrow_mut() = Some(key);
         }
     });
     open(&mut window);
@@ -512,7 +551,7 @@ fn focus_scrolls_nested_containers_from_the_innermost() {
         "the row ends at the inner bottom"
     );
     assert_eq!(
-        scroll_top(&window, window.root()),
+        scroll_top(&window, top(&window)),
         150.0,
         "the inner box scrolled to show the row"
     );
@@ -528,16 +567,15 @@ fn focus_scrolls_an_inline_element_into_view() {
     let mut window = Window::new({
         let span = span.clone();
         move |cx: &UiCx| {
-            scroll_box(cx).children(|cx| {
-                let text = cx.text("word ".repeat(60)).build();
-                let key = cx
-                    .div()
-                    .display_outer(DisplayOuter::Inline)
-                    .focusable(true)
-                    .children(|cx| cx.text("target").build());
-                *span.borrow_mut() = Some(key);
-                cx.div().children(|_| [text, key])
-            })
+            let cx = &scroll_box(cx).open();
+            cx.text("word ".repeat(60)).append();
+            let key = cx
+                .div()
+                .display_outer(DisplayOuter::Inline)
+                .focusable(true)
+                .append();
+            cx.within(key).text("target").append();
+            *span.borrow_mut() = Some(key);
         }
     });
     open(&mut window);
@@ -545,14 +583,14 @@ fn focus_scrolls_an_inline_element_into_view() {
     let range = window
         .pipeline()
         .trees
-        .scroll_range(window.root())
+        .scroll_range(top(&window))
         .expect("a scroll container");
     assert!(range.y > 0.0, "the paragraph overflows: {range:?}");
 
     window.state().focused_node.set(Some(span));
     window.poll();
 
-    let top = scroll_top(&window, window.root());
+    let top = scroll_top(&window, top(&window));
     assert!(
         top > 0.0 && top <= range.y,
         "scrolled down to the span: {top} of {}",
