@@ -314,6 +314,13 @@ impl Styled for Card<'_> {
             label: self.label,
         }
     }
+
+    fn merge<P: MergeProp>(self, value: P) -> Self {
+        Self {
+            build: self.build.merge(value),
+            label: self.label,
+        }
+    }
 }
 
 /// A small solid square.

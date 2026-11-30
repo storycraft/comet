@@ -15,7 +15,10 @@ use reactive_graph::{
     owner::{Owner, StoredValue},
 };
 
-use crate::{prop::ReactiveProp, tree::UiTree};
+use crate::{
+    prop::{MergeProp, ReactiveProp},
+    tree::UiTree,
+};
 
 /// Context for building nodes in a shared [`UiTree`], below an optional
 /// parent node.
@@ -179,6 +182,18 @@ impl<'a> NodeBuild<'a> {
     /// Add props, replacing earlier ones of the same types.
     pub fn style(mut self, props: impl StyleProps) -> Self {
         self.builder.add_bundle(props);
+        self
+    }
+
+    /// Merge `value` into the prop `P` added earlier, or add it if there is
+    /// none.
+    pub fn merge<P: MergeProp>(mut self, value: P) -> Self {
+        match self.builder.get_mut::<P>() {
+            Some(prev) => prev.merge(value),
+            None => {
+                self.builder.add(value);
+            }
+        }
         self
     }
 

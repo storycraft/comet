@@ -80,6 +80,13 @@ pub trait ReactiveProp: StyleProp + PartialEq {
     fn hint(&self, other: Option<&Self>) -> PropHint;
 }
 
+/// A prop whose values combine, like a handler prop holding several
+/// listeners.
+pub trait MergeProp: ReactiveProp {
+    /// Combine `other`, set later, into `self`.
+    fn merge(&mut self, other: Self);
+}
+
 const FULL: PropHint = PropHint::FULL_LAYOUT;
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
@@ -224,4 +231,3 @@ reactive_props!(REPAINT =>
     content::ObjectAnchor,
     content::ObjectPosition,
 );
-

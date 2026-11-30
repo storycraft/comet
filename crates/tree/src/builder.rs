@@ -35,6 +35,11 @@ impl NodeBuilder {
         self
     }
 
+    /// The prop of type `T` added earlier, if any.
+    pub fn get_mut<T: StyleProp>(&mut self) -> Option<&mut T> {
+        self.0.get_mut::<&mut T>()
+    }
+
     /// Whether a prop of type `T` was added.
     pub fn has<T: StyleProp>(&self) -> bool {
         self.0.has::<T>()

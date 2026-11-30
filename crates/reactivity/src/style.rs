@@ -18,7 +18,10 @@ use comet_layout_flex::{flex, style as flex_style};
 use comet_paint::style as paint;
 use reactive_graph::{traits::Get, wrappers::read::Signal};
 
-use crate::{cx::NodeBuild, prop::ReactiveProp};
+use crate::{
+    cx::NodeBuild,
+    prop::{MergeProp, ReactiveProp},
+};
 
 /// Generate helpers binding `$prop` from a `Signal<$value>`.
 macro_rules! style_helpers {
@@ -40,6 +43,11 @@ pub trait Styled: Sized {
     where
         P: ReactiveProp + From<T>,
         T: Clone + Send + Sync + 'static;
+
+    /// Merge `value` into the prop `P` set earlier on the node, or set it
+    /// if there is none. The value is fixed: a binding of `P` set earlier
+    /// still writes its own value when it runs again, dropping the merge.
+    fn merge<P: MergeProp>(self, value: P) -> Self;
 
     style_helpers! {
         // Display
@@ -156,5 +164,9 @@ impl Styled for NodeBuild<'_> {
     {
         let value = value.into();
         self.style_with(move || P::from(value.get()))
+    }
+
+    fn merge<P: MergeProp>(self, value: P) -> Self {
+        NodeBuild::merge(self, value)
     }
 }
