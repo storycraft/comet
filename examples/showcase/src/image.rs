@@ -24,7 +24,7 @@ pub(super) fn showcase(cx: &UiCx) {
     let cx = &panel(cx, "11 / Image content", Color::from_rgb8(246, 241, 236));
     caption(cx, "Content box / sized by the image, keeping its ratio");
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         // A width alone keeps the image square.
         image(cx, cat)
             .object_fit(ObjectFit::Fill)
@@ -49,7 +49,7 @@ pub(super) fn showcase(cx: &UiCx) {
 
     caption(cx, "Object fit / the same image in a 96 x 56 box");
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         fit(cx, cat, ObjectFit::None, "None");
         fit(cx, cat, ObjectFit::Fill, "Fill");
         fit(cx, cat, ObjectFit::Contain, "Contain");
@@ -61,7 +61,7 @@ pub(super) fn showcase(cx: &UiCx) {
         "Anchor + position / which point of the image sits where",
     );
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         // The top of the covering image at the top of the box.
         tile(
             cx,
@@ -86,30 +86,33 @@ pub(super) fn showcase(cx: &UiCx) {
         cx,
         "Background / contained in the border box, under its text",
     );
-    let cx = &cx
-        .div()
-        .background(solid(Color::from_rgb8(255, 214, 170)))
-        .border_radius(all(px(16)))
-        .size(size(px(240), px(120)))
-        .open();
-    let cx = &cx
-        .div()
-        .background(Paint::Content(cat))
-        .object_fit(ObjectFit::Contain)
-        .object_anchor(point(percent(100), percent(50)))
-        .object_position(point(percent(100), percent(50)))
-        .size(size(percent(100), percent(100)))
-        .padding(all(px(12)))
-        .color(AutoValue::Value(solid(Color::from_rgb8(127, 74, 32))))
-        .font_weight(parley::FontWeight::SEMI_BOLD)
-        .open();
-    let cx = &cx
-        .div()
-        .display_outer(DisplayOuter::Inline)
-        .background(solid(Color::from_rgba8(255, 255, 255, 210)))
-        .border_radius(all(px(6)))
-        .padding(axis(px(2), px(6)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .background(solid(Color::from_rgb8(255, 214, 170)))
+            .border_radius(all(px(16)))
+            .size(size(px(240), px(120)))
+            .append(),
+    );
+    let cx = &cx.within(
+        cx.div()
+            .background(Paint::Content(cat))
+            .object_fit(ObjectFit::Contain)
+            .object_anchor(point(percent(100), percent(50)))
+            .object_position(point(percent(100), percent(50)))
+            .size(size(percent(100), percent(100)))
+            .padding(all(px(12)))
+            .color(AutoValue::Value(solid(Color::from_rgb8(127, 74, 32))))
+            .font_weight(parley::FontWeight::SEMI_BOLD)
+            .append(),
+    );
+    let cx = &cx.within(
+        cx.div()
+            .display_outer(DisplayOuter::Inline)
+            .background(solid(Color::from_rgba8(255, 255, 255, 210)))
+            .border_radius(all(px(6)))
+            .padding(axis(px(2), px(6)))
+            .append(),
+    );
     cx.text("Text over an image background").append();
 }
 
@@ -135,7 +138,7 @@ pub(super) fn tile(cx: &UiCx, image: NodeBuild<'_>, label: &str) {
         .border_radius(all(px(6)))
         .append();
 
-    let cx = &cx.div().open();
+    let cx = &cx.within(cx.div().append());
     cx.append(image);
     caption(cx, label);
 }
@@ -146,13 +149,14 @@ pub(super) fn image(cx: &UiCx, content: ContentId) -> NodeBuild<'_> {
 }
 
 pub(super) fn caption(cx: &UiCx, label: &str) {
-    let cx = &cx
-        .div()
-        .font_size(px(12))
-        .font_weight(parley::FontWeight::SEMI_BOLD)
-        .color(AutoValue::Value(solid(MUTED)))
-        .padding(sides(px(10), px(0), px(6), px(0)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .font_size(px(12))
+            .font_weight(parley::FontWeight::SEMI_BOLD)
+            .color(AutoValue::Value(solid(MUTED)))
+            .padding(sides(px(10), px(0), px(6), px(0)))
+            .append(),
+    );
     cx.text(label).append();
 }
 

@@ -24,7 +24,7 @@ pub(super) fn showcase(cx: &UiCx) {
     let cx = &panel(cx, "12 / SVG content", Color::from_rgb8(238, 243, 247));
     caption(cx, "Scaled / drawn as vectors, sharp at any size");
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         for width in [48, 120, 240] {
             image(cx, ferris)
                 .object_fit(ObjectFit::Fill)
@@ -35,7 +35,7 @@ pub(super) fn showcase(cx: &UiCx) {
 
     caption(cx, "Object fit / the same SVG in a 96 x 56 box");
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         for (fit, label) in [
             (ObjectFit::None, "None"),
             (ObjectFit::Fill, "Fill"),
@@ -47,12 +47,13 @@ pub(super) fn showcase(cx: &UiCx) {
     }
 
     caption(cx, "Background / covering the border box");
-    let cx = &cx
-        .div()
-        .background(solid(Color::from_rgb8(255, 236, 214)))
-        .border_radius(all(px(16)))
-        .size(size(px(240), px(96)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .background(solid(Color::from_rgb8(255, 236, 214)))
+            .border_radius(all(px(16)))
+            .size(size(px(240), px(96)))
+            .append(),
+    );
     cx.div()
         .background(Paint::Content(ferris))
         .object_fit(ObjectFit::Cover)

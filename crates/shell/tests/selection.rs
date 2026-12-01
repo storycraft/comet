@@ -105,7 +105,7 @@ fn window() -> (View, Rc<RefCell<Nodes>>) {
                     .append()
             };
             let paragraph = |cx: &UiCx, text: NodeKey| {
-                let cx = cx.div().size(size(px(400), px(30))).open();
+                let cx = cx.within(cx.div().size(size(px(400), px(30))).append());
                 adopt(&cx, text);
                 cx.parent().unwrap()
             };
@@ -130,8 +130,8 @@ fn window() -> (View, Rc<RefCell<Nodes>>) {
 
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(
                     cx,
                     [before, first_paragraph, second_paragraph, plain, after],
@@ -330,7 +330,7 @@ fn tab_without_focus_moves_around_the_selection() {
                     .append()
             };
             let paragraph = |cx: &UiCx, text: NodeKey| {
-                let cx = cx.div().size(size(px(400), px(30))).open();
+                let cx = cx.within(cx.div().size(size(px(400), px(30))).append());
                 adopt(&cx, text);
                 cx.parent().unwrap()
             };
@@ -340,8 +340,8 @@ fn tab_without_focus_moves_around_the_selection() {
 
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(
                     cx,
                     [
@@ -400,8 +400,8 @@ fn unselectable_spans_in_selectable_text_are_not_selected() {
             *text.borrow_mut() = Some(selectable);
             let key = {
                 let built = cx.div().size(size(px(400), px(30)));
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(
                     cx,
                     [selectable, {
@@ -409,8 +409,8 @@ fn unselectable_spans_in_selectable_text_are_not_selected() {
                             .div()
                             .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
                             .selectable(AutoValue::Value(UserSelect::None));
-                        let built_key = built.key();
-                        let cx = &built.open();
+                        let built_key = built.append();
+                        let cx = &cx.within(built_key);
                         cx.text("not selectable").append();
                         built_key
                     }],
@@ -419,8 +419,8 @@ fn unselectable_spans_in_selectable_text_are_not_selected() {
             };
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [key]);
                 built_key
             }
@@ -455,8 +455,8 @@ fn auto_keeps_whether_the_node_above_is_selectable() {
                         .div()
                         .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
                         .selectable(selectable);
-                    let built_key = built.key();
-                    let cx = &built.open();
+                    let built_key = built.append();
+                    let cx = &cx.within(built_key);
                     adopt(cx, node);
                     built_key
                 }
@@ -478,8 +478,8 @@ fn auto_keeps_whether_the_node_above_is_selectable() {
             }
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [key]);
                 built_key
             }
@@ -526,8 +526,8 @@ fn text_between_block_boxes_is_selected() {
             *nodes.borrow_mut() = Some((first, block, second, after));
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph, after]);
                 built_key
             }
@@ -642,8 +642,8 @@ fn the_highlight_covers_the_runs_between_block_boxes() {
             *nodes.borrow_mut() = Some((first, second));
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph]);
                 built_key
             }
@@ -699,8 +699,8 @@ fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
             *nodes.borrow_mut() = Some((hello, inline_box, inner, world));
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph]);
                 built_key
             }
@@ -794,8 +794,8 @@ fn positions_are_offsets_into_their_own_text_node() {
             }
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph]);
                 built_key
             }
@@ -941,8 +941,8 @@ fn selected_text_is_chunked_by_text_node_without_unselectable_text() {
             }
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph]);
                 built_key
             }
@@ -976,8 +976,8 @@ fn selected_text_breaks_between_runs_of_block_boxes() {
             }
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph]);
                 built_key
             }
@@ -1019,8 +1019,8 @@ fn selection_follows_the_scroll_of_the_box_holding_the_text() {
             *nodes.borrow_mut() = Some((paragraph, text));
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph]);
                 built_key
             }
@@ -1102,8 +1102,8 @@ fn selected_text_reads_boxes_out_of_flow_once_after_the_text() {
             *nodes.borrow_mut() = Some((hello, after));
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [paragraph, next]);
                 built_key
             }
@@ -1149,8 +1149,8 @@ fn text_wrapped_in_a_container_after_an_unselectable_box_is_selectable() {
             }
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [row]);
                 built_key
             }
@@ -1211,8 +1211,8 @@ fn selections_starting_in_a_contain_node_stay_in_it() {
             *nodes.borrow_mut() = vec![top_text, card_text, bottom_text];
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [top, card, bottom]);
                 built_key
             }
@@ -1288,13 +1288,14 @@ fn scrolled_lines() -> (View, Rc<RefCell<Vec<NodeKey>>>) {
     let window = View::new({
         let texts = texts.clone();
         move |cx: &UiCx| {
-            let cx = &cx
-                .div()
-                .size(size(px(400), px(60)))
-                .overflow(StylePoint::new(Overflow::Visible, Overflow::Scroll))
-                .open();
+            let cx = &cx.within(
+                cx.div()
+                    .size(size(px(400), px(60)))
+                    .overflow(StylePoint::new(Overflow::Visible, Overflow::Scroll))
+                    .append(),
+            );
             for line in 0..5 {
-                let paragraph = cx.div().size(size(px(400), px(30))).open();
+                let paragraph = cx.within(cx.div().size(size(px(400), px(30))).append());
                 let text = paragraph.text(format!("Line {line}")).append();
                 texts.borrow_mut().push(text);
             }

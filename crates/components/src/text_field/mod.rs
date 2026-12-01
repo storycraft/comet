@@ -306,8 +306,8 @@ pub fn text_field<'a>(
     }
 
     let node = style(node);
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     for node in [before, caret_box, after, hint] {
         cx.append(node);
     }

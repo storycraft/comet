@@ -108,8 +108,8 @@ pub fn switch<'a>(
     }
 
     let node = style(node);
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     cx.append(track);
     if let Some(label) = label {
         cx.append(label);

@@ -180,8 +180,8 @@ fn window(log: &Log) -> (View, Rc<RefCell<Option<Nodes>>>) {
             });
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [outer, second]);
                 built_key
             }
@@ -261,8 +261,8 @@ fn stop_propagation_skips_ancestors() {
                     .div()
                     .size(size(px(100), px(100)))
                     .on_pointer_down(move |_, _| parent_log("down"));
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 let child_log = logger(&log, "child");
                 let key = cx
                     .div()
@@ -382,11 +382,12 @@ fn focus_follows_the_focused_node_signal() {
 #[test]
 fn wheel_scrolls_the_innermost_scroll_container() {
     let mut window = View::new(|cx: &UiCx| {
-        let cx = &cx
-            .div()
-            .size(size(px(100), px(100)))
-            .overflow(StylePoint::new(Overflow::Scroll, Overflow::Scroll))
-            .open();
+        let cx = &cx.within(
+            cx.div()
+                .size(size(px(100), px(100)))
+                .overflow(StylePoint::new(Overflow::Scroll, Overflow::Scroll))
+                .append(),
+        );
         cx.div().size(size(px(100), px(300))).append();
     });
     open(&mut window);
@@ -417,7 +418,7 @@ fn wheel_does_not_pass_to_outer_container_at_the_end() {
     let mut window = View::new({
         let inner = inner.clone();
         move |cx: &UiCx| {
-            let cx = &scroll_box(cx).open();
+            let cx = &cx.within(scroll_box(cx).append());
             let key = scroll_box(cx).append();
             cx.within(key).div().size(size(px(100), px(300))).append();
             inner.set(Some(key));
@@ -506,7 +507,7 @@ fn list(count: usize) -> (View, Rc<RefCell<Vec<NodeKey>>>) {
     let window = View::new({
         let rows = rows.clone();
         move |cx: &UiCx| {
-            let cx = &scroll_box(cx).open();
+            let cx = &cx.within(scroll_box(cx).append());
             for _ in 0..count {
                 row(cx, &rows);
             }
@@ -569,7 +570,7 @@ fn focus_scrolls_nested_containers_from_the_innermost() {
     let mut window = View::new({
         let (rows, inner) = (rows.clone(), inner.clone());
         move |cx: &UiCx| {
-            let cx = &scroll_box(cx).open();
+            let cx = &cx.within(scroll_box(cx).append());
             cx.div().size(size(px(100), px(150))).append();
             let key = scroll_box(cx).append();
             {
@@ -610,7 +611,7 @@ fn focus_scrolls_an_inline_element_into_view() {
     let mut window = View::new({
         let span = span.clone();
         move |cx: &UiCx| {
-            let cx = &scroll_box(cx).open();
+            let cx = &cx.within(scroll_box(cx).append());
             cx.text("word ".repeat(60)).append();
             let key = cx
                 .div()

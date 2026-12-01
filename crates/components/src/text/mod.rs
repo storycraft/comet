@@ -89,8 +89,8 @@ fn styled_text<'a>(
     style: impl FnOnce(NodeBuild<'a>) -> NodeBuild<'a>,
 ) -> NodeKey {
     let node = style(kind.apply(cx.div()));
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     cx.text_with(move || text.get()).append();
     node_key
 }

@@ -31,12 +31,13 @@ fn counter(cx: &UiCx) {
 
     caption(cx, "Signals / text and layout follow the count");
     {
-        let cx = &cx
-            .div()
-            .flex()
-            .align_items(AlignItems::CENTER)
-            .gap(size(px(12), px(12)))
-            .open();
+        let cx = &cx.within(
+            cx.div()
+                .flex()
+                .align_items(AlignItems::CENTER)
+                .gap(size(px(12), px(12)))
+                .append(),
+        );
         button(cx, Signal::derive(|| "Count up".to_owned()), move || {
             set_count.update(|count| *count += 1)
         });
@@ -46,14 +47,15 @@ fn counter(cx: &UiCx) {
     }
 
     // Progress through the steps, starting over once full.
-    let cx = &cx
-        .div()
-        .role(Role::ProgressIndicator)
-        .size(size(auto(), px(10)))
-        .margin(sides(px(10), px(0), px(0), px(0)))
-        .background(solid(Color::from_rgb8(255, 226, 204)))
-        .border_radius(all(px(5)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .role(Role::ProgressIndicator)
+            .size(size(auto(), px(10)))
+            .margin(sides(px(10), px(0), px(0), px(0)))
+            .background(solid(Color::from_rgb8(255, 226, 204)))
+            .border_radius(all(px(5)))
+            .append(),
+    );
     cx.div()
         .size(Signal::derive(move || {
             let step = count.get() % (STEPS + 1);
@@ -71,12 +73,13 @@ fn spinner(cx: &UiCx) {
     let (turns, set_turns) = signal(0.0);
 
     caption(cx, "Frames / a transform animated by a signal");
-    let cx = &cx
-        .div()
-        .flex()
-        .align_items(AlignItems::CENTER)
-        .gap(size(px(24), px(24)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .flex()
+            .align_items(AlignItems::CENTER)
+            .gap(size(px(24), px(24)))
+            .append(),
+    );
     button(
         cx,
         Signal::derive(move || if playing.get() { "Pause" } else { "Play" }.to_owned()),
@@ -84,11 +87,12 @@ fn spinner(cx: &UiCx) {
     );
     // The containing block of the square, which is centred in it
     // with a transform.
-    let cx = &cx
-        .div()
-        .position(Position::Relative)
-        .size(size(px(SPINNER_SIZE * 1.5), px(SPINNER_SIZE * 1.5)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .position(Position::Relative)
+            .size(size(px(SPINNER_SIZE * 1.5), px(SPINNER_SIZE * 1.5)))
+            .append(),
+    );
     let half = SPINNER_SIZE / 2.0;
     let square = cx
         .div()
@@ -110,12 +114,13 @@ fn spinner(cx: &UiCx) {
 }
 
 fn caption(cx: &UiCx, label: &str) {
-    let cx = &cx
-        .div()
-        .font_size(px(12))
-        .font_weight(parley::FontWeight::SEMI_BOLD)
-        .color(AutoValue::Value(solid(MUTED)))
-        .padding(sides(px(8), px(0), px(6), px(0)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .font_size(px(12))
+            .font_weight(parley::FontWeight::SEMI_BOLD)
+            .color(AutoValue::Value(solid(MUTED)))
+            .padding(sides(px(8), px(0), px(6), px(0)))
+            .append(),
+    );
     cx.text(label).append();
 }

@@ -62,8 +62,8 @@ pub fn spinner<'a>(
             .transform_origin(point(percent(50), percent(50)))
             .transform(Signal::derive(move || Affine::rotate(step.get() * TAU))),
     );
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     for index in 0..DOTS {
         let angle = index as f64 / DOTS as f64 * TAU;
         let (x, y) = (radius * angle.sin(), -radius * angle.cos());

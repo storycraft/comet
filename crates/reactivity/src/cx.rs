@@ -26,9 +26,9 @@ use crate::{
 /// Nodes are built detached with [`NodeBuild::build`], or attached as they
 /// are built with [`NodeBuild::append`], appending to the parent of the
 /// context, or [`NodeBuild::before`] and [`NodeBuild::after`], placing them
-/// next to a sibling. [`NodeBuild::open`] appends the node and returns a
-/// context whose parent it is, to build its children with. Existing nodes
-/// are attached with [`Self::append`], [`Self::before`] and [`Self::after`].
+/// next to a sibling. The children of a node are built with the context
+/// [`Self::within`] it. Existing nodes are attached with [`Self::append`],
+/// [`Self::before`] and [`Self::after`].
 ///
 /// Signals and bindings created through it belong to its [`Owner`], and stop
 /// once the last handle to that owner is dropped, so keep the root `UiCx`
@@ -71,7 +71,17 @@ impl UiCx {
     }
 
     /// This context with `parent` as its parent instead, and the same
-    /// owner.
+    /// owner, to build the children of `parent` with:
+    ///
+    /// ```ignore
+    /// let cx = &cx.within(cx.div().flex().append());
+    /// cx.text("Name").append();
+    /// cx.text("Value").append();
+    /// ```
+    ///
+    /// The owner is kept, as the code using the context runs under the
+    /// caller's current owner. Use [`Self::child`] on the result for a
+    /// separate one.
     pub fn within(&self, parent: NodeKey) -> Self {
         Self {
             tree: self.tree.clone(),
@@ -147,10 +157,10 @@ impl UiCx {
 }
 
 /// A node being built. Created with [`UiCx::div`] or [`UiCx::text`], and
-/// created detached with [`Self::build`], attached with [`Self::append`],
-/// [`Self::before`] or [`Self::after`], or appended with [`Self::open`] to
-/// build its children as well.
-#[must_use = "the node is only created by `build`, `append`, `before`, `after` or `open`"]
+/// created detached with [`Self::build`], or attached with [`Self::append`],
+/// [`Self::before`] or [`Self::after`]. Its children are built with
+/// [`UiCx::within`] its key.
+#[must_use = "the node is only created by `build`, `append`, `before` or `after`"]
 pub struct NodeBuild<'a> {
     cx: &'a UiCx,
     kind: Node,
@@ -255,22 +265,6 @@ impl<'a> NodeBuild<'a> {
         let key = self.build();
         cx.after(sibling, key);
         key
-    }
-
-    /// Create the node like [`Self::append`], and return a context whose
-    /// parent it is, to build its children with after this call:
-    ///
-    /// ```ignore
-    /// let cx = &cx.div().flex().open();
-    /// cx.text("Name").append();
-    /// cx.text("Value").append();
-    /// ```
-    ///
-    /// The context keeps the [`Owner`] of the node's context, as the code
-    /// using it runs under the caller's current owner.
-    pub fn open(self) -> UiCx {
-        let cx = self.cx;
-        cx.within(self.append())
     }
 
     fn create(&mut self) -> NodeKey {

@@ -37,7 +37,7 @@ fn effects(cx: &UiCx) {
 /// move the layout: the cards keep their row slots.
 fn transform_origins(cx: &UiCx) {
     caption(cx, "Transform origin");
-    let cx = &row(cx).open();
+    let cx = &cx.within(row(cx).append());
     for (label, x, y, color) in [
         ("top left", 0, 0, Color::from_rgb8(255, 214, 231)),
         ("centre", 50, 50, Color::from_rgb8(224, 233, 255)),
@@ -46,20 +46,20 @@ fn transform_origins(cx: &UiCx) {
         card(cx, label, color)
             .transform(Affine::rotate(10f64.to_radians()))
             .transform_origin(point(percent(x), percent(y)))
-            .build();
+            .append();
     }
 
     // Origins also take lengths, and combine with any transform.
     card(cx, "scale · 12px", Color::from_rgb8(255, 236, 200))
         .transform(Affine::scale(0.8))
         .transform_origin(point(px(12), px(12)))
-        .build();
+        .append();
 }
 
 /// Opacity fades a box together with its contents, as one group.
 fn opacity(cx: &UiCx) {
     caption(cx, "Opacity");
-    let cx = &row(cx).open();
+    let cx = &cx.within(row(cx).append());
     for opacity in [1.0, 0.7, 0.4] {
         card(
             cx,
@@ -67,15 +67,15 @@ fn opacity(cx: &UiCx) {
             Color::from_rgb8(212, 198, 250),
         )
         .opacity(opacity)
-        .build();
+        .append();
     }
 
     // The overlapping children fade as one: they do not show through each
     // other.
     {
         let built = card(cx, "group 0.5", Color::from_rgb8(255, 222, 161)).opacity(0.5);
-        let built_key = built.key();
-        let cx = &built.open();
+        let built_key = built.append();
+        let cx = &cx.within(built_key);
         chip(cx, Color::from_rgb8(229, 72, 77))
             .margin(axis(px(6), px(0)))
             .append();
@@ -92,12 +92,14 @@ fn z_index(cx: &UiCx) {
     caption(cx, "Z-index");
     // The row starts its own layer, so negative layers paint above its
     // background instead of below the panel's.
-    let cx = &row(cx)
-        .gap(size(px(0), px(0)))
-        .z_index(AutoValue::Value(0))
-        .background(solid(Color::WHITE))
-        .border_radius(all(px(10)))
-        .open();
+    let cx = &cx.within(
+        row(cx)
+            .gap(size(px(0), px(0)))
+            .z_index(AutoValue::Value(0))
+            .background(solid(Color::WHITE))
+            .border_radius(all(px(10)))
+            .append(),
+    );
     let cards = [
         ("z 2", AutoValue::Value(2), Color::from_rgb8(255, 214, 231)),
         (
@@ -114,7 +116,7 @@ fn z_index(cx: &UiCx) {
         card(cx, label, color)
             .z_index(z_index)
             .margin(sides(px(index as f64 * 8.0), px(0), px(0), px(left)))
-            .build();
+            .append();
     }
 }
 
@@ -122,10 +124,10 @@ fn z_index(cx: &UiCx) {
 /// coordinates.
 fn filters(cx: &UiCx) {
     caption(cx, "Filters");
-    let cx = &row(cx).open();
+    let cx = &cx.within(row(cx).append());
     card(cx, "blur 1.5", Color::from_rgb8(212, 198, 250))
         .filter(vec![FilterEffect::blur(1.5)])
-        .build();
+        .append();
     card(cx, "drop shadow", Color::WHITE)
         .filter(vec![FilterEffect::drop_shadow(
             3.0,
@@ -133,18 +135,20 @@ fn filters(cx: &UiCx) {
             3.0,
             Color::from_rgba8(36, 46, 63, 90),
         )])
-        .build();
+        .append();
     // The filter sees the box and its children as one image: the
     // shadow follows the chip poking out of the card too.
     {
-        let cx = &card(cx, "shadow · group", Color::from_rgb8(255, 214, 231))
-            .filter(vec![FilterEffect::drop_shadow(
-                0.0,
-                6.0,
-                2.0,
-                Color::from_rgba8(229, 72, 77, 120),
-            )])
-            .open();
+        let cx = &cx.within(
+            card(cx, "shadow · group", Color::from_rgb8(255, 214, 231))
+                .filter(vec![FilterEffect::drop_shadow(
+                    0.0,
+                    6.0,
+                    2.0,
+                    Color::from_rgba8(229, 72, 77, 120),
+                )])
+                .append(),
+        );
         chip(cx, Color::from_rgb8(229, 72, 77))
             .margin(sides(px(6), px(0), px(0), px(96)))
             .append();
@@ -155,7 +159,7 @@ fn filters(cx: &UiCx) {
     card(cx, "offset · rotated", Color::from_rgb8(222, 242, 233))
         .filter(vec![FilterEffect::Offset(Vec2::new(12.0, 0.0))])
         .transform(Affine::rotate(20f64.to_radians()))
-        .build();
+        .append();
 }
 
 /// Blend modes composite a box and its contents, as one group, onto what is
@@ -163,11 +167,13 @@ fn filters(cx: &UiCx) {
 fn mix_blend(cx: &UiCx) {
     caption(cx, "Mix blend");
     // The row anchors the stripe running behind the cards.
-    let cx = &row(cx)
-        .position(Position::Relative)
-        .background(solid(Color::from_rgb8(255, 196, 120)))
-        .border_radius(all(px(10)))
-        .open();
+    let cx = &cx.within(
+        row(cx)
+            .position(Position::Relative)
+            .background(solid(Color::from_rgb8(255, 196, 120)))
+            .border_radius(all(px(10)))
+            .append(),
+    );
     // A stripe running behind every card, so each mode shows on two
     // backdrop colours.
     cx.div()
@@ -185,7 +191,7 @@ fn mix_blend(cx: &UiCx) {
     ] {
         card(cx, label, Color::from_rgb8(120, 200, 170))
             .mix_blend(BlendMode::from(mix))
-            .build();
+            .append();
     }
 
     // The card and its chip blend as one image: the chip does not
@@ -193,8 +199,8 @@ fn mix_blend(cx: &UiCx) {
     {
         let built = card(cx, "multiply · group", Color::from_rgb8(212, 198, 250))
             .mix_blend(BlendMode::from(Mix::Multiply));
-        let built_key = built.key();
-        let cx = &built.open();
+        let built_key = built.append();
+        let cx = &cx.within(built_key);
         chip(cx, Color::from_rgb8(229, 72, 77))
             .margin(axis(px(6), px(0)))
             .append();
@@ -208,29 +214,32 @@ fn nested_transforms(cx: &UiCx) {
 
     // Text colors are inherited through transforms.
     {
-        let cx = &card(cx, "rotated parent", Color::from_rgb8(236, 228, 255))
-            .size(size(px(260), auto()))
-            .margin(axis(px(18), px(16)))
-            .color(AutoValue::Value(solid(Color::from_rgb8(96, 65, 177))))
-            .transform(Affine::rotate((-4f64).to_radians()))
-            .open();
+        let cx = &cx.within(
+            card(cx, "rotated parent", Color::from_rgb8(236, 228, 255))
+                .size(size(px(260), auto()))
+                .margin(axis(px(18), px(16)))
+                .color(AutoValue::Value(solid(Color::from_rgb8(96, 65, 177))))
+                .transform(Affine::rotate((-4f64).to_radians()))
+                .append(),
+        );
         card(cx, "translated child", Color::from_rgb8(212, 198, 250))
             .size(size(px(170), auto()))
             .margin(sides(px(8), px(0), px(0), px(0)))
             .transform(Affine::translate((60.0, 0.0)))
-            .build();
+            .append();
     }
 
     // The clip also applies to the translucent strip, painting in its own
     // layer.
-    let cx = &cx
-        .div()
-        .size(size(auto(), px(64)))
-        .overflow(point(Overflow::Hidden, Overflow::Hidden))
-        .padding(all(px(10)))
-        .background(solid(Color::WHITE))
-        .border_radius(all(px(10)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .size(size(auto(), px(64)))
+            .overflow(point(Overflow::Hidden, Overflow::Hidden))
+            .padding(all(px(10)))
+            .background(solid(Color::WHITE))
+            .border_radius(all(px(10)))
+            .append(),
+    );
     card(
         cx,
         "overflow clips this rotated, translucent strip at the stage edges",
@@ -240,17 +249,18 @@ fn nested_transforms(cx: &UiCx) {
     .opacity(0.8)
     .transform(Affine::rotate((-5f64).to_radians()))
     .transform_origin(point(px(200), percent(50)))
-    .build();
+    .append();
 }
 
 fn caption(cx: &UiCx, label: &str) {
-    let cx = &cx
-        .div()
-        .font_size(px(12))
-        .font_weight(parley::FontWeight::SEMI_BOLD)
-        .color(AutoValue::Value(solid(MUTED)))
-        .padding(sides(px(8), px(0), px(4), px(0)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .font_size(px(12))
+            .font_weight(parley::FontWeight::SEMI_BOLD)
+            .color(AutoValue::Value(solid(MUTED)))
+            .padding(sides(px(8), px(0), px(4), px(0)))
+            .append(),
+    );
     cx.text(label).append();
 }
 
@@ -285,21 +295,12 @@ struct Card<'a> {
 }
 
 impl Card<'_> {
-    fn key(&self) -> NodeKey {
-        self.build.key()
-    }
-
-    fn build(self) -> NodeKey {
-        let key = self.key();
-        self.open();
+    /// Append the card with its label.
+    fn append(self) -> NodeKey {
+        let cx = self.build.cx();
+        let key = self.build.append();
+        cx.within(key).text(self.label).append();
         key
-    }
-
-    /// Build the card with its label, and return a context appending to it.
-    fn open(self) -> UiCx {
-        let cx = self.build.open();
-        cx.text(self.label).append();
-        cx
     }
 }
 

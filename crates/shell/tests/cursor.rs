@@ -68,8 +68,8 @@ fn window() -> (View, Setter) {
             let plain = row(cx).append();
             let text = {
                 let built = row(cx);
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 cx.text("Text").append();
                 built_key
             };
@@ -111,8 +111,8 @@ fn window() -> (View, Setter) {
 
             {
                 let built = root.div();
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 adopt(cx, [plain, text, pointer, bound]);
                 built_key
             }

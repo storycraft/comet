@@ -29,7 +29,7 @@ fn with_role(nodes: &[(NodeId, Node)], role: Role) -> &Node {
 fn controls_expose_their_state() {
     let checked = RwSignal::new(true);
     let mut window = View::new(move |cx| {
-        let cx = &cx.div().open();
+        let cx = &cx.within(cx.div().append());
         heading(cx, 2).text("Title").build(|node| node);
         checkbox(cx)
             .checked(checked)

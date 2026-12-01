@@ -19,28 +19,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn app(cx: &UiCx) {
-    let cx = &cx
-        .div()
-        .size(size(vw(100), vh(100)))
-        .overflow(Point::new(Overflow::Scroll, Overflow::Scroll))
-        .open();
-    let cx = &cx
-        .div()
-        .role(Role::Main)
-        .background(Paint::Solid(BACKGROUND))
-        .color(AutoValue::Value(Paint::Solid(Color::from_rgb8(36, 46, 63))))
-        .font_size(px(15))
-        .padding(all(px(24)))
-        .min_size(size(auto(), vh(100)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .size(size(vw(100), vh(100)))
+            .overflow(Point::new(Overflow::Scroll, Overflow::Scroll))
+            .append(),
+    );
+    let cx = &cx.within(
+        cx.div()
+            .role(Role::Main)
+            .background(Paint::Solid(BACKGROUND))
+            .color(AutoValue::Value(Paint::Solid(Color::from_rgb8(36, 46, 63))))
+            .font_size(px(15))
+            .padding(all(px(24)))
+            .min_size(size(auto(), vh(100)))
+            .append(),
+    );
     heading(cx, 1).text("Comet components").build(|node| node);
-    let cx = &cx
-        .div()
-        .flex()
-        .flex_wrap(FlexWrap::Wrap)
-        .gap(size(px(16), px(16)))
-        .margin(sides(px(16), px(0), px(0), px(0)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .flex()
+            .flex_wrap(FlexWrap::Wrap)
+            .gap(size(px(16), px(16)))
+            .margin(sides(px(16), px(0), px(0), px(0)))
+            .append(),
+    );
     texts(cx);
     buttons(cx);
     toggles(cx);
@@ -54,20 +57,21 @@ fn app(cx: &UiCx) {
 /// A white card titled `title`, in a column, returning a context to build
 /// its body with, below the title.
 fn card(cx: &UiCx, title: &str) -> UiCx {
-    let cx = cx
-        .div()
-        .role(Role::Section)
-        .background(Paint::Solid(Color::WHITE))
-        .border_radius(all(px(12)))
-        .padding(all(px(16)))
-        .flex_basis(AutoValue::from(px(400.0)))
-        .flex_grow(1.0)
-        .min_size(size(px(0), auto()))
-        .flex()
-        .flex_direction(FlexDirection::Column)
-        .align_items(AlignItems::START)
-        .gap(size(px(12), px(12)))
-        .open();
+    let cx = cx.within(
+        cx.div()
+            .role(Role::Section)
+            .background(Paint::Solid(Color::WHITE))
+            .border_radius(all(px(12)))
+            .padding(all(px(16)))
+            .flex_basis(AutoValue::from(px(400.0)))
+            .flex_grow(1.0)
+            .min_size(size(px(0), auto()))
+            .flex()
+            .flex_direction(FlexDirection::Column)
+            .align_items(AlignItems::START)
+            .gap(size(px(12), px(12)))
+            .append(),
+    );
     heading(&cx, 4).text(title.to_owned()).build(|node| node);
     cx
 }
@@ -85,7 +89,7 @@ fn texts(cx: &UiCx) {
     heading(cx, 2).text("Heading 2").build(|node| node);
     label(cx).text("A label").build(|node| node);
     caption(cx).text("A muted caption").build(|node| node);
-    let cx = &cx.div().open();
+    let cx = &cx.within(cx.div().append());
     cx.text("Paragraph with ").append();
     strong(cx).text("strong").build(|node| node);
     cx.text(", ").append();
@@ -105,7 +109,7 @@ fn buttons(cx: &UiCx) {
 
     let cx = &card(cx, "Buttons");
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         button(cx)
             .label("Count up")
             .on_click(Handler::new(move |_, _| {
@@ -161,7 +165,7 @@ fn fields(cx: &UiCx) {
     cx.text_with(move || format!("Text: {}", text.get()))
         .append();
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         slider(cx)
             .value(volume)
             .step(0.05)
@@ -192,7 +196,7 @@ fn feedback(cx: &UiCx) {
         set_progress.update(|value| *value = (*value + delta.as_secs_f64() * 0.2).fract())
     });
     progress_bar(cx).build(|node| node.size(size(px(240), px(8))));
-    let cx = &row(cx).open();
+    let cx = &cx.within(row(cx).append());
     spinner(cx).build(|node| node);
     spinner(cx).build(|node| node.size(size(px(40), px(40))));
 }
@@ -211,7 +215,7 @@ fn scrolling(cx: &UiCx) {
     scroll_area(cx)
         .content(|cx| {
             for index in 1..=30 {
-                let cx = &cx.div().open();
+                let cx = &cx.within(cx.div().append());
                 cx.text(format!("Row {index}")).append();
             }
         })
@@ -237,7 +241,7 @@ fn flow(cx: &UiCx) {
     ];
 
     {
-        let cx = &row(cx).open();
+        let cx = &cx.within(row(cx).append());
         button(cx)
             .label("Toggle")
             .on_click(Handler::new(move |_, _| {
@@ -264,8 +268,8 @@ fn flow(cx: &UiCx) {
 
     {
         let built = cx.div();
-        let built_key = built.key();
-        let cx = &built.open();
+        let built_key = built.append();
+        let cx = &cx.within(built_key);
         show(cx)
             .when(shown)
             .children(|cx: &UiCx| cx.text("Shown while toggled on").append())
@@ -274,23 +278,24 @@ fn flow(cx: &UiCx) {
         built_key
     };
     {
-        let cx = &cx.div().flex().gap(size(px(8), px(8))).open();
+        let cx = &cx.within(cx.div().flex().gap(size(px(8), px(8))).append());
         index(cx)
             .each(items)
             .children(|cx: &UiCx, item: i32, position: ReadSignal<usize>| {
-                let cx = &cx
-                    .div()
-                    .padding(axis(px(4), px(8)))
-                    .border_radius(all(px(6)))
-                    .background(Paint::Solid(Color::from_rgb8(224, 233, 255)))
-                    .open();
+                let cx = &cx.within(
+                    cx.div()
+                        .padding(axis(px(4), px(8)))
+                        .border_radius(all(px(6)))
+                        .background(Paint::Solid(Color::from_rgb8(224, 233, 255)))
+                        .append(),
+                );
                 cx.text_with(move || format!("#{item} @{}", position.get()))
                     .append();
             })
             .build();
     }
 
-    let cx = &cx.div().open();
+    let cx = &cx.within(cx.div().append());
     dynamic(cx)
         .node(Signal::derive(move || Some(tabs[tab.get()])))
         .build();

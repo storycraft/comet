@@ -194,8 +194,8 @@ pub fn scrollbar<'a>(
 
     let (idle, active) = (palette::SCROLLBAR, palette::SCROLLBAR_HOVER);
     let node = style(node);
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     let thumb = cx
         .div()
         .position(taffy::Position::Absolute)
@@ -270,8 +270,8 @@ pub fn scroll_area<'a, R>(
         .overflow(Point::new(taffy::Overflow::Hidden, taffy::Overflow::Hidden));
 
     let node = style(node);
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     let kind = |scrolls: bool| {
         if scrolls {
             taffy::Overflow::Scroll
@@ -284,9 +284,8 @@ pub fn scroll_area<'a, R>(
         .size(size(percent(100), percent(100)))
         .max_size(size(percent(100), percent(100)))
         .overflow(Point::new(kind(horizontal), kind(vertical)));
-    let viewport_key = viewport.key();
-    content(&viewport.open());
-    let viewport = viewport_key;
+    let viewport = viewport.append();
+    content(&cx.within(viewport));
 
     let bar = |axis: ScrollAxis| {
         scrollbar(cx)

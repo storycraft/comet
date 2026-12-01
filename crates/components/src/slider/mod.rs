@@ -154,16 +154,17 @@ pub fn slider<'a>(
         node.size(size(px(160), px(HEIGHT)))
             .position(taffy::Position::Relative),
     );
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     // The thumb's centre runs along this box, half a thumb in from
     // either end, which the rail and its fill span.
     {
-        let cx = &cx
-            .div()
-            .position(taffy::Position::Absolute)
-            .inset(sides(px(0), px(THUMB / 2.0), px(0), px(THUMB / 2.0)))
-            .open();
+        let cx = &cx.within(
+            cx.div()
+                .position(taffy::Position::Absolute)
+                .inset(sides(px(0), px(THUMB / 2.0), px(0), px(THUMB / 2.0)))
+                .append(),
+        );
         let top = (HEIGHT - RAIL) / 2.0;
         cx.div()
             .position(taffy::Position::Absolute)

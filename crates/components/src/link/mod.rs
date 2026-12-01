@@ -54,8 +54,8 @@ pub fn link<'a>(
                 }
             })),
     );
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     cx.text_with(move || text.get()).append();
     node_key
 }

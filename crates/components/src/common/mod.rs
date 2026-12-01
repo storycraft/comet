@@ -361,8 +361,8 @@ pub(crate) fn corner_mark<'a>(
         .flex_shrink(0.0);
 
     let node = style(node);
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     let bar = |inset, size| {
         cx.div()
             .position(taffy::Position::Absolute)

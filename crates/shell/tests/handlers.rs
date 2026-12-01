@@ -79,11 +79,12 @@ fn press_with_stop(stop: fn(&mut EventCx)) -> Vec<&'static str> {
     let mut window = View::new({
         let log = log.clone();
         move |cx: &UiCx| {
-            let parent = cx
-                .div()
-                .size(size(px(200), px(200)))
-                .on_pointer_down(listener(&log, "parent"))
-                .open();
+            let parent = cx.within(
+                cx.div()
+                    .size(size(px(200), px(200)))
+                    .on_pointer_down(listener(&log, "parent"))
+                    .append(),
+            );
             parent
                 .div()
                 .size(size(px(100), px(100)))

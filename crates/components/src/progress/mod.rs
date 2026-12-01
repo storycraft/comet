@@ -59,8 +59,8 @@ pub fn progress_bar<'a>(
             ))
             .position(taffy::Position::Relative),
     );
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     let bar = cx
         .div()
         .position(taffy::Position::Absolute)

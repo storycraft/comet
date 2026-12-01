@@ -117,8 +117,8 @@ async fn builds_nodes_with_initial_values() {
                 .div()
                 .style((Padding(Rect::new_all(StyleUnit::Px(4.0))),))
                 .style_with(move || FontSize(StyleUnit::Px(size.get())));
-            let built_key = built.key();
-            let cx = &built.open();
+            let built_key = built.append();
+            let cx = &cx.within(built_key);
             cx.text("a").append();
             cx.text_with(|| "b".to_owned()).append();
             built_key
@@ -161,8 +161,8 @@ async fn bindings_write_changes_and_mark_flags() {
                 .div()
                 .style_with(move || FontSize(StyleUnit::Px(size.get())))
                 .style_with(move || Padding(Rect::new_all(StyleUnit::Px(pad.get()))));
-            let built_key = built.key();
-            let cx = &built.open();
+            let built_key = built.append();
+            let cx = &cx.within(built_key);
             text = Some(
                 cx.text("text")
                     .style_with(move || Background(paint(red.get())))
@@ -220,14 +220,14 @@ async fn text_changes_relayout() {
         let mut badge = None;
         let root = cx.scope(|cx| {
             let built = cx.div();
-            let built_key = built.key();
-            let cx = &built.open();
+            let built_key = built.append();
+            let cx = &cx.within(built_key);
             badge = Some({
                 let built = cx
                     .div()
                     .style((DisplayOuter::Inline, DisplayInner::FlowRoot));
-                let built_key = built.key();
-                let cx = &built.open();
+                let built_key = built.append();
+                let cx = &cx.within(built_key);
                 cx.text_with(move || label.get()).append();
                 built_key
             });
@@ -363,7 +363,7 @@ async fn nodes_attach_where_asked() {
         let a = cx.text("a").build();
         assert_eq!(tree.borrow().ui.parent(a), None);
 
-        let list = cx.div().open();
+        let list = cx.within(cx.div().append());
         let root = list.parent().unwrap();
         let c = list.text("c").append();
         // Placed next to a sibling, or appended to a node built earlier.
@@ -385,7 +385,7 @@ async fn regions_replace_their_content_in_place() {
         let tree = shared();
         let cx = UiCx::new(tree.clone());
 
-        let list = cx.div().open();
+        let list = cx.within(cx.div().append());
         let root = list.parent().unwrap();
         list.text("first").append();
         let region = list.region();
@@ -416,13 +416,13 @@ async fn regions_replace_their_content_in_place() {
 }
 
 #[tokio::test]
-async fn opened_nodes_keep_the_owner() {
+async fn contexts_within_nodes_keep_the_owner() {
     run(async || {
         let tree = shared();
         let cx = UiCx::new(tree.clone());
         let (size, set_size) = signal(12.0);
 
-        let child = cx.div().open();
+        let child = cx.within(cx.div().append());
         assert!(*child.owner() == *cx.owner());
         let text = child
             .text("text")

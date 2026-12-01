@@ -163,26 +163,28 @@ where
         .position(taffy::Position::Relative);
 
     let node = style(node);
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     {
-        let cx = &focus_ring(cx.div(), state.focused)
-            .flex()
-            .align_items(taffy::AlignItems::CENTER)
-            .justify_content(taffy::JustifyContent::SPACE_BETWEEN)
-            .gap(size(px(8), px(8)))
-            .padding(axis(px(8), px(12)))
-            .border(all(px(1)))
-            .border_radius(all(px(palette::RADIUS)))
-            .border_fill(fade(move || {
-                if state.hovered.get() || open.get() {
-                    border_hover
-                } else {
-                    border
-                }
-            }))
-            .background(solid(palette::SURFACE))
-            .open();
+        let cx = &cx.within(
+            focus_ring(cx.div(), state.focused)
+                .flex()
+                .align_items(taffy::AlignItems::CENTER)
+                .justify_content(taffy::JustifyContent::SPACE_BETWEEN)
+                .gap(size(px(8), px(8)))
+                .padding(axis(px(8), px(12)))
+                .border(all(px(1)))
+                .border_radius(all(px(palette::RADIUS)))
+                .border_fill(fade(move || {
+                    if state.hovered.get() || open.get() {
+                        border_hover
+                    } else {
+                        border
+                    }
+                }))
+                .background(solid(palette::SURFACE))
+                .append(),
+        );
         cx.text_with(move || current.get().unwrap_or_else(|| placeholder.get()))
             .color(Signal::derive(move || {
                 AutoValue::Value(solid(if current.get().is_some() {
@@ -211,21 +213,22 @@ where
     show(cx)
         .when(open)
         .children(move |cx: &comet_reactivity::cx::UiCx| {
-            let cx = &cx
-                .div()
-                .role(accesskit::Role::ListBox)
-                .position(taffy::Position::Absolute)
-                .inset(sides(percent(100), auto(), auto(), px(0)))
-                .min_size(size(percent(100), auto()))
-                .margin(sides(px(4), px(0), px(0), px(0)))
-                .padding(axis(px(4), px(0)))
-                .z_index(AutoValue::Value(10))
-                .background(solid(palette::SURFACE))
-                .border(all(px(1)))
-                .border_fill(solid(palette::BORDER))
-                .border_radius(all(px(palette::RADIUS)))
-                .selectable(AutoValue::Value(UserSelect::None))
-                .open();
+            let cx = &cx.within(
+                cx.div()
+                    .role(accesskit::Role::ListBox)
+                    .position(taffy::Position::Absolute)
+                    .inset(sides(percent(100), auto(), auto(), px(0)))
+                    .min_size(size(percent(100), auto()))
+                    .margin(sides(px(4), px(0), px(0), px(0)))
+                    .padding(axis(px(4), px(0)))
+                    .z_index(AutoValue::Value(10))
+                    .background(solid(palette::SURFACE))
+                    .border(all(px(1)))
+                    .border_fill(solid(palette::BORDER))
+                    .border_radius(all(px(palette::RADIUS)))
+                    .selectable(AutoValue::Value(UserSelect::None))
+                    .append(),
+            );
             index(cx)
                 .each(options)
                 .children(
@@ -287,8 +290,8 @@ where
             value.set(Some(option.value.clone()));
             set_open.set(false);
         });
-    let node_key = node.key();
-    let cx = &node.open();
-    cx.text(label).append();
+    let cx = node.cx();
+    let node_key = node.append();
+    cx.within(node_key).text(label).append();
     node_key
 }

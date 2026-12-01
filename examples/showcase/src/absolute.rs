@@ -14,15 +14,16 @@ pub(super) fn showcase(cx: &UiCx) {
     );
     // Positioned boxes are containing blocks for their absolute
     // descendants.
-    let cx = &cx
-        .div()
-        .position(Position::Relative)
-        .min_size(size(auto(), px(210)))
-        // Room above and below the flow for the corner tags.
-        .padding(axis(px(44), px(14)))
-        .background(solid(Color::WHITE))
-        .border_radius(all(px(10)))
-        .open();
+    let cx = &cx.within(
+        cx.div()
+            .position(Position::Relative)
+            .min_size(size(auto(), px(210)))
+            // Room above and below the flow for the corner tags.
+            .padding(axis(px(44), px(14)))
+            .background(solid(Color::WHITE))
+            .border_radius(all(px(10)))
+            .append(),
+    );
     stage(cx);
 }
 
@@ -34,18 +35,22 @@ fn stage(cx: &UiCx) {
 
     // A relative card anchors its own absolute badge.
     {
-        let cx = &card(cx, Color::from_rgb8(224, 233, 255))
-            .position(Position::Relative)
-            .open();
+        let cx = &cx.within(
+            card(cx, Color::from_rgb8(224, 233, 255))
+                .position(Position::Relative)
+                .append(),
+        );
         cx.text("Relative card").append();
-        let cx = &tag(
-            cx,
-            Color::from_rgb8(229, 72, 77),
-            sides(px(-8), px(-8), auto(), auto()),
-        )
-        .color(AutoValue::Value(solid(Color::WHITE)))
-        .border_radius(all(px(10)))
-        .open();
+        let cx = &cx.within(
+            tag(
+                cx,
+                Color::from_rgb8(229, 72, 77),
+                sides(px(-8), px(-8), auto(), auto()),
+            )
+            .color(AutoValue::Value(solid(Color::WHITE)))
+            .border_radius(all(px(10)))
+            .append(),
+        );
         cx.text("3").append();
     }
 
@@ -53,34 +58,40 @@ fn stage(cx: &UiCx) {
     // against the stage instead.
     {
         let built = card(cx, Color::from_rgb8(255, 236, 214)).position(Position::Static);
-        let built_key = built.key();
-        let cx = &built.open();
+        let built_key = built.append();
+        let cx = &cx.within(built_key);
         cx.text("Static card").append();
-        let cx = &tag(
-            cx,
-            Color::from_rgb8(255, 210, 160),
-            sides(auto(), px(12), px(12), auto()),
-        )
-        .open();
+        let cx = &cx.within(
+            tag(
+                cx,
+                Color::from_rgb8(255, 210, 160),
+                sides(auto(), px(12), px(12), auto()),
+            )
+            .append(),
+        );
         cx.text("declared in the static card").append();
         built_key
     };
 
-    tag(
-        cx,
-        Color::from_rgb8(198, 236, 220),
-        sides(px(12), px(12), auto(), auto()),
+    cx.within(
+        tag(
+            cx,
+            Color::from_rgb8(198, 236, 220),
+            sides(px(12), px(12), auto(), auto()),
+        )
+        .append(),
     )
-    .open()
     .text("top 12 · right 12")
     .append();
 
-    let cx = &tag(
-        cx,
-        Color::from_rgb8(226, 214, 250),
-        sides(auto(), auto(), px(12), px(12)),
-    )
-    .open();
+    let cx = &cx.within(
+        tag(
+            cx,
+            Color::from_rgb8(226, 214, 250),
+            sides(auto(), auto(), px(12), px(12)),
+        )
+        .append(),
+    );
     cx.text("bottom 12 · left 12").append();
 }
 

@@ -25,7 +25,7 @@ fn focused<T: 'static>(control: impl FnOnce(&UiCx) -> (NodeKey, T) + 'static) ->
     let mut window = View::new({
         let out = out.clone();
         move |cx| {
-            let cx = &cx.div().open();
+            let cx = &cx.within(cx.div().append());
             let (node, value) = control(cx);
             *out.borrow_mut() = Some((node, value));
         }

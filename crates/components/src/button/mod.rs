@@ -74,8 +74,8 @@ pub fn button<'a>(
                 }
             })),
     );
-    let node_key = node.key();
-    let cx = &node.open();
+    let node_key = node.append();
+    let cx = &cx.within(node_key);
     if let Some(icon) = icon {
         cx.append(icon);
     }
