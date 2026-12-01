@@ -20,8 +20,7 @@ use crate::{
     tree::UiTree,
 };
 
-/// Context for building nodes in a shared [`UiTree`], below an optional
-/// parent node.
+/// Context for building nodes in a shared [`UiTree`], below a parent node.
 ///
 /// Nodes are built detached with [`NodeBuild::build`], or attached as they
 /// are built with [`NodeBuild::append`], appending to the parent of the
@@ -38,22 +37,25 @@ use crate::{
 pub struct UiCx {
     tree: Rc<RefCell<UiTree>>,
     owner: Owner,
-    parent: Option<NodeKey>,
+    parent: NodeKey,
 }
 
 impl UiCx {
-    /// A context with a new [`Owner`], a child of the current one if any,
-    /// without a parent.
-    pub fn new(tree: Rc<RefCell<UiTree>>) -> Self {
-        Self::with_owner(tree, Owner::new())
+    /// A context appending to `parent`, with a new [`Owner`], a child of the
+    /// current one if any.
+    ///
+    /// The root node is created on the tree directly, without a context, and
+    /// passed here as the `parent` of the root context.
+    pub fn new(tree: Rc<RefCell<UiTree>>, parent: NodeKey) -> Self {
+        Self::with_owner(tree, Owner::new(), parent)
     }
 
-    /// A context with `owner`, without a parent.
-    pub fn with_owner(tree: Rc<RefCell<UiTree>>, owner: Owner) -> Self {
+    /// A context appending to `parent`, with `owner`.
+    pub fn with_owner(tree: Rc<RefCell<UiTree>>, owner: Owner, parent: NodeKey) -> Self {
         Self {
             tree,
             owner,
-            parent: None,
+            parent,
         }
     }
 
@@ -65,8 +67,8 @@ impl UiCx {
         &self.owner
     }
 
-    /// The node this context appends to, if any.
-    pub fn parent(&self) -> Option<NodeKey> {
+    /// The node this context appends to.
+    pub fn parent(&self) -> NodeKey {
         self.parent
     }
 
@@ -86,7 +88,7 @@ impl UiCx {
         Self {
             tree: self.tree.clone(),
             owner: self.owner.clone(),
-            parent: Some(parent),
+            parent,
         }
     }
 
@@ -134,13 +136,9 @@ impl UiCx {
     }
 
     /// Append the existing `node` to the parent of this context, moving it
-    /// from its old parent. Returns whether it was appended: not without a
-    /// parent.
+    /// from its old parent. Returns whether it was appended.
     pub fn append(&self, node: NodeKey) -> bool {
-        match self.parent {
-            Some(parent) => self.tree.borrow_mut().append(parent, node),
-            None => false,
-        }
+        self.tree.borrow_mut().append(self.parent, node)
     }
 
     /// Move the existing `node` right before `sibling`, among its siblings.
@@ -242,8 +240,8 @@ impl<'a> NodeBuild<'a> {
         self.create()
     }
 
-    /// Create the node and append it to the parent of its context, if any.
-    /// Returns the node's key.
+    /// Create the node and append it to the parent of its context. Returns
+    /// the node's key.
     pub fn append(self) -> NodeKey {
         let cx = self.cx;
         let key = self.build();

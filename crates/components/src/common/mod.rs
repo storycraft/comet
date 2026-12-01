@@ -289,10 +289,7 @@ impl Branch {
 /// built.
 pub(crate) fn build_owned<R>(cx: &UiCx, f: impl FnOnce(&UiCx) -> R) -> (Owner, R) {
     let owner = cx.owner().child();
-    let mut child = UiCx::with_owner(cx.tree().clone(), owner.clone());
-    if let Some(parent) = cx.parent() {
-        child = child.within(parent);
-    }
+    let child = UiCx::with_owner(cx.tree().clone(), owner.clone(), cx.parent());
     let value = untrack(|| owner.with(|| f(&child)));
 
     (owner, value)

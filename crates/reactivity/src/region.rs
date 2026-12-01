@@ -33,16 +33,7 @@ pub struct Region {
 impl UiCx {
     /// Append the markers of a new, empty [`Region`] to this context's
     /// parent.
-    ///
-    /// # Panics
-    ///
-    /// If this context has no parent: the content of a region is kept in
-    /// the parent of its markers.
     pub fn region(&self) -> Region {
-        assert!(
-            self.parent().is_some(),
-            "a region needs a parent; build it inside a node"
-        );
         Region {
             start: self.marker().append(),
             end: self.marker().append(),

@@ -107,7 +107,7 @@ fn window() -> (View, Rc<RefCell<Nodes>>) {
             let paragraph = |cx: &UiCx, text: NodeKey| {
                 let cx = cx.within(cx.div().size(size(px(400), px(30))).append());
                 adopt(&cx, text);
-                cx.parent().unwrap()
+                cx.parent()
             };
 
             let before = focusable(cx);
@@ -332,7 +332,7 @@ fn tab_without_focus_moves_around_the_selection() {
             let paragraph = |cx: &UiCx, text: NodeKey| {
                 let cx = cx.within(cx.div().size(size(px(400), px(30))).append());
                 adopt(&cx, text);
-                cx.parent().unwrap()
+                cx.parent()
             };
             let (first, second) = (cx.text(FIRST).append(), cx.text(SECOND).append());
             let (top, middle, bottom) = (focusable(cx), focusable(cx), focusable(cx));

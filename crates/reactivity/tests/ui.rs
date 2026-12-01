@@ -57,6 +57,12 @@ fn shared() -> Rc<RefCell<UiTree>> {
     Rc::new(RefCell::new(UiTree::new()))
 }
 
+/// A context appending to a new top node of `tree`, as a root context.
+fn root_cx(tree: &Rc<RefCell<UiTree>>) -> UiCx {
+    let top = tree.borrow_mut().ui.create(Node::Box, ());
+    UiCx::new(tree.clone(), top)
+}
+
 /// The layout steps of one UI, consuming the changes recorded in it.
 #[derive(Default)]
 struct Layout {
@@ -109,7 +115,7 @@ fn flags(tree: &UiTree, node: NodeKey) -> PropHint {
 async fn builds_nodes_with_initial_values() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (size, _) = signal(12.0);
 
         let root = cx.scope(|cx| {
@@ -127,7 +133,7 @@ async fn builds_nodes_with_initial_values() {
         let tree = tree.borrow();
         let ui = &tree.ui;
         assert_eq!(ui.kind(root), Some(Node::Box));
-        assert_eq!(ui.parent(root), None);
+        assert_eq!(ui.parent(root), Some(cx.parent()));
         assert_eq!(
             ui.prop::<FontSize>(root).as_deref(),
             Some(&FontSize(StyleUnit::Px(12.0)))
@@ -150,7 +156,7 @@ async fn builds_nodes_with_initial_values() {
 async fn bindings_write_changes_and_mark_flags() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (size, set_size) = signal(12.0);
         let (pad, set_pad) = signal(0.0);
         let (red, set_red) = signal(0u8);
@@ -214,11 +220,11 @@ async fn bindings_write_changes_and_mark_flags() {
 async fn text_changes_relayout() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (label, set_label) = signal("short".to_owned());
 
         let mut badge = None;
-        let root = cx.scope(|cx| {
+        cx.scope(|cx| {
             let built = cx.div();
             let built_key = built.append();
             let cx = &cx.within(built_key);
@@ -246,13 +252,13 @@ async fn text_changes_relayout() {
                 .width
         };
 
-        layout.layout(&mut tree.borrow_mut(), root);
+        layout.layout(&mut tree.borrow_mut(), cx.parent());
         let short = width(&layout);
 
         set_label.set("a much longer label".to_owned());
         settle().await;
         assert_eq!(flags(&tree.borrow(), badge), PropHint::empty());
-        layout.layout(&mut tree.borrow_mut(), root);
+        layout.layout(&mut tree.borrow_mut(), cx.parent());
         let long = width(&layout);
 
         assert!(long > short, "{long} > {short}");
@@ -264,7 +270,7 @@ async fn text_changes_relayout() {
 async fn helpers_bind_values_and_signals() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (size, set_size) = signal(StyleUnit::Px(12.0));
         let gap = Size::new(StyleUnit::Px(4.0), StyleUnit::Px(4.0));
 
@@ -311,7 +317,7 @@ async fn dropping_the_owner_stops_bindings() {
         let (size, set_size) = signal(12.0);
 
         let root = {
-            let cx = UiCx::new(tree.clone());
+            let cx = root_cx(&tree);
             cx.scope(|cx| {
                 cx.div()
                     .style_with(move || FontSize(StyleUnit::Px(size.get())))
@@ -335,7 +341,7 @@ async fn dropping_the_owner_stops_bindings() {
 async fn unbuilt_nodes_are_released() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (size, set_size): (ReadSignal<f64>, _) = signal(12.0);
 
         let key = {
@@ -357,14 +363,14 @@ async fn unbuilt_nodes_are_released() {
 async fn nodes_attach_where_asked() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
 
         // Built detached.
         let a = cx.text("a").build();
         assert_eq!(tree.borrow().ui.parent(a), None);
 
         let list = cx.within(cx.div().append());
-        let root = list.parent().unwrap();
+        let root = list.parent();
         let c = list.text("c").append();
         // Placed next to a sibling, or appended to a node built earlier.
         list.before(c, a);
@@ -383,10 +389,10 @@ async fn nodes_attach_where_asked() {
 async fn regions_replace_their_content_in_place() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
 
         let list = cx.within(cx.div().append());
-        let root = list.parent().unwrap();
+        let root = list.parent();
         list.text("first").append();
         let region = list.region();
         region.build(&list, |cx| cx.text("a").append());
@@ -419,7 +425,7 @@ async fn regions_replace_their_content_in_place() {
 async fn contexts_within_nodes_keep_the_owner() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (size, set_size) = signal(12.0);
 
         let child = cx.within(cx.div().append());
@@ -449,7 +455,7 @@ async fn contexts_within_nodes_keep_the_owner() {
 async fn childless_nodes_mark_nothing() {
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
 
         let root = cx.scope(|cx| cx.div().append());
 
@@ -470,7 +476,7 @@ async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
 
     run(async || {
         let tree = shared();
-        let cx = UiCx::new(tree.clone());
+        let cx = root_cx(&tree);
         let (position, set_position) = signal(taffy::Position::Relative);
         let (top, set_top) = signal(0.0);
 

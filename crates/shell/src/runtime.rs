@@ -6,7 +6,7 @@ use std::{cell::RefCell, rc::Rc};
 use any_spawner::{CustomExecutor, Executor, PinnedFuture, PinnedLocalFuture};
 use comet_accesskit::style::Role;
 use comet_reactivity::{cx::UiCx, tree::UiTree};
-use comet_tree::node::NodeKey;
+use comet_tree::node::{Node, NodeKey};
 use futures::{
     executor::{LocalPool, LocalSpawner},
     task::LocalSpawnExt,
@@ -38,10 +38,11 @@ impl UiRoot {
         init_executor();
 
         let tree = Rc::new(RefCell::new(UiTree::new()));
-        let cx = UiCx::new(tree.clone());
-        let root = cx.div().style((Role(accesskit::Role::Window),)).build();
-        // Under the same owner, which the root keeps.
-        let cx = cx.within(root);
+        let root = tree
+            .borrow_mut()
+            .ui
+            .create(Node::Box, (Role(accesskit::Role::Window),));
+        let cx = UiCx::new(tree.clone(), root);
         cx.scope(component);
 
         Self { tree, cx, root }
