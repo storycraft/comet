@@ -5,14 +5,16 @@ use core::{cmp::Ordering, iter::successors};
 use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, inline::InlineLayout},
     input::{LayoutInputKey, tree::LayoutInputTree},
+    style::bx::Overflow,
 };
 use comet_paint::selection::{self, Affinity, Selection, TextPosition};
 use comet_tree::node::{NodeKey, Text};
-use kurbo::Point;
+use kurbo::{Point, Rect};
 use parley::Affinity::{Downstream, Upstream};
 use reactive_graph::traits::GetUntracked;
+use taffy::Overflow as OverflowKind;
 
-use super::{View, state::update_rw};
+use super::{View, focus::rect_reveal_scrolls, state::update_rw};
 
 /// The text selection.
 #[derive(Default)]
@@ -139,15 +141,22 @@ impl View {
 
     /// Move the extent of the selection to `position`: into the selectable
     /// text under it or nearest to it, or, over nothing selectable, to the
-    /// closest position of the text it is in.
+    /// text nearest to it in the innermost scroll container holding the
+    /// extent, scrolled out of view or not, or else the closest position of
+    /// the text it is in.
     pub(super) fn extend_selection(&mut self, position: Point) {
         let Some(current) = self.selection.current else {
             return;
         };
-        let target = self.text_at().or_else(|| {
-            let (owner, _) = self.layout_position(current.extent)?;
-            Some((owner, self.inline_point(owner, position)?))
-        });
+        let owner = self.layout_position(current.extent).map(|(owner, _)| owner);
+        let target = self
+            .text_at()
+            .or_else(|| {
+                let scroller = self.scroll_container_of(owner?)?;
+                self.nearest_text_in(scroller, position)
+                    .map(|(_, owner, point)| (owner, point))
+            })
+            .or_else(|| Some((owner?, self.inline_point(owner?, position)?)));
         let Some((owner, point)) = target else {
             return;
         };
@@ -161,6 +170,37 @@ impl View {
             .and_then(|extent| self.contain(extent, self.selection.container, current.anchor))
         {
             self.set_selection(Some(Selection::new(current.anchor, extent)));
+            self.reveal_extent();
+        }
+    }
+
+    /// Scroll the scroll containers holding the extent of the selection so
+    /// that its caret is visible, such as while dragging past the edge of
+    /// a scrolled box: the extent then lands in text scrolled out of view,
+    /// nearest to the pointer. Positions not laid out are left alone.
+    fn reveal_extent(&mut self) {
+        let Some(extent) = self.selection.current.map(|selection| selection.extent) else {
+            return;
+        };
+        let Some((owner, index)) = self.layout_position(extent) else {
+            return;
+        };
+        // The caret, in the scrolled contents of its owner.
+        let Some(caret) = self.with_inline_layout(owner, |inline| {
+            let caret =
+                parley::Cursor::from_byte_index(&inline.layout, index, extent.affinity.into())
+                    .geometry(&inline.layout, 1.0);
+            Rect::new(caret.x0, caret.y0, caret.x1, caret.y1) + inline.origin()
+        }) else {
+            return;
+        };
+
+        let scrolls = {
+            let tree = self.ui.tree().borrow();
+            rect_reveal_scrolls(&tree.ui, &self.pipeline.trees, owner, caret)
+        };
+        if let Some(scrolls) = scrolls {
+            self.apply_scrolls(scrolls);
         }
     }
 
@@ -331,7 +371,6 @@ impl View {
     /// anonymous run box is closest to the pointer.
     fn nearest_text(&self) -> Option<(BoxFragmentKey, Point)> {
         let trees = &self.pipeline.trees;
-        let fragments = &trees.fragments;
         let cursor = self.pointer.cursor?;
 
         self.pointer.path.iter().rev().find_map(|hit| {
@@ -340,31 +379,69 @@ impl View {
             };
             trees.is_principal(key).then_some(())?;
 
-            fragments
-                .boxes
-                .descendants(key)
-                .filter_map(|owner| {
-                    let inline = fragments.inline_layout(owner)?;
-                    let node = trees.node(fragments.get(owner)?.source)?;
-                    if !self.selectable(node) {
-                        return None;
-                    }
-
-                    // Measured to the box holding the lines, as wide as they
-                    // can be, rather than to the glyphs.
-                    let to_scene = trees.fragment_to_scene(owner)?;
-                    if to_scene.determinant() == 0.0 {
-                        return None;
-                    }
-                    let local = to_scene.inverse() * cursor;
-                    let bounds = fragments.get(owner)?.layout.geometry.border_box();
-                    let dx = (bounds.x0 - local.x).max(local.x - bounds.x1).max(0.0);
-                    let dy = (bounds.y0 - local.y).max(local.y - bounds.y1).max(0.0);
-                    let point = local + trees.scroll(owner) - inline.origin();
-                    Some((dx.hypot(dy), owner, point))
-                })
-                .min_by(|a, b| a.0.total_cmp(&b.0))
+            self.nearest_text_in(key, cursor)
                 .map(|(_, owner, point)| (owner, point))
+        })
+    }
+
+    /// The selectable text under the box `root` nearest to the scene point
+    /// `cursor`, with its distance and `cursor` in the coordinates of its
+    /// inline layout: the inline layout whose owning box or anonymous run
+    /// box is closest. Text scrolled out of view is measured where it is
+    /// laid out.
+    fn nearest_text_in(
+        &self,
+        root: BoxFragmentKey,
+        cursor: Point,
+    ) -> Option<(f64, BoxFragmentKey, Point)> {
+        let trees = &self.pipeline.trees;
+        let fragments = &trees.fragments;
+
+        fragments
+            .boxes
+            .descendants(root)
+            .filter_map(|owner| {
+                let inline = fragments.inline_layout(owner)?;
+                let node = trees.node(fragments.get(owner)?.source)?;
+                if !self.selectable(node) {
+                    return None;
+                }
+
+                // Measured to the box holding the lines, as wide as they can
+                // be, rather than to the glyphs.
+                let to_scene = trees.fragment_to_scene(owner)?;
+                if to_scene.determinant() == 0.0 {
+                    return None;
+                }
+                let local = to_scene.inverse() * cursor;
+                let bounds = fragments.get(owner)?.layout.geometry.border_box();
+                let dx = (bounds.x0 - local.x).max(local.x - bounds.x1).max(0.0);
+                let dy = (bounds.y0 - local.y).max(local.y - bounds.y1).max(0.0);
+                let point = local + trees.scroll(owner) - inline.origin();
+                Some((dx.hypot(dy), owner, point))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
+    /// The innermost scroll container holding the box `key`, from the last
+    /// layout: a box scrolling on either axis.
+    fn scroll_container_of(&self, key: BoxFragmentKey) -> Option<BoxFragmentKey> {
+        let trees = &self.pipeline.trees;
+        let tree = self.ui.tree().borrow();
+
+        successors(trees.fragments.boxes.parent(key), |&key| {
+            trees.fragments.boxes.parent(key)
+        })
+        .find(|&key| {
+            trees.is_principal(key)
+                && trees
+                    .fragments
+                    .get(key)
+                    .and_then(|fragment| trees.node(fragment.source))
+                    .and_then(|node| tree.ui.prop::<Overflow>(node))
+                    .is_some_and(|overflow| {
+                        overflow.0.x == OverflowKind::Scroll || overflow.0.y == OverflowKind::Scroll
+                    })
         })
     }
 

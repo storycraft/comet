@@ -2,7 +2,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use comet_geometry::{AutoValue, unit::*};
+use comet_geometry::{AutoValue, Point as StylePoint, unit::*};
 use comet_paint::{
     selection::{Affinity, Selection, TextPosition},
     style::UserSelect,
@@ -12,6 +12,7 @@ use comet_shell::{style::InputStyled, view::View};
 use comet_tree::node::NodeKey;
 use dpi::{PhysicalPosition, PhysicalSize};
 use reactive_graph::traits::{Get, GetUntracked, Set, Update};
+use taffy::Overflow;
 use ui_events::{
     keyboard::{Code, Key, KeyState, KeyboardEvent, Modifiers, NamedKey},
     pointer::{
@@ -1278,4 +1279,80 @@ Card text"
         "Card text
 "
     ));
+}
+
+/// A 400×60 scroll container at the top holding five 30 high paragraphs, one
+/// text each, and their text nodes.
+fn scrolled_lines() -> (View, Rc<RefCell<Vec<NodeKey>>>) {
+    let texts = Rc::new(RefCell::new(Vec::new()));
+    let window = View::new({
+        let texts = texts.clone();
+        move |cx: &UiCx| {
+            let cx = &cx
+                .div()
+                .size(size(px(400), px(60)))
+                .overflow(StylePoint::new(Overflow::Visible, Overflow::Scroll))
+                .open();
+            for line in 0..5 {
+                let paragraph = cx.div().size(size(px(400), px(30))).open();
+                let text = paragraph.text(format!("Line {line}")).append();
+                texts.borrow_mut().push(text);
+            }
+        }
+    });
+
+    (window, texts)
+}
+
+fn scroll_top(window: &View, node: NodeKey) -> f64 {
+    window
+        .ui()
+        .tree()
+        .borrow()
+        .ui
+        .prop::<comet_paint::style::ScrollTop>(node)
+        .map_or(0.0, |top| top.0)
+}
+
+#[test]
+fn dragging_a_selection_past_a_scroll_container_scrolls_it() {
+    let (mut window, texts) = scrolled_lines();
+    open(&mut window);
+    let texts = texts.borrow().clone();
+    let scroller = {
+        let tree = window.ui().tree().borrow();
+        tree.ui.parent(tree.ui.parent(texts[0]).unwrap()).unwrap()
+    };
+
+    press(&mut window, 1.0, 10.0, 1, Modifiers::empty());
+    drag(&mut window, 20.0, 40.0);
+    assert_eq!(scroll_top(&window, scroller), 0.0, "the extent is visible");
+
+    // Below the container, over the text scrolled out of view under it.
+    drag(&mut window, 20.0, 100.0);
+    let selection = window.state().selection.get_untracked().unwrap();
+    assert_eq!(selection.extent.node, texts[3]);
+    let top = scroll_top(&window, scroller);
+    assert!(
+        top > 30.0 && top <= 90.0,
+        "the line of the extent is scrolled into view: {top}"
+    );
+
+    // Back above it, once the scroll is laid out.
+    window.poll();
+    window.layout();
+    drag(&mut window, 20.0, -10.0);
+    let selection = window.state().selection.get_untracked().unwrap();
+    assert!(texts[..3].contains(&selection.extent.node));
+    assert!(
+        scroll_top(&window, scroller) < top,
+        "scrolled back up to the extent"
+    );
+
+    release(&mut window, 20.0, -10.0);
+    drag(&mut window, 20.0, 200.0);
+    assert!(
+        scroll_top(&window, scroller) < top,
+        "moving without selecting does not scroll"
+    );
 }

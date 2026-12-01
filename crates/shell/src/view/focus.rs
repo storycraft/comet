@@ -87,7 +87,12 @@ impl View {
             return;
         };
         self.focus.reveal = None;
+        self.apply_scrolls(scrolls);
+    }
 
+    /// Scroll each container to its offset. The scroll is painted in the
+    /// next frame, which the change requests.
+    pub(super) fn apply_scrolls(&mut self, scrolls: Vec<(NodeKey, Vec2)>) {
         let mut tree = self.ui.tree().borrow_mut();
         for (container, offset) in scrolls {
             tree.set_prop(container, ScrollLeft(offset.x));
@@ -193,8 +198,24 @@ fn reveal_scrolls(ui: &Ui, trees: &UiTrees, node: NodeKey) -> Option<Vec<(NodeKe
     {
         return Some(Vec::new());
     }
-    // The area to reveal, in the scrolled contents of `holder`.
-    let (mut holder, mut rect) = revealed_area(trees, node)?;
+    let (holder, rect) = revealed_area(trees, node)?;
+
+    rect_reveal_scrolls(ui, trees, holder, rect)
+}
+
+/// The scroll offsets bringing `rect`, in the scrolled contents of the box
+/// `holder`, into view in the scroll containers holding it, from the last
+/// layout, as in [`reveal_scrolls`]. `holder` itself scrolls if it is a
+/// scroll container.
+///
+/// `None` when `holder` or one of its ancestors has no laid out fragment.
+pub(super) fn rect_reveal_scrolls(
+    ui: &Ui,
+    trees: &UiTrees,
+    mut holder: BoxFragmentKey,
+    mut rect: Rect,
+) -> Option<Vec<(NodeKey, Vec2)>> {
+    let boxes = &trees.fragments.boxes;
     let mut scrolls = Vec::new();
 
     loop {

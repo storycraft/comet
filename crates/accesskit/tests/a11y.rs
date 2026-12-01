@@ -4,9 +4,8 @@ use comet_accesskit::{
     builder::AxTreeBuilder,
     node_id,
     style::{
-        Checked, Description, Disabled, Label, LabelledBy, Level, MaxNumericValue,
-        MinNumericValue, NumericValue, NumericValueJump, NumericValueStep, Placeholder, Readonly,
-        Role, Value,
+        Checked, Description, Disabled, Label, LabelledBy, Level, MaxNumericValue, MinNumericValue,
+        NumericValue, NumericValueJump, NumericValueStep, Placeholder, Readonly, Role, Value,
     },
     tree::AxTree,
 };
