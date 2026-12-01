@@ -4,14 +4,14 @@ use comet_tree::node::NodeKey;
 use kurbo::Point;
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 
-use super::Window;
+use super::View;
 use crate::{
     event::{ClickEvent, EventCx, Request},
     listeners::{Phase, WindowListener},
     style::{HandlerProp, OnClick, OnPointerMove},
 };
 
-impl Window {
+impl View {
     /// Dispatch a pointer event: the capturing window listeners get `raw`,
     /// the handlers `P` of `path` get `event`, then the bubbling window
     /// listeners get `raw`, until one stops propagation. Then apply what

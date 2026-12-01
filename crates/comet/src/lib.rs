@@ -1,7 +1,7 @@
 //! Reactive UI in a winit window.
 //!
 //! Build the UI with [`comet_reactivity`] components and show it with
-//! [`run`]. The window itself is a [`comet_shell::window::Window`]: this crate feeds
+//! [`run`]. The window itself is a [`comet_shell::view::View`]: this crate feeds
 //! it winit events, translated with `ui-events-winit`, and draws its frames
 //! with vello.
 //!
@@ -18,7 +18,7 @@ use accesskit_winit::{Adapter, WindowEvent as AccessKitEvent};
 use anyrender::WindowRenderer;
 use anyrender_vello_gpu::VelloGpuWindowRenderer;
 use comet_reactivity::cx::UiCx;
-use comet_shell::window::Window;
+use comet_shell::view::View;
 use reactive_graph::{
     effect::RenderEffect,
     traits::{Get, Track},
@@ -39,7 +39,7 @@ pub use comet_shell::{
     animation::{animate, animate_while},
     listeners::{on_window_key, on_window_pointer},
     runtime::UiRoot,
-    window::state::use_window,
+    view::state::use_view,
 };
 pub use reactive_graph;
 pub use ui_events;
@@ -51,7 +51,7 @@ pub fn run<R>(
     attributes: WindowAttributes,
     root: impl FnOnce(&UiCx) -> R,
 ) -> Result<(), Box<dyn Error>> {
-    let window = Window::new(root);
+    let window = View::new(root);
     let event_loop = EventLoop::<accesskit_winit::Event>::with_user_event().build()?;
     let proxy = event_loop.create_proxy();
 
@@ -74,7 +74,7 @@ struct App {
     proxy: EventLoopProxy<accesskit_winit::Event>,
     /// Accessibility adapter of the window.
     adapter: Option<Adapter>,
-    window: Window,
+    window: View,
     /// Translates winit input events into `ui-events`.
     reducer: WindowEventReducer,
     win: Option<Arc<WinitWindow>>,

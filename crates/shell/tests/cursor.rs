@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use comet_geometry::{AutoValue, unit::*};
 use comet_reactivity::{cx::UiCx, style::Styled};
-use comet_shell::{cursor::CursorIcon, style::InputStyled, window::Window};
+use comet_shell::{cursor::CursorIcon, style::InputStyled, view::View};
 use dpi::{PhysicalPosition, PhysicalSize};
 use reactive_graph::{
     signal::{WriteSignal, signal},
@@ -23,7 +23,7 @@ const MOUSE: PointerInfo = PointerInfo {
     pointer_type: PointerType::Mouse,
 };
 
-fn hover(window: &mut Window, x: f64, y: f64) -> Option<CursorIcon> {
+fn hover(window: &mut View, x: f64, y: f64) -> Option<CursorIcon> {
     window.pointer_event(&PointerEvent::Move(PointerUpdate {
         pointer: MOUSE,
         current: PointerState {
@@ -42,7 +42,7 @@ fn row(cx: &UiCx) -> comet_reactivity::cx::NodeBuild<'_> {
     cx.div().size(size(px(400), px(40)))
 }
 
-fn open(window: &mut Window) {
+fn open(window: &mut View) {
     window.resize(PhysicalSize::new(400, 300), 1.0);
     window.poll();
     assert!(window.layout(), "lays out");
@@ -56,9 +56,9 @@ fn open(window: &mut Window) {
 ///   box without a cursor holding text showing `Grab` and text without one,
 ///   which take `Pointer` from above,
 /// - a box whose cursor follows a signal, starting at `Auto`.
-fn window() -> (Window, Setter) {
+fn window() -> (View, Setter) {
     let setter = Rc::new(RefCell::new(None));
-    let window = Window::new({
+    let window = View::new({
         let setter = setter.clone();
         move |root: &UiCx| {
             let cx = root;

@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use comet_components::prelude::*;
 use comet_reactivity::cx::UiCx;
-use comet_shell::window::Window;
+use comet_shell::view::View;
 use comet_tree::node::NodeKey;
 use dpi::{PhysicalPosition, PhysicalSize};
 use reactive_graph::{
@@ -20,9 +20,9 @@ use ui_events::{
 };
 
 /// A laid out window showing `control`, focused, with what it returned.
-fn focused<T: 'static>(control: impl FnOnce(&UiCx) -> (NodeKey, T) + 'static) -> (Window, T) {
+fn focused<T: 'static>(control: impl FnOnce(&UiCx) -> (NodeKey, T) + 'static) -> (View, T) {
     let out = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let out = out.clone();
         move |cx| {
             let cx = &cx.div().open();
@@ -40,7 +40,7 @@ fn focused<T: 'static>(control: impl FnOnce(&UiCx) -> (NodeKey, T) + 'static) ->
     (window, value)
 }
 
-fn press(window: &mut Window, key: Key, modifiers: Modifiers) {
+fn press(window: &mut View, key: Key, modifiers: Modifiers) {
     for state in [KeyState::Down, KeyState::Up] {
         window.keyboard_event(&KeyboardEvent {
             state,
@@ -53,13 +53,13 @@ fn press(window: &mut Window, key: Key, modifiers: Modifiers) {
     }
 }
 
-fn typed(window: &mut Window, text: &str) {
+fn typed(window: &mut View, text: &str) {
     for c in text.chars() {
         press(window, Key::Character(c.to_string()), Modifiers::empty());
     }
 }
 
-fn named(window: &mut Window, key: NamedKey) {
+fn named(window: &mut View, key: NamedKey) {
     press(window, Key::Named(key), Modifiers::empty());
 }
 
@@ -104,7 +104,7 @@ fn text_field_edits_at_the_caret() {
 }
 
 /// Click at `(x, y)` with the primary mouse button.
-fn click(window: &mut Window, x: f64, y: f64) {
+fn click(window: &mut View, x: f64, y: f64) {
     let pointer = PointerInfo {
         pointer_id: Some(PointerId::PRIMARY),
         persistent_device_id: None,
@@ -152,7 +152,7 @@ fn text_field_scrolls_to_the_caret() {
         let node = text_field(cx).build(|node| node);
         (node, node)
     });
-    let scroll = |window: &Window| {
+    let scroll = |window: &View| {
         let trees = &window.pipeline().trees;
         let key = trees.box_fragment(node).expect("the field has a box");
         let width = trees.fragments.get(key).unwrap().layout.geometry.size.width;
@@ -245,7 +245,7 @@ fn select_toggles_once_with_enter() {
             .build(|node| node);
         (node, node)
     });
-    let children = |window: &Window| window.ui().tree().borrow().ui.children(node).count();
+    let children = |window: &View| window.ui().tree().borrow().ui.children(node).count();
     let closed = children(&window);
 
     named(&mut window, NamedKey::Enter);

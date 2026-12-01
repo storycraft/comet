@@ -33,7 +33,7 @@ impl UiRoot {
     ///
     /// Sets up the executor of the current thread first, unless one is set up
     /// already. Bindings re-run on it when [`poll`](Self::poll) is called,
-    /// which [`Window::poll`](crate::window::Window::poll) does for you.
+    /// which [`View::poll`](crate::view::View::poll) does for you.
     pub fn new<R>(component: impl FnOnce(&UiCx) -> R) -> Self {
         init_executor();
 

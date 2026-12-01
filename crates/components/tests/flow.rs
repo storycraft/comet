@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 
 use comet_components::prelude::*;
 use comet_reactivity::cx::UiCx;
-use comet_shell::window::Window;
+use comet_shell::view::View;
 use comet_tree::node::{NodeKey, Text};
 use reactive_graph::{
     signal::{ReadSignal, RwSignal},
@@ -13,9 +13,9 @@ use reactive_graph::{
 
 /// A window whose root holds the nodes `view` builds, with what it
 /// returned.
-fn window<T: 'static>(view: impl FnOnce(&UiCx) -> T + 'static) -> (Window, T) {
+fn window<T: 'static>(view: impl FnOnce(&UiCx) -> T + 'static) -> (View, T) {
     let out = Rc::new(Cell::new(None));
-    let window = Window::new({
+    let window = View::new({
         let out = out.clone();
         move |cx| out.set(Some(view(cx)))
     });
@@ -25,7 +25,7 @@ fn window<T: 'static>(view: impl FnOnce(&UiCx) -> T + 'static) -> (Window, T) {
 
 /// The texts of the text nodes among the root's children, and their own
 /// children, in order.
-fn texts(window: &Window) -> Vec<String> {
+fn texts(window: &View) -> Vec<String> {
     let tree = window.ui().tree().borrow();
     let ui = &tree.ui;
     let mut texts = Vec::new();
@@ -125,7 +125,7 @@ fn index_reuses_equal_items() {
         items
     });
     assert_eq!(texts(&window), ["a0", "b1", "c2"]);
-    let keys = |window: &Window| -> Vec<NodeKey> {
+    let keys = |window: &View| -> Vec<NodeKey> {
         let tree = window.ui().tree().borrow();
         tree.ui
             .children(window.root())

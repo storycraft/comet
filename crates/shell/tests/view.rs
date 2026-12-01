@@ -8,7 +8,7 @@ use std::{
 
 use comet_geometry::{Point as StylePoint, unit::*};
 use comet_reactivity::{cx::UiCx, style::Styled};
-use comet_shell::{style::InputStyled, window::Window};
+use comet_shell::{style::InputStyled, view::View};
 use comet_tree::node::NodeKey;
 use dpi::{PhysicalPosition, PhysicalSize};
 use reactive_graph::{
@@ -35,7 +35,7 @@ struct Redraws {
 }
 
 impl Redraws {
-    fn new(window: &Window) -> Self {
+    fn new(window: &View) -> Self {
         let notified = Rc::new(Cell::new(false));
         let trigger = window.redraw_trigger();
         // The first run only subscribes.
@@ -122,9 +122,9 @@ struct Nodes {
 
 /// `outer` (0,0)-(200,100) holds `inner` (0,0)-(100,50); `second` is below
 /// at (0,100)-(200,200). All are focusable.
-fn window(log: &Log) -> (Window, Rc<RefCell<Option<Nodes>>>) {
+fn window(log: &Log) -> (View, Rc<RefCell<Option<Nodes>>>) {
     let nodes = Rc::new(RefCell::new(None));
-    let window = Window::new({
+    let window = View::new({
         let log = log.clone();
         let nodes = nodes.clone();
         move |root: &UiCx| {
@@ -192,7 +192,7 @@ fn window(log: &Log) -> (Window, Rc<RefCell<Option<Nodes>>>) {
 }
 
 /// The first node the root component built.
-fn top(window: &Window) -> NodeKey {
+fn top(window: &View) -> NodeKey {
     let tree = window.ui().tree().borrow();
     tree.ui
         .children(window.root())
@@ -200,7 +200,7 @@ fn top(window: &Window) -> NodeKey {
         .expect("a top-level node")
 }
 
-fn open(window: &mut Window) {
+fn open(window: &mut View) {
     window.resize(PhysicalSize::new(400, 300), 1.0);
     window.poll();
     assert!(window.layout(), "lays out");
@@ -251,7 +251,7 @@ fn click_requires_release_over_the_pressed_node() {
 fn stop_propagation_skips_ancestors() {
     let log = Log::default();
     let stopper = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let log = log.clone();
         let stopper = stopper.clone();
         move |cx: &UiCx| {
@@ -381,7 +381,7 @@ fn focus_follows_the_focused_node_signal() {
 
 #[test]
 fn wheel_scrolls_the_innermost_scroll_container() {
-    let mut window = Window::new(|cx: &UiCx| {
+    let mut window = View::new(|cx: &UiCx| {
         let cx = &cx
             .div()
             .size(size(px(100), px(100)))
@@ -414,7 +414,7 @@ fn wheel_scrolls_the_innermost_scroll_container() {
 #[test]
 fn wheel_does_not_pass_to_outer_container_at_the_end() {
     let inner = Rc::new(Cell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let inner = inner.clone();
         move |cx: &UiCx| {
             let cx = &scroll_box(cx).open();
@@ -490,7 +490,7 @@ fn scroll_box(cx: &UiCx) -> comet_reactivity::cx::NodeBuild<'_> {
         .overflow(StylePoint::new(Overflow::Scroll, Overflow::Scroll))
 }
 
-fn scroll_top(window: &Window, node: NodeKey) -> f64 {
+fn scroll_top(window: &View, node: NodeKey) -> f64 {
     window
         .ui()
         .tree()
@@ -501,9 +501,9 @@ fn scroll_top(window: &Window, node: NodeKey) -> f64 {
 }
 
 /// A scroll box holding `count` rows, as the root.
-fn list(count: usize) -> (Window, Rc<RefCell<Vec<NodeKey>>>) {
+fn list(count: usize) -> (View, Rc<RefCell<Vec<NodeKey>>>) {
     let rows = Rc::new(RefCell::new(Vec::new()));
-    let window = Window::new({
+    let window = View::new({
         let rows = rows.clone();
         move |cx: &UiCx| {
             let cx = &scroll_box(cx).open();
@@ -523,7 +523,7 @@ fn focus_scrolls_the_node_into_view() {
     let root = top(&window);
     let tab = key_down(Key::Named(NamedKey::Tab), Modifiers::empty());
     let back = key_down(Key::Named(NamedKey::Tab), Modifiers::SHIFT);
-    let press = |window: &mut Window, key: &KeyboardEvent| {
+    let press = |window: &mut View, key: &KeyboardEvent| {
         window.keyboard_event(key);
         window.poll();
         window.layout();
@@ -566,7 +566,7 @@ fn focus_before_the_first_layout_is_revealed_by_it() {
 fn focus_scrolls_nested_containers_from_the_innermost() {
     let rows = Rc::new(RefCell::new(Vec::new()));
     let inner = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let (rows, inner) = (rows.clone(), inner.clone());
         move |cx: &UiCx| {
             let cx = &scroll_box(cx).open();
@@ -607,7 +607,7 @@ fn focus_scrolls_an_inline_element_into_view() {
     // A focusable span at the end of a paragraph wrapping far below the
     // scroll box: it has no box of its own, only pieces on its lines.
     let span = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let span = span.clone();
         move |cx: &UiCx| {
             let cx = &scroll_box(cx).open();

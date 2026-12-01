@@ -8,7 +8,7 @@ use comet_paint::{
     style::UserSelect,
 };
 use comet_reactivity::{cx::UiCx, style::Styled};
-use comet_shell::{style::InputStyled, window::Window};
+use comet_shell::{style::InputStyled, view::View};
 use comet_tree::node::NodeKey;
 use dpi::{PhysicalPosition, PhysicalSize};
 use reactive_graph::traits::{Get, GetUntracked, Set, Update};
@@ -38,7 +38,7 @@ fn state(x: f64, y: f64, count: u8, modifiers: Modifiers) -> PointerState {
     }
 }
 
-fn press(window: &mut Window, x: f64, y: f64, count: u8, modifiers: Modifiers) {
+fn press(window: &mut View, x: f64, y: f64, count: u8, modifiers: Modifiers) {
     window.pointer_event(&PointerEvent::Down(PointerButtonEvent {
         button: Some(PointerButton::Primary),
         pointer: MOUSE,
@@ -46,7 +46,7 @@ fn press(window: &mut Window, x: f64, y: f64, count: u8, modifiers: Modifiers) {
     }));
 }
 
-fn release(window: &mut Window, x: f64, y: f64) {
+fn release(window: &mut View, x: f64, y: f64) {
     window.pointer_event(&PointerEvent::Up(PointerButtonEvent {
         button: Some(PointerButton::Primary),
         pointer: MOUSE,
@@ -54,7 +54,7 @@ fn release(window: &mut Window, x: f64, y: f64) {
     }));
 }
 
-fn drag(window: &mut Window, x: f64, y: f64) {
+fn drag(window: &mut View, x: f64, y: f64) {
     window.pointer_event(&PointerEvent::Move(PointerUpdate {
         pointer: MOUSE,
         current: state(x, y, 1, Modifiers::empty()),
@@ -63,7 +63,7 @@ fn drag(window: &mut Window, x: f64, y: f64) {
     }));
 }
 
-fn tab(window: &mut Window, modifiers: Modifiers) {
+fn tab(window: &mut View, modifiers: Modifiers) {
     window.keyboard_event(&KeyboardEvent {
         state: KeyState::Down,
         key: Key::Named(NamedKey::Tab),
@@ -73,7 +73,7 @@ fn tab(window: &mut Window, modifiers: Modifiers) {
     });
 }
 
-fn open(window: &mut Window) {
+fn open(window: &mut View) {
     window.resize(PhysicalSize::new(400, 300), 1.0);
     window.poll();
     assert!(window.layout(), "lays out");
@@ -90,9 +90,9 @@ struct Nodes {
 /// From the top, 30 high each: a focusable box `before`, paragraphs of the
 /// text nodes `first` and `second`, a paragraph `plain` that cannot be
 /// selected, and a focusable box `after`. Nothing is below y = 150.
-fn window() -> (Window, Rc<RefCell<Nodes>>) {
+fn window() -> (View, Rc<RefCell<Nodes>>) {
     let nodes = Rc::new(RefCell::new(Nodes::default()));
-    let window = Window::new({
+    let window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -318,7 +318,7 @@ fn tab_without_focus_moves_around_the_selection() {
     // From the top, 30 high each: focusable, paragraph, focusable,
     // paragraph, focusable.
     let nodes = Rc::new(RefCell::new(Vec::new()));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -391,7 +391,7 @@ fn tab_without_focus_moves_around_the_selection() {
 #[test]
 fn unselectable_spans_in_selectable_text_are_not_selected() {
     let text = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let text = text.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -442,7 +442,7 @@ fn auto_keeps_whether_the_node_above_is_selectable() {
     // An unselectable paragraph holding a selectable span, then a span
     // keeping the paragraph's choice.
     let text = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let text = text.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -504,7 +504,7 @@ fn text_between_block_boxes_is_selected() {
     // A paragraph whose text is split by a focusable block box, so each
     // text is laid out in its own anonymous block, then a focusable box.
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -587,7 +587,7 @@ fn the_highlight_covers_the_selected_text_in_tree_order() {
         let nodes = nodes.borrow();
         (nodes.first.unwrap(), nodes.second.unwrap())
     };
-    let set = |window: &mut Window, anchor, extent| {
+    let set = |window: &mut View, anchor, extent| {
         window
             .state()
             .selection
@@ -627,7 +627,7 @@ fn the_highlight_covers_the_selected_text_in_tree_order() {
 #[test]
 fn the_highlight_covers_the_runs_between_block_boxes() {
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -672,7 +672,7 @@ fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
 
     // "Hello [inner] world", the brackets an inline box with its own text.
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -716,7 +716,7 @@ fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
             .unwrap()
             .transform_rect_bbox(layout.border_box())
     };
-    let rects = |window: &mut Window, anchor, extent| {
+    let rects = |window: &mut View, anchor, extent| {
         window
             .state()
             .selection
@@ -772,7 +772,7 @@ fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
 fn positions_are_offsets_into_their_own_text_node() {
     // "Hello " and "world" in one paragraph, "world" in a span.
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -865,7 +865,7 @@ fn presses_outside_of_text_select_in_the_nearest_text() {
 }
 
 /// The chunks of the text `anchor` to `extent` select in `window`.
-fn chunks(window: &Window, anchor: TextPosition, extent: TextPosition) -> Vec<String> {
+fn chunks(window: &View, anchor: TextPosition, extent: TextPosition) -> Vec<String> {
     window.with_selected_text(Selection::new(anchor, extent), |text| {
         text.map(str::to_owned).collect()
     })
@@ -911,7 +911,7 @@ fn selected_text_is_chunked_by_text_node_without_unselectable_text() {
     // "One [two ]three [inner] four", "two " unselectable, "inner" in an
     // inline box.
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -961,7 +961,7 @@ fn selected_text_is_chunked_by_text_node_without_unselectable_text() {
 #[test]
 fn selected_text_breaks_between_runs_of_block_boxes() {
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -1001,7 +1001,7 @@ fn selection_follows_the_scroll_of_the_box_holding_the_text() {
     const TEXT: &str = "alpha beta gamma delta epsilon zeta eta theta iota kappa";
     // A paragraph scrolling its wrapped text.
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -1029,7 +1029,7 @@ fn selection_follows_the_scroll_of_the_box_holding_the_text() {
     let (paragraph, text) = nodes.borrow().unwrap();
     let theta = TEXT.find("theta").unwrap();
     let at = |index| TextPosition::new(text, index, Default::default());
-    let theta_rect = |window: &mut Window| {
+    let theta_rect = |window: &mut View| {
         window
             .state()
             .selection
@@ -1077,7 +1077,7 @@ fn selected_text_reads_boxes_out_of_flow_once_after_the_text() {
     // "Hello [inside] world" with "inside" in a positioned box taken out
     // of the flow, then a paragraph "after".
     let nodes = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -1125,7 +1125,7 @@ fn text_wrapped_in_a_container_after_an_unselectable_box_is_selectable() {
     // A label after an unselectable button in a flex row, like the counter
     // of the examples: the label is wrapped in a box of its own.
     let text = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let text = text.clone();
         move |root: &UiCx| {
             let cx = root;
@@ -1186,7 +1186,7 @@ fn text_wrapped_in_a_container_after_an_unselectable_box_is_selectable() {
 fn selections_starting_in_a_contain_node_stay_in_it() {
     // Three paragraphs, 30 high each; the middle one contains its selection.
     let nodes = Rc::new(RefCell::new(Vec::new()));
-    let mut window = Window::new({
+    let mut window = View::new({
         let nodes = nodes.clone();
         move |root: &UiCx| {
             let cx = root;

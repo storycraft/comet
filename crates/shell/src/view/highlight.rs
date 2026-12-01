@@ -5,9 +5,9 @@ use comet_paint::selection::order::{LayoutEnd, SelectedRanges};
 use kurbo::{Affine, Rect};
 use parley::Cursor;
 
-use super::Window;
+use super::View;
 
-impl Window {
+impl View {
     /// The bounding boxes of the highlight of the selected text, from the
     /// last layout, in logical scene coordinates. Empty without a selection
     /// or when it is collapsed.

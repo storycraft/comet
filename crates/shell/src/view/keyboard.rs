@@ -2,11 +2,11 @@
 
 use ui_events::keyboard::{Key, KeyState, KeyboardEvent, Modifiers, NamedKey};
 
-use super::Window;
+use super::View;
 use crate::style::{OnKeyDown, OnKeyUp};
 
-impl Window {
-    /// See [`Window::keyboard_event`].
+impl View {
+    /// See [`View::keyboard_event`].
     pub(super) fn handle_key(&mut self, event: &KeyboardEvent) {
         let target = self
             .focus

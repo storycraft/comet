@@ -2,12 +2,12 @@
 
 use accesskit::{Node, NodeId, Role, Toggled};
 use comet_components::prelude::*;
-use comet_shell::window::Window;
+use comet_shell::view::View;
 use dpi::PhysicalSize;
 use reactive_graph::{signal::RwSignal, traits::Set};
 
 /// The nodes of the window's accessibility tree, after building it.
-fn nodes(window: &mut Window) -> Vec<(NodeId, Node)> {
+fn nodes(window: &mut View) -> Vec<(NodeId, Node)> {
     window.set_accessibility(true);
     window.poll();
     window.layout();
@@ -28,7 +28,7 @@ fn with_role(nodes: &[(NodeId, Node)], role: Role) -> &Node {
 #[test]
 fn controls_expose_their_state() {
     let checked = RwSignal::new(true);
-    let mut window = Window::new(move |cx| {
+    let mut window = View::new(move |cx| {
         let cx = &cx.div().open();
         heading(cx, 2).text("Title").build(|node| node);
         checkbox(cx)

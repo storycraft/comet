@@ -1,6 +1,6 @@
 //! A platform independent window showing a reactive UI.
 //!
-//! [`Window`] keeps its state in groups, each in a submodule with the
+//! [`View`] keeps its state in groups, each in a submodule with the
 //! methods working on it, and wraps them in its public methods.
 
 mod dispatch;
@@ -34,7 +34,7 @@ use self::{
     focus::FocusState,
     pointer::PointerState,
     selection::SelectionState,
-    state::{StateWriters, WindowState, update},
+    state::{StateWriters, ViewState, update},
     viewport::Viewport,
 };
 use comet_paint::selection::Selection;
@@ -44,7 +44,7 @@ use crate::{
     pipeline::Pipeline, runtime::UiRoot,
 };
 
-/// A window showing a UI built with [`comet_reactivity`], independent of the
+/// A view showing a UI built with [`comet_reactivity`], independent of the
 /// platform.
 ///
 /// The platform layer feeds it input and window events, polls it after
@@ -56,16 +56,16 @@ use crate::{
 /// 2. [`take_accessibility_update`](Self::take_accessibility_update) for the
 ///    platform's accessibility adapter,
 /// 3. [`paint`](Self::paint) into the platform's scene.
-pub struct Window {
+pub struct View {
     ui: UiRoot,
     pipeline: Pipeline,
-    state: WindowState,
+    state: ViewState,
     writers: StateWriters,
     listeners: Listeners,
     measures: Measures,
     /// Sets the time of the current frame, for animations and transitions.
     frame: WriteSignal<Duration>,
-    /// Notified when the window expects to be painted again.
+    /// Notified when the view expects to be painted again.
     redraw_trigger: Trigger,
     viewport: Viewport,
     pointer: PointerState,
@@ -73,13 +73,13 @@ pub struct Window {
     selection: SelectionState,
     /// Origin of frame times.
     start: Instant,
-    /// Owns the window's context and signals. Dropped after the UI.
+    /// Owns the view's context and signals. Dropped after the UI.
     owner: Owner,
 }
 
-impl Window {
+impl View {
     /// Build the UI with the `root` component, under a new owner providing
-    /// the window's [`WindowState`] as context. It builds its nodes inside
+    /// the view's [`ViewState`] as context. It builds its nodes inside
     /// the root node: see [`UiRoot`].
     pub fn new<R>(root: impl FnOnce(&UiCx) -> R) -> Self {
         let owner = Owner::new();
@@ -87,7 +87,7 @@ impl Window {
         crate::runtime::init_executor();
         let (state, writers, listeners, measures, frame, redraw_trigger) = owner.with(|| {
             let redraw_trigger = Trigger::new();
-            let (state, writers) = WindowState::new();
+            let (state, writers) = ViewState::new();
             let listeners = Listeners::new();
             let measures = Measures::new(redraw_trigger);
             provide_context(state.clone());
@@ -134,7 +134,7 @@ impl Window {
         self.ui.root()
     }
 
-    pub fn state(&self) -> &WindowState {
+    pub fn state(&self) -> &ViewState {
         &self.state
     }
 
@@ -169,7 +169,7 @@ impl Window {
     }
 
     /// The mouse cursor to show, `None` hiding it, also followed by
-    /// [`WindowState::cursor`].
+    /// [`ViewState::cursor`].
     pub fn cursor(&self) -> Option<CursorIcon> {
         self.state.cursor.get_untracked()
     }
@@ -226,7 +226,7 @@ impl Window {
     }
 
     /// The user asked to close the window. Returns whether to close it,
-    /// unless [`WindowState::prevent_close`] is set.
+    /// unless [`ViewState::prevent_close`] is set.
     pub fn request_close(&mut self) -> bool {
         self.state.close_requested.notify();
 
@@ -236,8 +236,8 @@ impl Window {
     // Frames.
 
     /// Run the bindings woken by the events so far, and apply focus and
-    /// selection changes made through [`WindowState::focused_node`] and
-    /// [`WindowState::selection`], and take [`WindowState::reveal`]. Call it after each batch of events,
+    /// selection changes made through [`ViewState::focused_node`] and
+    /// [`ViewState::selection`], and take [`ViewState::reveal`]. Call it after each batch of events,
     /// without borrows of the tree.
     pub fn poll(&mut self) {
         self.ui.poll();

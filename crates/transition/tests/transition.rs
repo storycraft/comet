@@ -8,7 +8,7 @@ use std::{
 };
 
 use comet_reactivity::style::Styled;
-use comet_shell::window::Window;
+use comet_shell::view::View;
 use comet_transition::{Transition, easing};
 use dpi::PhysicalSize;
 use kurbo::Affine;
@@ -27,7 +27,7 @@ struct Redraws {
 }
 
 impl Redraws {
-    fn new(window: &Window) -> Self {
+    fn new(window: &View) -> Self {
         let notified = Rc::new(Cell::new(false));
         let trigger = window.redraw_trigger();
         // The first run only subscribes.
@@ -54,9 +54,9 @@ impl Redraws {
 
 /// A window holding a transition of `target`, with a watch of its redraw
 /// trigger.
-fn window(target: RwSignal<f64>, duration: Duration) -> (Window, Transition<f64>, Redraws) {
+fn window(target: RwSignal<f64>, duration: Duration) -> (View, Transition<f64>, Redraws) {
     let out = Rc::new(RefCell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let out = out.clone();
         move |cx| {
             let transition = Transition::new(target, duration, easing::ease_in_out);
@@ -78,7 +78,7 @@ fn window(target: RwSignal<f64>, duration: Duration) -> (Window, Transition<f64>
 }
 
 /// Draw frames until nothing animates, returning the value of each.
-fn run(window: &mut Window, redraws: &Redraws, transition: Transition<f64>) -> Vec<f64> {
+fn run(window: &mut View, redraws: &Redraws, transition: Transition<f64>) -> Vec<f64> {
     let mut values = Vec::new();
     for _ in 0..1000 {
         window.poll();

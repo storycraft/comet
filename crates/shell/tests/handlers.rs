@@ -7,7 +7,7 @@ use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::{
     event::{EventCx, Handler},
     style::{InputStyled, OnPointerDown},
-    window::Window,
+    view::View,
 };
 use dpi::{PhysicalPosition, PhysicalSize};
 use ui_events::pointer::{
@@ -51,7 +51,7 @@ fn default_handler_is_empty() {
 #[test]
 fn helpers_add_listeners_in_order() {
     let log = Log::default();
-    let mut window = Window::new({
+    let mut window = View::new({
         let log = log.clone();
         move |cx: &UiCx| {
             cx.div()
@@ -76,7 +76,7 @@ fn helpers_add_listeners_in_order() {
 /// event with `stop`, then its second listener and the parent's log too.
 fn press_with_stop(stop: fn(&mut EventCx)) -> Vec<&'static str> {
     let log = Log::default();
-    let mut window = Window::new({
+    let mut window = View::new({
         let log = log.clone();
         move |cx: &UiCx| {
             let parent = cx

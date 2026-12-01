@@ -10,7 +10,7 @@ use kurbo::{Rect, Vec2};
 use reactive_graph::traits::GetUntracked;
 use taffy::Overflow as OverflowKind;
 
-use super::{Window, state::update_rw};
+use super::{View, state::update_rw};
 use crate::{
     event::FocusEvent,
     pipeline::UiTrees,
@@ -22,11 +22,11 @@ use crate::{
 pub(super) struct FocusState {
     pub focused: Option<NodeKey>,
     /// Node to scroll into view after the next layout: the focused node,
-    /// or one asked for with [`WindowState::reveal`](super::WindowState::reveal).
+    /// or one asked for with [`ViewState::reveal`](super::ViewState::reveal).
     pub reveal: Option<NodeKey>,
 }
 
-impl Window {
+impl View {
     /// Move the focus to `node`, calling the blur handler of the node losing
     /// it and the focus handler of the node gaining it, and scroll it into
     /// view. Nodes not in the tree clear the focus.

@@ -11,7 +11,7 @@ use comet_geometry::unit::*;
 use comet_reactivity::{cx::UiCx, prop::PropHint, style::Styled};
 use comet_shell::{
     animation::{animate, animate_while},
-    window::Window,
+    view::View,
 };
 use comet_tree::node::NodeKey;
 use dpi::PhysicalSize;
@@ -23,7 +23,7 @@ use reactive_graph::{
     wrappers::read::Signal,
 };
 
-fn open(window: &mut Window) {
+fn open(window: &mut View) {
     window.resize(PhysicalSize::new(400, 300), 1.0);
     window.poll();
     window.layout();
@@ -37,7 +37,7 @@ struct Redraws {
 }
 
 impl Redraws {
-    fn new(window: &Window) -> Self {
+    fn new(window: &View) -> Self {
         let notified = Rc::new(Cell::new(false));
         let trigger = window.redraw_trigger();
         // The first run only subscribes.
@@ -64,9 +64,9 @@ impl Redraws {
 
 /// A window with one box built by `setup`, which gets its key. Returns the
 /// box's key.
-fn window_with(setup: impl FnOnce(&UiCx, NodeKey) + 'static) -> (Window, NodeKey) {
+fn window_with(setup: impl FnOnce(&UiCx, NodeKey) + 'static) -> (View, NodeKey) {
     let node = Rc::new(Cell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let node = node.clone();
         move |cx: &UiCx| {
             let key = cx.div().size(size(px(100), px(100))).append();
@@ -106,7 +106,7 @@ fn render_marks_notify_the_redraw_trigger() {
 #[test]
 fn prop_changes_notify_the_redraw_trigger() {
     let width = RwSignal::new(100.0);
-    let mut window = Window::new(move |cx: &UiCx| {
+    let mut window = View::new(move |cx: &UiCx| {
         cx.div()
             .size(Signal::derive(move || size(px(width.get()), px(100))))
             .append();

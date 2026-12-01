@@ -2,9 +2,9 @@
 
 use comet_paint::selection::{Selection, text::SelectedText};
 
-use super::Window;
+use super::View;
 
-impl Window {
+impl View {
     /// The text `selection` covers, from the last layout, in tree order.
     /// See [`SelectedText`] for what is left out and where line breaks go.
     pub fn selected_text(&self, selection: Selection) -> String {

@@ -12,7 +12,7 @@ use kurbo::Point;
 use parley::Affinity::{Downstream, Upstream};
 use reactive_graph::traits::GetUntracked;
 
-use super::{Window, state::update_rw};
+use super::{View, state::update_rw};
 
 /// The text selection.
 #[derive(Default)]
@@ -26,9 +26,9 @@ pub(super) struct SelectionState {
     pub container: Option<NodeKey>,
 }
 
-impl Window {
+impl View {
     /// Set the selection, following it with
-    /// [`WindowState::selection`](super::WindowState::selection).
+    /// [`ViewState::selection`](super::ViewState::selection).
     pub(super) fn set_selection(&mut self, selection: Option<Selection>) {
         // The selection is painted with the layout.
         if self.selection.current != selection {

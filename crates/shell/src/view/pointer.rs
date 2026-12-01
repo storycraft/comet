@@ -12,7 +12,7 @@ use ui_events::{
     pointer::{PointerButton, PointerEvent, PointerInfo},
 };
 
-use super::{Window, state::update};
+use super::{View, state::update};
 use crate::{
     cursor::CursorIcon,
     event::ClickEvent,
@@ -42,8 +42,8 @@ pub(super) struct PointerState {
     pub capture: Option<NodeKey>,
 }
 
-impl Window {
-    /// See [`Window::pointer_event`].
+impl View {
+    /// See [`View::pointer_event`].
     pub(super) fn handle_pointer(&mut self, event: &PointerEvent) {
         match event {
             PointerEvent::Move(update) => {
@@ -224,7 +224,7 @@ impl Window {
     }
 
     /// Follow the [`Cursor`] under the pointer with
-    /// [`WindowState::cursor`](super::WindowState::cursor): the first cursor
+    /// [`ViewState::cursor`](super::ViewState::cursor): the first cursor
     /// other than `Auto` from the node hit up the tree, or
     /// [`CursorIcon::Text`] over text and [`CursorIcon::Default`] elsewhere
     /// when no node decides. `None` hides it.

@@ -11,7 +11,7 @@ use comet_shell::{
     event::Handler,
     listeners::{Phase, WindowListener, on_window_key, on_window_pointer},
     style::{Focusable, OnKeyDown, OnPointerDown},
-    window::Window,
+    view::View,
 };
 use comet_tree::node::NodeKey;
 use dpi::{PhysicalPosition, PhysicalSize};
@@ -58,7 +58,7 @@ fn push(log: &Log, entry: impl Into<String>) {
     log.borrow_mut().push(entry.into());
 }
 
-fn open(window: &mut Window) {
+fn open(window: &mut View) {
     window.resize(PhysicalSize::new(400, 300), 1.0);
     window.poll();
     window.layout();
@@ -70,9 +70,9 @@ fn window_with(
     log: &Log,
     stop_at_node: bool,
     setup: impl FnOnce(&Log) + 'static,
-) -> (Window, Rc<Cell<Option<NodeKey>>>) {
+) -> (View, Rc<Cell<Option<NodeKey>>>) {
     let node = Rc::new(Cell::new(None));
-    let mut window = Window::new({
+    let mut window = View::new({
         let log = log.clone();
         let node = node.clone();
         move |cx: &UiCx| {

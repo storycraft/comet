@@ -16,5 +16,5 @@ pub use comet_shell::{
     event::{ClickEvent, EventCx, FocusEvent, Handler},
     listeners::{Phase, WindowListener, on_window_key, on_window_pointer},
     style::*,
-    window::state::{WindowState, use_window},
+    view::state::{ViewState, use_view},
 };

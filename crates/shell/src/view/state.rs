@@ -1,4 +1,4 @@
-//! Window state exposed to components as signals.
+//! View state exposed to components as signals.
 
 use comet_tree::node::NodeKey;
 use dpi::PhysicalSize;
@@ -13,10 +13,10 @@ use comet_paint::selection::Selection;
 
 use crate::cursor::CursorIcon;
 
-/// Window state as signals, for components to follow. Provided as context
-/// to the window's components: see [`use_window`].
+/// View state as signals, for components to follow. Provided as context
+/// to the window's components: see [`use_view`].
 #[derive(Clone)]
-pub struct WindowState {
+pub struct ViewState {
     /// Size of the viewport, in logical units.
     pub size: ReadSignal<Size>,
     /// Size of the surface, in physical pixels.
@@ -36,17 +36,17 @@ pub struct WindowState {
     /// Keep the window open when the user asks to close it.
     pub prevent_close: RwSignal<bool>,
     /// The focused node. Set it to move the focus, which runs the focus
-    /// handlers on the next [`Window::poll`](super::Window::poll).
+    /// handlers on the next [`View::poll`](super::View::poll).
     pub focused_node: RwSignal<Option<NodeKey>>,
     /// The text selection. Set it to change the selection.
     pub selection: RwSignal<Option<Selection>>,
     /// A node to scroll into view after the next layout, scrolling the
     /// scroll containers holding it as little as possible. Taken by the
-    /// window on the next [`Window::poll`](super::Window::poll).
+    /// window on the next [`View::poll`](super::View::poll).
     pub reveal: RwSignal<Option<NodeKey>>,
 }
 
-/// The writing ends of the read-only signals of [`WindowState`], kept by
+/// The writing ends of the read-only signals of [`ViewState`], kept by
 /// the window.
 pub(super) struct StateWriters {
     pub size: WriteSignal<Size>,
@@ -58,7 +58,7 @@ pub(super) struct StateWriters {
     pub cursor: WriteSignal<Option<CursorIcon>>,
 }
 
-impl WindowState {
+impl ViewState {
     pub(super) fn new() -> (Self, StateWriters) {
         let (size, set_size) = signal(Size::ZERO);
         let (physical_size, set_physical_size) = signal(PhysicalSize::new(0, 0));
@@ -97,7 +97,7 @@ impl WindowState {
 }
 
 /// The state of the window the current component is built in.
-pub fn use_window() -> Option<WindowState> {
+pub fn use_view() -> Option<ViewState> {
     use_context()
 }
 

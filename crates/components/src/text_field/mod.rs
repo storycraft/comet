@@ -21,7 +21,7 @@ use comet_reactivity::{
 };
 use comet_shell::{
     animation::animate_while, cursor::CursorIcon, event::Handler, style::InputStyled,
-    window::state::use_window,
+    view::state::use_view,
 };
 use comet_tree::node::NodeKey;
 use reactive_graph::{
@@ -67,7 +67,7 @@ pub fn text_field<'a>(
     on_submit: Option<Handler<String>>,
 ) -> NodeKey {
     let node = cx.div();
-    let window = use_window();
+    let window = use_view();
     let text = value;
 
     // The caret, a byte offset into the text, where the text is split.
@@ -117,7 +117,7 @@ pub fn text_field<'a>(
     });
 
     // Follow the window's selection while it is in the field.
-    if let Some(window) = use_window() {
+    if let Some(window) = use_view() {
         let effect = RenderEffect::new(move |_| {
             let selection = window.selection.get();
             let split = caret.get_untracked();
@@ -206,7 +206,7 @@ pub fn text_field<'a>(
                 Key::Character(typed) if shortcut => {
                     if typed.eq_ignore_ascii_case("a") {
                         // Select everything, in both text nodes.
-                        if let Some(window) = use_window() {
+                        if let Some(window) = use_view() {
                             window.selection.set(Some(Selection::new(
                                 TextPosition::new(before, 0, Affinity::Downstream),
                                 TextPosition::new(after, current.len() - at, Affinity::Upstream),
@@ -294,7 +294,7 @@ pub fn text_field<'a>(
 
     // Scroll the caret into view when it moves or the text changes, while
     // focused.
-    if let Some(window) = use_window() {
+    if let Some(window) = use_view() {
         let effect = RenderEffect::new(move |_| {
             caret.track();
             text.track();
