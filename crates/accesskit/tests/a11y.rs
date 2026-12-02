@@ -59,7 +59,7 @@ impl Harness {
     /// tree and take its update.
     fn build(&mut self, root: NodeKey) -> Vec<(NodeId, accesskit::Node)> {
         self.layout(root);
-        self.a11y.take_update()
+        self.a11y.take_update().collect()
     }
 
     /// Lay out the marked changes under `root` and update the accessibility
@@ -657,14 +657,14 @@ fn changes_add_up_until_taken() {
 
     assert_eq!(h.a11y.changed().len(), 2);
 
-    let update = h.a11y.take_update();
+    let update = h.a11y.take_update().collect::<Vec<_>>();
     let mut expected = vec![node_id(h.root()), node_id(h.key(card))];
     expected.sort();
     assert_eq!(Harness::ids(&update), expected);
 
     // Taking the update clears the changes.
     assert!(h.a11y.changed().is_empty());
-    assert!(h.a11y.take_update().is_empty());
+    assert!(h.a11y.take_update().collect::<Vec<_>>().is_empty());
 }
 
 fn fixed(width: f64, height: f64) -> bx::Size {

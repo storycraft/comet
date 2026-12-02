@@ -97,7 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root_id = node_id(root_key);
     let consumer = Tree::new(
         TreeUpdate {
-            nodes: tree.take_update(),
+            nodes: tree.take_update().collect(),
             tree: Some(TreeInfo::new(root_id)),
             tree_id: TreeId::ROOT,
             focus: root_id,

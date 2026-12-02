@@ -568,7 +568,7 @@ impl Pipeline {
         let focus = core::iter::successors(focus, |&node| ui.parent(node))
             .find_map(|node| trees.ax.item_node(trees.inputs.item_for_node(node)?))
             .map_or(root_id, node_id);
-        let mut nodes = trees.ax.take_update();
+        let mut nodes = trees.ax.take_update().collect::<Vec<_>>();
 
         // The root node carries the scale factor, so a new one updates it.
         if a11y.scale_factor != Some(scale_factor)

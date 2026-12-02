@@ -42,20 +42,13 @@ impl AxTree {
     /// The nodes changed since the last update, for the nodes of an
     /// [`accesskit::TreeUpdate`], and clear the [changed](Self::changed)
     /// list. After a build from a new root, they are every node of the tree.
-    pub fn take_update(&mut self) -> Vec<(NodeId, accesskit::Node)> {
-        let mut changed = core::mem::take(&mut self.changed);
-        changed.sort_unstable();
-        changed.dedup();
+    pub fn take_update(&mut self) -> impl Iterator<Item = (NodeId, accesskit::Node)> {
+        self.changed.sort_unstable();
+        self.changed.dedup();
 
-        let nodes = changed
-            .iter()
-            .filter_map(|&key| Some((node_id(key), self.nodes.get(key)?.node.clone())))
-            .collect();
-        // Keep the buffer.
-        changed.clear();
-        self.changed = changed;
-
-        nodes
+        self.changed
+            .drain(..)
+            .filter_map(|key| Some((node_id(key), self.nodes.get(key)?.node.clone())))
     }
 
     /// The nodes, in a tree mirroring the accessibility tree.
