@@ -88,7 +88,9 @@ impl PrepaintTreeBuilder {
     /// placing no box, such as lines and glyph runs, get no box data. A
     /// [cleared](PrepaintTree::clear) `tree` resolves every item and box.
     ///
-    /// `dirty` is only read: the layer build reads it too, so call
+    /// Items whose data, or the data of one of their boxes, resolves to new
+    /// values are marked [`DirtyFlags::NEED_PAINT`] in `dirty`. Other flags
+    /// are only read: the layer build reads them too, so call
     /// [`DirtyMap::clear`] after building layers.
     ///
     /// Changes builds cannot see, such as paint styles, must be marked.
@@ -115,7 +117,7 @@ impl PrepaintTreeBuilder {
         #[builder(start_fn)] tree: &mut PrepaintTree,
         ui: &Ui,
         inputs: &LayoutInputTree,
-        dirty: &DirtyMap,
+        dirty: &mut DirtyMap,
         fragments: &FragmentTree,
         units: &UnitResolveContext,
         root: BoxFragmentKey,
@@ -194,7 +196,10 @@ impl PrepaintTreeBuilder {
 
         for &key in changed.iter() {
             let data = sources.resolve_fragment(key)?;
-            tree.fragment_mapping.insert(key, data);
+
+            if tree.fragment_mapping.insert(key, data.clone()).as_ref() != Some(&data) {
+                dirty.mark(inputs, fragments.get(key)?.source, DirtyFlags::NEED_PAINT);
+            }
         }
 
         Some(())
@@ -270,7 +275,7 @@ impl Sources<'_> {
     /// `pending`.
     fn resolve_items(
         &self,
-        dirty: &DirtyMap,
+        dirty: &mut DirtyMap,
         tree: &mut PrepaintTree,
         pending: &mut Vec<(LayoutInputKey, bool)>,
     ) -> Option<()> {
@@ -290,6 +295,9 @@ impl Sources<'_> {
                 let data = self.resolve_item(key, parent)?;
                 inherited_changed = old.is_none_or(|old| !old.inherits_same(&data));
 
+                if old != Some(&data) {
+                    dirty.mark(self.inputs, key, DirtyFlags::NEED_PAINT);
+                }
                 tree.layout_mapping.insert(key, data);
 
                 // Props alone decide it, and resolving an item reads them

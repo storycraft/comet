@@ -43,9 +43,10 @@ use crate::{
 };
 
 /// Flags of an item whose fragments were added, moved or changed, so
-/// pre-paint and layering visit it again.
-pub(crate) const PAINT_CHANGED: DirtyFlags =
-    DirtyFlags::NEED_PRE_PAINT.union(DirtyFlags::NEED_LAYER);
+/// pre-paint and layering visit it again, and it is painted again.
+pub(crate) const PAINT_CHANGED: DirtyFlags = DirtyFlags::NEED_PRE_PAINT
+    .union(DirtyFlags::NEED_LAYER)
+    .union(DirtyFlags::NEED_PAINT);
 
 /// Builds and updates [`FragmentTree`]s. Keep it to reuse its buffers.
 /// Fonts come from a [`parley::FontContext`] its owner passes to each build.

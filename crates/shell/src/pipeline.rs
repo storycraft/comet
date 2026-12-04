@@ -480,7 +480,7 @@ fn resolve_prepaint(
     builders: &mut UiBuilders,
     ui: &Ui,
     inputs: &LayoutInputTree,
-    dirty: &DirtyMap,
+    dirty: &mut DirtyMap,
     fragments: &FragmentTree,
     prepaint: &mut PrepaintTree,
     units: &UnitResolveContext,

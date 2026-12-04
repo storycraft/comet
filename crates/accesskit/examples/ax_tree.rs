@@ -63,7 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .prepare(&mut prepaint)
         .ui(&ui)
         .inputs(&inputs)
-        .dirty(&dirty)
+        .dirty(&mut dirty)
         .fragments(&fragments)
         .units(&constraint.units)
         .root(fragment_root)

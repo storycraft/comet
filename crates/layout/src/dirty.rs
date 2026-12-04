@@ -29,6 +29,14 @@ bitflags! {
         const NEED_FULL_LAYOUT = 1 << 4
             | Self::NEED_BOX_LAYOUT.bits()
             | Self::NEED_CHILDREN.bits();
+
+        /// What the item's fragments paint changed: they were added, moved
+        /// or resized, their resolved paint data changed, or a paint style
+        /// read when painting changed. Renderers keeping what was painted,
+        /// such as the paint layers holding the fragments, paint them again.
+        /// Marked by the fragment builder and the pre-paint builder, and on
+        /// paint style changes.
+        const NEED_PAINT = 1 << 5;
     }
 }
 

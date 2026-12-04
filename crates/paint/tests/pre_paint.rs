@@ -126,7 +126,7 @@ impl Fixture {
             .prepare(&mut self.prepaint)
             .ui(ui)
             .inputs(&self.inputs)
-            .dirty(&self.dirty)
+            .dirty(&mut self.dirty)
             .fragments(&self.fragments)
             .units(&UNITS)
             .root(key)
@@ -1528,7 +1528,7 @@ impl Fixture {
             .prepare(&mut full)
             .ui(ui)
             .inputs(&self.inputs)
-            .dirty(&self.dirty)
+            .dirty(&mut self.dirty.clone())
             .fragments(&self.fragments)
             .units(&UNITS)
             .root(root)
@@ -1668,9 +1668,18 @@ fn resolves_both_changed_and_marked_fragments() {
     );
     assert!(f.boxed(marked).border_radius.is_some());
 
-    // The resolver keeps the flags for the caller to clear, and marks
-    // nothing: layers do not read pre-paint data.
-    assert_eq!(f.dirty.entry(f.item(marked)).flags, prepaint);
+    // The resolver keeps the flags for the caller to clear, and marks the
+    // item whose box resolved to a new radius to be painted again.
+    assert_eq!(
+        f.dirty.entry(f.item(marked)).flags,
+        prepaint | DirtyFlags::NEED_PAINT
+    );
+    assert!(
+        f.dirty
+            .entry(f.item(root))
+            .child_bits
+            .contains(DirtyFlags::NEED_PAINT)
+    );
     f.clear_flags();
     assert!(f.dirty.entry(f.item(marked)).flags.is_empty());
     assert!(f.dirty.entry(f.item(root)).child_bits.is_empty());
@@ -1765,7 +1774,7 @@ fn viewport_changes_resolve_viewport_dependent_paint_values_again() {
             .prepare(&mut f.prepaint)
             .ui(ui)
             .inputs(&f.inputs)
-            .dirty(&f.dirty)
+            .dirty(&mut f.dirty)
             .fragments(&f.fragments)
             .units(units)
             .root(fragment_root)
