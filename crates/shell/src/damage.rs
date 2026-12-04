@@ -95,7 +95,7 @@ impl LayerDamage {
     }
 
     /// Mark the layers enclosing the fragments of the items flagged
-    /// [`DirtyFlags::NEED_PAINT`], walking down the items with flagged
+    /// [`DirtyFlags::PAINT`], walking down the items with flagged
     /// descendants. Layer changes alone only move or composite layers, and
     /// the layer structure is compared on its own.
     fn mark_dirty(&mut self, sources: &DamageSources<'_>) {
@@ -108,11 +108,11 @@ impl LayerDamage {
             }
             let entry = dirty.entry(item);
 
-            if entry.flags.contains(DirtyFlags::NEED_PAINT) {
+            if entry.flags.contains(DirtyFlags::PAINT) {
                 self.mark_item(sources, item);
             }
 
-            if entry.child_bits.contains(DirtyFlags::NEED_PAINT) {
+            if entry.child_bits.contains(DirtyFlags::PAINT) {
                 stack.extend(inputs.items.children(item));
             }
         }

@@ -169,7 +169,7 @@ impl PaintLayerBuilder {
             }
             let entry = dirty.entry(key);
 
-            if entry.flags.contains(DirtyFlags::NEED_LAYER)
+            if entry.flags.contains(DirtyFlags::LAYER)
                 && let Some(owner) = sources.owner_of_item(key)
             {
                 let current = tree.layer_of(owner);
@@ -179,7 +179,7 @@ impl PaintLayerBuilder {
                     sources.resolve(item);
                 }
 
-                // `NEED_CHILDREN` includes `NEED_LAYER`, so the stacking of
+                // `CHILDREN` includes `LAYER`, so the stacking of
                 // the owner is compared with the layer it starts. The root
                 // layer has z index 0, whatever the root's styles.
                 let stacking = sources.stacking(owner);
@@ -199,7 +199,7 @@ impl PaintLayerBuilder {
             // Children inserted, removed or reordered can reorder the layers
             // they start, which are child layers of the layer enclosing the
             // item's fragments: its own layer if it starts one.
-            if entry.flags.contains(DirtyFlags::NEED_CHILDREN)
+            if entry.flags.contains(DirtyFlags::CHILDREN)
                 && let Some(layer) = fragments
                     .fragments(inputs, key)
                     .next()
@@ -212,14 +212,14 @@ impl PaintLayerBuilder {
             // layout rects. Margins only grow here, until the layer is built.
             if entry
                 .flags
-                .intersects(DirtyFlags::NEED_LAYER | DirtyFlags::NEED_PAINT)
+                .intersects(DirtyFlags::LAYER | DirtyFlags::PAINT)
             {
                 sources.grow_ink_margins(tree, key);
             }
 
             if entry
                 .child_bits
-                .intersects(DirtyFlags::NEED_LAYER | DirtyFlags::NEED_PAINT)
+                .intersects(DirtyFlags::LAYER | DirtyFlags::PAINT)
             {
                 self.items.extend(inputs.items.children(key));
             }
@@ -473,8 +473,8 @@ impl PaintLayerBuilder {
     ///
     /// When `tree` already holds the root layer, only the layers affected by
     /// changes marked in `dirty` are updated. Layers whose owner still starts
-    /// one keep their keys. Items with [`DirtyFlags::NEED_LAYER`], which
-    /// [`DirtyFlags::NEED_CHILDREN`] includes, are checked for boxes gaining,
+    /// one keep their keys. Items with [`DirtyFlags::LAYER`], which
+    /// [`DirtyFlags::CHILDREN`] includes, are checked for boxes gaining,
     /// losing or reordering a layer, and the layers they own resolve their
     /// data again. It is marked when a layer style changes, and by the
     /// fragment builder for the items whose fragments it changed, including

@@ -21,7 +21,7 @@ use crate::{
 ///
 /// Filled by a [`PrepaintTreeBuilder`](super::builder::PrepaintTreeBuilder),
 /// which resolves the boxes of the layout input items marked
-/// [`DirtyFlags::NEED_PRE_PAINT`], including those the fragment builder laid
+/// [`DirtyFlags::PRE_PAINT`], including those the fragment builder laid
 /// out, and the boxes without data.
 /// Keys are generational, so data left behind by deleted boxes and items
 /// is never returned for the boxes and items reusing their slots, and is

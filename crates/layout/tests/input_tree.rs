@@ -15,8 +15,8 @@ use comet_layout::{
 use comet_tree::{node::Node, ui::Ui};
 
 const VIEWPORT: Size<f64> = Size::new(800.0, 600.0);
-const FULL: DirtyFlags = DirtyFlags::NEED_FULL_LAYOUT;
-const CHILDREN: DirtyFlags = DirtyFlags::NEED_CHILDREN;
+const FULL: DirtyFlags = DirtyFlags::FULL_LAYOUT;
+const CHILDREN: DirtyFlags = DirtyFlags::CHILDREN;
 
 fn build(
     builder: &mut LayoutInputTreeBuilder,
@@ -428,18 +428,18 @@ fn mark_propagates_child_flags_to_ancestors() {
     dirty.clear(&tree, key);
 
     let leaf_key = tree.item_for_node(leaf).unwrap();
-    dirty.mark(&tree, leaf_key, DirtyFlags::NEED_BOX_LAYOUT);
+    dirty.mark(&tree, leaf_key, DirtyFlags::BOX_LAYOUT);
 
-    assert_eq!(flags2(&tree, &dirty, leaf), DirtyFlags::NEED_BOX_LAYOUT);
+    assert_eq!(flags2(&tree, &dirty, leaf), DirtyFlags::BOX_LAYOUT);
     assert!(child_flags(&tree, &dirty, leaf).is_empty());
     assert!(flags2(&tree, &dirty, left).is_empty());
     assert_eq!(
         child_flags(&tree, &dirty, left),
-        DirtyFlags::NEED_BOX_LAYOUT
+        DirtyFlags::BOX_LAYOUT
     );
     assert_eq!(
         child_flags(&tree, &dirty, root),
-        DirtyFlags::NEED_BOX_LAYOUT
+        DirtyFlags::BOX_LAYOUT
     );
     assert!(child_flags(&tree, &dirty, right).is_empty());
 
@@ -448,18 +448,18 @@ fn mark_propagates_child_flags_to_ancestors() {
     assert_eq!(flags2(&tree, &dirty, right), CHILDREN);
     assert_eq!(
         child_flags(&tree, &dirty, root),
-        DirtyFlags::NEED_BOX_LAYOUT | CHILDREN
+        DirtyFlags::BOX_LAYOUT | CHILDREN
     );
     assert_eq!(
         child_flags(&tree, &dirty, left),
-        DirtyFlags::NEED_BOX_LAYOUT
+        DirtyFlags::BOX_LAYOUT
     );
 
     // A full change includes the others.
     dirty.mark(&tree, leaf_key, FULL);
     assert_eq!(flags2(&tree, &dirty, leaf), FULL);
     assert_eq!(child_flags(&tree, &dirty, left), FULL);
-    assert!(FULL.contains(DirtyFlags::NEED_BOX_LAYOUT | CHILDREN));
+    assert!(FULL.contains(DirtyFlags::BOX_LAYOUT | CHILDREN));
 
     // Unmapped nodes are ignored.
     let unmapped = ui.create(Node::Box, ());
@@ -595,7 +595,7 @@ fn full_layout_resolves_and_marks_the_subtree() {
 
     // Every item under the marked one is marked, and those whose font size
     // changed need pre-paint.
-    let prepaint = FULL | DirtyFlags::NEED_PRE_PAINT;
+    let prepaint = FULL | DirtyFlags::PRE_PAINT;
     assert_eq!(dirty.entry(key_of(child)).flags, prepaint);
     assert_eq!(dirty.entry(key_of(text)).flags, prepaint);
     assert_eq!(dirty.entry(key_of(fixed)).flags, FULL);
@@ -658,7 +658,7 @@ fn full_layout_stops_cascading_where_styles_resolve_as_before() {
     assert!(dirty.entry(key_of(text)).flags.is_empty());
     assert_eq!(
         dirty.entry(key_of(marked)).flags,
-        FULL | DirtyFlags::NEED_PRE_PAINT
+        FULL | DirtyFlags::PRE_PAINT
     );
     assert_eq!(item(marked).text_style.span.font_size, 12.0);
     assert_fresh(&ui, root, &tree, key);
@@ -820,7 +820,7 @@ fn build_resolves_only_marked_items_of_an_existing_tree() {
 
     // Flags the builder does not consume are kept.
     dirty.clear(&tree, key);
-    dirty.mark(&tree, text_key, DirtyFlags::NEED_BOX_LAYOUT);
+    dirty.mark(&tree, text_key, DirtyFlags::BOX_LAYOUT);
     builder
         .prepare(&mut tree, &mut dirty)
         .ui(&ui)
@@ -828,7 +828,7 @@ fn build_resolves_only_marked_items_of_an_existing_tree() {
         .root_font_size(16.0)
         .viewport(viewport)
         .build();
-    assert_eq!(dirty.entry(text_key).flags, DirtyFlags::NEED_BOX_LAYOUT);
+    assert_eq!(dirty.entry(text_key).flags, DirtyFlags::BOX_LAYOUT);
 }
 
 #[test]
@@ -1000,7 +1000,7 @@ fn deleting_and_moving_children_keeps_the_others_unflagged() {
 
 #[test]
 fn only_font_size_changes_mark_prepaint() {
-    const PRE_PAINT: DirtyFlags = DirtyFlags::NEED_PRE_PAINT;
+    const PRE_PAINT: DirtyFlags = DirtyFlags::PRE_PAINT;
 
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());

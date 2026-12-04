@@ -11,24 +11,24 @@ bitflags! {
     /// once every step consumed them.
     #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
     pub struct DirtyFlags: u8 {
-        const NEED_LAYER = 1 << 0;
+        const LAYER = 1 << 0;
 
         /// The child list of the source node changed: children were
         /// inserted, removed or moved. The input builder reconciles the
         /// item's children with the source children.
-        const NEED_CHILDREN = 1 << 1 | Self::NEED_LAYER.bits();
+        const CHILDREN = 1 << 1 | Self::LAYER.bits();
 
-        const NEED_PRE_PAINT = 1 << 2;
+        const PRE_PAINT = 1 << 2;
 
-        const NEED_BOX_LAYOUT = 1 << 3;
+        const BOX_LAYOUT = 1 << 3;
 
         /// A prop of the source node resolved into the item changed, or the
         /// item is new. The input builder resolves the item again, reconciles
         /// its children and marks every child with this flag. It marks the
-        /// item [`Self::NEED_PRE_PAINT`] when its font size changed.
-        const NEED_FULL_LAYOUT = 1 << 4
-            | Self::NEED_BOX_LAYOUT.bits()
-            | Self::NEED_CHILDREN.bits();
+        /// item [`Self::PRE_PAINT`] when its font size changed.
+        const FULL_LAYOUT = 1 << 4
+            | Self::BOX_LAYOUT.bits()
+            | Self::CHILDREN.bits();
 
         /// What the item's fragments paint changed: they were added, moved
         /// or resized, their resolved paint data changed, or a paint style
@@ -36,7 +36,7 @@ bitflags! {
         /// such as the paint layers holding the fragments, paint them again.
         /// Marked by the fragment builder and the pre-paint builder, and on
         /// paint style changes.
-        const NEED_PAINT = 1 << 5;
+        const PAINT = 1 << 5;
     }
 }
 

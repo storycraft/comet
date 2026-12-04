@@ -124,7 +124,7 @@ impl Fixture {
         self.dirty.mark_node(
             &self.inputs,
             node,
-            DirtyFlags::NEED_PRE_PAINT | DirtyFlags::NEED_LAYER,
+            DirtyFlags::PRE_PAINT | DirtyFlags::LAYER,
         );
         PrepaintTreeBuilder::new()
             .prepare(&mut self.prepaint)
@@ -1083,7 +1083,7 @@ fn updates_match_full_builds() {
     let right_item = f.inputs.item_for_node(right).unwrap();
     let items: Vec<_> = f.inputs.items.descendants(right_item).collect();
     for item in items {
-        f.dirty.mark(&f.inputs, item, DirtyFlags::NEED_LAYER);
+        f.dirty.mark(&f.inputs, item, DirtyFlags::LAYER);
     }
     PrepaintTreeBuilder::new()
         .prepare(&mut f.prepaint)
@@ -1375,7 +1375,7 @@ fn layers_follow_layout_changes_from_the_root() {
     let added = ui.create(Node::Box, (fixed(60.0, 10.0), z(1)));
     ui.prepend(root, added);
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1391,7 +1391,7 @@ fn layers_follow_layout_changes_from_the_root() {
     // deleted descendant.
     ui.delete(group);
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1419,7 +1419,7 @@ fn layers_of_owners_losing_their_stacking_move_up_from_the_root() {
     // The group stops starting a layer, so its nested layer paints in the
     // root layer, below the sibling.
     ui.set_props(group, (ZIndex(AutoValue::Auto),));
-    p.dirty.mark_node(&p.inputs, group, DirtyFlags::NEED_LAYER);
+    p.dirty.mark_node(&p.inputs, group, DirtyFlags::LAYER);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1428,7 +1428,7 @@ fn layers_of_owners_losing_their_stacking_move_up_from_the_root() {
 
     // Starting one again takes the nested layer back.
     ui.set_props(group, (z(2),));
-    p.dirty.mark_node(&p.inputs, group, DirtyFlags::NEED_LAYER);
+    p.dirty.mark_node(&p.inputs, group, DirtyFlags::LAYER);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1453,7 +1453,7 @@ fn changed_z_indices_reorder_layers_from_the_root() {
     assert_eq!(p.children(root_layer), [first_layer, second_layer]);
 
     ui.set_props(first, (z(3),));
-    p.dirty.mark_node(&p.inputs, first, DirtyFlags::NEED_LAYER);
+    p.dirty.mark_node(&p.inputs, first, DirtyFlags::LAYER);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1484,7 +1484,7 @@ fn reordered_siblings_reorder_layers_with_equal_z_indices() {
     // Equal z indices paint in tree order, which follows the move.
     ui.prepend(root, boxes[2]);
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     // Every owner keeps its layer, in the new order.
@@ -1519,7 +1519,7 @@ fn reordered_boxes_reorder_the_layers_inside_them() {
     // layer inside it too.
     ui.append(root, wrapper);
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     let by_node = [sibling, inner].map(|node| p.layer_of(node).unwrap());
@@ -1557,7 +1557,7 @@ fn reordered_atomic_inlines_reorder_their_layers() {
 
     ui.prepend(root, second);
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     let by_node = [second, first].map(|node| p.layer_of(node).unwrap());
@@ -1817,7 +1817,7 @@ fn layers_of_inline_elements_follow_their_pieces() {
     // Laid out again on the same lines, with new inline part boxes.
     ui.set_props(root, (fixed(120.0, 300.0),));
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
     assert_eq!(p.run(&ui, root), root_layer);
     assert_eq!(p.parts(span).len(), parts.len());
     check(&p, &ui);
@@ -1825,7 +1825,7 @@ fn layers_of_inline_elements_follow_their_pieces() {
     // Narrower, the span splits into more pieces, still in one layer.
     ui.set_props(root, (fixed(60.0, 300.0),));
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
     assert_eq!(p.run(&ui, root), root_layer);
     assert!(p.parts(span).len() > parts.len());
     check(&p, &ui);
@@ -1833,7 +1833,7 @@ fn layers_of_inline_elements_follow_their_pieces() {
     // And wider again.
     ui.set_props(root, (fixed(120.0, 300.0),));
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
     assert_eq!(p.run(&ui, root), root_layer);
     check(&p, &ui);
 }
@@ -1857,7 +1857,7 @@ fn layers_of_inline_elements_follow_their_order() {
     ui.prepend(root, before);
     ui.append(before, before_text);
     p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -2138,7 +2138,7 @@ fn layers_resolve_transforms_around_their_origin() {
 
     // Changing the transform only needs the layer resolved again.
     ui.set_props(scaled, (Transform(Affine::translate((1.0, 2.0))),));
-    f.dirty.mark_node(&f.inputs, scaled, DirtyFlags::NEED_LAYER);
+    f.dirty.mark_node(&f.inputs, scaled, DirtyFlags::LAYER);
     rebuild(&mut f, &ui, &UNITS, false);
 
     assert_eq!(
@@ -2148,7 +2148,7 @@ fn layers_resolve_transforms_around_their_origin() {
 
     // A collapsing transform has no inverse.
     ui.set_props(scaled, (Transform(Affine::scale_non_uniform(0.0, 1.0)),));
-    f.dirty.mark_node(&f.inputs, scaled, DirtyFlags::NEED_LAYER);
+    f.dirty.mark_node(&f.inputs, scaled, DirtyFlags::LAYER);
     rebuild(&mut f, &ui, &UNITS, false);
 
     assert_eq!(

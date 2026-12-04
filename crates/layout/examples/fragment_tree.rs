@@ -66,7 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "Updated greeting with enough text to wrap over several lines. ".into(),
         ),),
     );
-    dirty.mark_node(&inputs, greeting, DirtyFlags::NEED_FULL_LAYOUT);
+    dirty.mark_node(&inputs, greeting, DirtyFlags::FULL_LAYOUT);
 
     let updated = fragment_builder
         .prepare(&mut fragments, &mut dirty)
@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Display is resolved into the input item, so the input builder resolves
     // the marked item again and flags its new kind for the fragment builder.
     ui.set_props(interruption, (DisplayOuter::Inline, DisplayInner::FlowRoot));
-    dirty.mark_node(&inputs, interruption, DirtyFlags::NEED_FULL_LAYOUT);
+    dirty.mark_node(&inputs, interruption, DirtyFlags::FULL_LAYOUT);
     constraint = LayoutConstraint::new_root(viewport, ROOT_FONT_SIZE, 1.0);
 
     input_builder

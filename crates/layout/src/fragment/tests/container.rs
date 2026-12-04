@@ -213,8 +213,8 @@ fn text_children_of_containers_get_anonymous_boxes() {
     fx.next_round();
     let other = text(&mut fx.ui, "two");
     fx.ui.append(root, other);
-    fx.mark(root, DirtyFlags::NEED_CHILDREN);
-    fx.mark(leaf, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(root, DirtyFlags::CHILDREN);
+    fx.mark(leaf, DirtyFlags::BOX_LAYOUT);
     fx.layout();
 
     assert_eq!(fx.box_of(leaf), leaf_box);

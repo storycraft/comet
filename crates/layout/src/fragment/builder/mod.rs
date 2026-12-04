@@ -3,10 +3,10 @@
 //!
 //! A build runs in steps:
 //! 1. [`children`]: boxes are added, removed, moved and changed where
-//!    [`DirtyFlags::NEED_CHILDREN`] is marked, without laying anything out.
+//!    [`DirtyFlags::CHILDREN`] is marked, without laying anything out.
 //!    Inline formatting contexts whose content changed are marked to be
 //!    built again. Box keys are kept.
-//! 2. [`invalidate`]: boxes marked [`DirtyFlags::NEED_BOX_LAYOUT`], or
+//! 2. [`invalidate`]: boxes marked [`DirtyFlags::BOX_LAYOUT`], or
 //!    depending on a changed viewport, resolve their styles again and drop
 //!    their cached layouts and those of their ancestors.
 //! 3. [`block`]: boxes are laid out with Taffy. An inline formatting
@@ -44,9 +44,9 @@ use crate::{
 
 /// Flags of an item whose fragments were added, moved or changed, so
 /// pre-paint and layering visit it again, and it is painted again.
-pub(crate) const PAINT_CHANGED: DirtyFlags = DirtyFlags::NEED_PRE_PAINT
-    .union(DirtyFlags::NEED_LAYER)
-    .union(DirtyFlags::NEED_PAINT);
+pub(crate) const PAINT_CHANGED: DirtyFlags = DirtyFlags::PRE_PAINT
+    .union(DirtyFlags::LAYER)
+    .union(DirtyFlags::PAINT);
 
 /// Builds and updates [`FragmentTree`]s. Keep it to reuse its buffers.
 /// Fonts come from a [`parley::FontContext`] its owner passes to each build.

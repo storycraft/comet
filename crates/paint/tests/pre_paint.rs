@@ -154,7 +154,7 @@ impl Fixture {
     /// Mark the item of a node as needing pre-paint.
     fn mark(&mut self, node: NodeKey) {
         self.dirty
-            .mark_node(&self.inputs, node, DirtyFlags::NEED_PRE_PAINT);
+            .mark_node(&self.inputs, node, DirtyFlags::PRE_PAINT);
     }
 
     fn item(&self, node: NodeKey) -> LayoutInputKey {
@@ -905,7 +905,7 @@ fn resolving_follows_the_layout() {
 
     ui.set_props(top, (fixed(10.0, 30.0),));
     f.dirty
-        .mark_node(&f.inputs, top, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
 
     // Locations are read from the layout, so the moved box is placed at
@@ -1118,7 +1118,7 @@ fn resolving_fails_for_nodes_deleted_since_the_layout_was_built() {
 
     // Resolving succeeds again once the layout follows the UI.
     f.dirty
-        .mark_node(&f.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&f.inputs, root, DirtyFlags::CHILDREN);
     let root_fragment = f.layout(&ui, root);
     assert_eq!(f.resolve(&ui, root_fragment), Some(()));
     f.clear_flags();
@@ -1593,7 +1593,7 @@ fn incremental_resolves_follow_changed_fragments_only() {
     // A taller top box moves the boxes below it, which are not marked.
     ui.set_props(top, (fixed(120.0, 50.0),));
     f.dirty
-        .mark_node(&f.inputs, top, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     f.resolve_changed(&ui, fragment_root);
     f.assert_matches_full_resolve(&ui, fragment_root);
@@ -1613,7 +1613,7 @@ fn incremental_resolves_follow_changed_fragments_only() {
     );
     ui.set_props(bottom, (fixed(120.0, 60.0),));
     f.dirty
-        .mark_node(&f.inputs, bottom, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&f.inputs, bottom, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     f.resolve_changed(&ui, fragment_root);
 
@@ -1653,11 +1653,11 @@ fn resolves_both_changed_and_marked_fragments() {
     );
     ui.set_props(top, (fixed(120.0, 30.0),));
     f.dirty
-        .mark_node(&f.inputs, top, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     f.mark(marked);
 
-    let prepaint = DirtyFlags::NEED_PRE_PAINT;
+    let prepaint = DirtyFlags::PRE_PAINT;
     assert_eq!(f.dirty.entry(f.item(marked)).flags, prepaint);
     assert_eq!(f.dirty.entry(f.item(wrapper)).child_bits, prepaint);
     assert!(f.dirty.entry(f.item(root)).child_bits.contains(prepaint));
@@ -1674,13 +1674,13 @@ fn resolves_both_changed_and_marked_fragments() {
     // item whose box resolved to a new radius to be painted again.
     assert_eq!(
         f.dirty.entry(f.item(marked)).flags,
-        prepaint | DirtyFlags::NEED_PAINT
+        prepaint | DirtyFlags::PAINT
     );
     assert!(
         f.dirty
             .entry(f.item(root))
             .child_bits
-            .contains(DirtyFlags::NEED_PAINT)
+            .contains(DirtyFlags::PAINT)
     );
     f.clear_flags();
     assert!(f.dirty.entry(f.item(marked)).flags.is_empty());
@@ -1717,7 +1717,7 @@ fn marks_kept_by_item_reach_every_fragment_set_before_the_layout() {
     f.mark(span);
     ui.set_props(other, (fixed(40.0, 20.0),));
     f.dirty
-        .mark_node(&f.inputs, other, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&f.inputs, other, DirtyFlags::BOX_LAYOUT);
     let fragment_root = f.layout(&ui, root);
 
     // The layout kept the span's fragments, and the mark still reaches all
@@ -1838,7 +1838,7 @@ fn font_size_changes_resolve_em_paint_values_again() {
 
     ui.set_props(rounded, (bx::FontSize(StyleUnit::Px(32.0)),));
     f.dirty
-        .mark_node(&f.inputs, rounded, DirtyFlags::NEED_FULL_LAYOUT);
+        .mark_node(&f.inputs, rounded, DirtyFlags::FULL_LAYOUT);
     let laid_out = f.layout(&ui, root);
     assert_eq!(laid_out, fragment_root);
     f.resolve(&ui, fragment_root).unwrap();
@@ -2002,13 +2002,13 @@ fn scroll_is_clamped_to_the_overflowing_content() {
     // size, which marks its layer to resolve the clamped scroll again.
     ui.set_props(tall, (fixed(40.0, 50.0),));
     f.dirty
-        .mark_node(&f.inputs, tall, DirtyFlags::NEED_BOX_LAYOUT);
+        .mark_node(&f.inputs, tall, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     assert!(
         f.dirty
             .entry(f.item(scroller))
             .flags
-            .contains(DirtyFlags::NEED_LAYER)
+            .contains(DirtyFlags::LAYER)
     );
     f.resolve(&ui, root_fragment).unwrap();
     f.clear_flags();

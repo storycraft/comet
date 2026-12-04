@@ -187,7 +187,7 @@ fn custom_layout_runs_again_when_its_box_is_dirty() {
 
         if dirty {
             f.dirty
-                .mark_node(&f.inputs, custom, DirtyFlags::NEED_FULL_LAYOUT);
+                .mark_node(&f.inputs, custom, DirtyFlags::FULL_LAYOUT);
         }
 
         let fragment_root = f.build(&ui, root, viewport_width);
@@ -292,7 +292,7 @@ fn container_children_follow_reorders_and_removals() {
     ui.prepend(root, children[2]);
     ui.delete(children[0]);
     f.dirty
-        .mark_node(&f.inputs, root, DirtyFlags::NEED_CHILDREN);
+        .mark_node(&f.inputs, root, DirtyFlags::CHILDREN);
     f.build(&ui, root, 400.0);
 
     // Box fragments of kept children are reused in their new order,
@@ -400,7 +400,7 @@ fn size_probes_do_not_leave_probe_geometry_in_cached_final_layouts() {
     // layout input is unchanged.
     probe.store(50, Ordering::Relaxed);
     f.dirty
-        .mark_node(&f.inputs, custom, DirtyFlags::NEED_FULL_LAYOUT);
+        .mark_node(&f.inputs, custom, DirtyFlags::FULL_LAYOUT);
     f.build(&ui, root, 400.0);
 
     assert_eq!(width(&f, wrapper), 300.0);
@@ -465,7 +465,7 @@ fn children_gaining_or_losing_boxes_with_their_parents_layout_match_a_fresh_buil
 
     let check = |f: &mut Fixture, ui: &Ui| {
         f.dirty
-            .mark_node(&f.inputs, root, DirtyFlags::NEED_FULL_LAYOUT);
+            .mark_node(&f.inputs, root, DirtyFlags::FULL_LAYOUT);
         let fragment = f.build(ui, root, 400.0);
 
         let mut fresh = Fixture::default();

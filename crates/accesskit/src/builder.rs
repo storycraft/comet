@@ -19,13 +19,13 @@ use crate::{
 };
 
 /// Layout flags of an item whose node is resolved again:
-/// - [`DirtyFlags::NEED_LAYER`]: a paint property of the item changed, such
+/// - [`DirtyFlags::LAYER`]: a paint property of the item changed, such
 ///   as its transform or scroll offset, resolved into its layer.
-/// - [`DirtyFlags::NEED_CHILDREN`]: its children changed. It includes
-///   [`DirtyFlags::NEED_LAYER`].
-/// - [`DirtyFlags::NEED_PRE_PAINT`]: its fragments were laid out, moved or
+/// - [`DirtyFlags::CHILDREN`]: its children changed. It includes
+///   [`DirtyFlags::LAYER`].
+/// - [`DirtyFlags::PRE_PAINT`]: its fragments were laid out, moved or
 ///   resized, so its bounds or text runs may have changed.
-const RESOLVE: DirtyFlags = DirtyFlags::NEED_LAYER.union(DirtyFlags::NEED_PRE_PAINT);
+const RESOLVE: DirtyFlags = DirtyFlags::LAYER.union(DirtyFlags::PRE_PAINT);
 
 /// Builds and updates an [`AxTree`] for a layout. Keep it to reuse its
 /// buffers across builds.
@@ -102,9 +102,9 @@ impl AxTreeBuilder {
     /// container also has its scroll offset and range on both axes.
     ///
     /// The node of an item is resolved:
-    /// - when its flags in `dirty` have [`DirtyFlags::NEED_LAYER`], which
-    ///   [`DirtyFlags::NEED_CHILDREN`] includes, or
-    ///   [`DirtyFlags::NEED_PRE_PAINT`],
+    /// - when its flags in `dirty` have [`DirtyFlags::LAYER`], which
+    ///   [`DirtyFlags::CHILDREN`] includes, or
+    ///   [`DirtyFlags::PRE_PAINT`],
     /// - when it is [`AxFlags::DIRTY`] in `tree`,
     /// - when it is new, or has a child item without a node,
     /// - when its parent node was resolved and its box is not inside the

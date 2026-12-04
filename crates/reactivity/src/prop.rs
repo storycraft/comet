@@ -53,22 +53,22 @@ impl PropHint {
     pub const fn layout(self) -> DirtyFlags {
         let mut flags = DirtyFlags::empty();
         if self.contains(Self::PAINT) {
-            flags = flags.union(DirtyFlags::NEED_PAINT);
+            flags = flags.union(DirtyFlags::PAINT);
         }
         if self.contains(Self::PRE_PAINT) {
-            flags = flags.union(DirtyFlags::NEED_PRE_PAINT);
+            flags = flags.union(DirtyFlags::PRE_PAINT);
         }
         if self.contains(Self::LAYER) {
-            flags = flags.union(DirtyFlags::NEED_LAYER);
+            flags = flags.union(DirtyFlags::LAYER);
         }
         if self.contains(Self::BOX_LAYOUT) {
-            flags = flags.union(DirtyFlags::NEED_BOX_LAYOUT);
+            flags = flags.union(DirtyFlags::BOX_LAYOUT);
         }
         if self.contains(Self::CHILDREN) {
-            flags = flags.union(DirtyFlags::NEED_CHILDREN);
+            flags = flags.union(DirtyFlags::CHILDREN);
         }
         if self.contains(Self::FULL_LAYOUT) {
-            flags = flags.union(DirtyFlags::NEED_FULL_LAYOUT);
+            flags = flags.union(DirtyFlags::FULL_LAYOUT);
         }
         flags
     }

@@ -1,6 +1,6 @@
 //! Step 2 of a build: drop the cached layouts that box changes affect.
 //!
-//! Items marked [`DirtyFlags::NEED_BOX_LAYOUT`] are visited along their
+//! Items marked [`DirtyFlags::BOX_LAYOUT`] are visited along their
 //! ancestors' child bits, and after a viewport change, boxes depending on it
 //! are visited along the [propagated](NodeLayoutBits::PROPAGATED) bits. Nothing
 //! is laid out:
@@ -11,7 +11,7 @@
 //!
 //! Boxes created by the child sync are resolved already. Moving a box inside
 //! inline content in or out of flow is marked
-//! [`DirtyFlags::NEED_FULL_LAYOUT`] by the caller, so the child sync built
+//! [`DirtyFlags::FULL_LAYOUT`] by the caller, so the child sync built
 //! that inline layout again.
 
 use super::{Engine, classify};
@@ -48,7 +48,7 @@ impl Engine<'_> {
                         .contains(NodeLayoutBits::DEPENDS_VIEWPORT)
                 });
 
-            if entry.flags.contains(DirtyFlags::NEED_BOX_LAYOUT) || viewport {
+            if entry.flags.contains(DirtyFlags::BOX_LAYOUT) || viewport {
                 match own {
                     Some(key) => self.restyle(item, key),
                     None => self.restyle_inline(item, owner),
@@ -60,7 +60,7 @@ impl Engine<'_> {
                 continue;
             }
 
-            let descend = entry.child_bits.contains(DirtyFlags::NEED_BOX_LAYOUT);
+            let descend = entry.child_bits.contains(DirtyFlags::BOX_LAYOUT);
             if descend {
                 stack.extend(tree.items.children(item).map(|child| (child, owner)));
             }

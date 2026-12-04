@@ -13,7 +13,7 @@
 //! such as text colors and percentage outlines, so an item resolved to new
 //! inherited values resolves its children again too, down to the items whose
 //! values stay the same. To resolve an item again, mark it
-//! [`DirtyFlags::NEED_PRE_PAINT`] with
+//! [`DirtyFlags::PRE_PAINT`] with
 //! [`DirtyMap::mark`](comet_layout::dirty::DirtyMap::mark)
 //! and resolve from the root.
 

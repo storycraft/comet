@@ -192,7 +192,7 @@ async fn bindings_write_changes_and_mark_flags() {
             assert_eq!(flags(&tree, text), PropHint::PAINT);
             assert_eq!(
                 flags(&tree, text).layout(),
-                comet_layout::dirty::DirtyFlags::NEED_PAINT
+                comet_layout::dirty::DirtyFlags::PAINT
             );
             tree.take_changes().for_each(drop);
         }
@@ -560,7 +560,7 @@ fn transform_changes_only_resolve_layers() {
     // Changing it only resolves the layer again, without pre-painting.
     assert!(tree.set_prop(node, Transform(kurbo::Affine::IDENTITY)));
     assert_eq!(flags(&tree, node), PropHint::LAYER);
-    assert_eq!(flags(&tree, node).layout(), DirtyFlags::NEED_LAYER);
+    assert_eq!(flags(&tree, node).layout(), DirtyFlags::LAYER);
 }
 
 #[test]

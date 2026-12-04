@@ -273,7 +273,7 @@ fn box_changes_lay_out_lines_without_shaping() {
             AutoValue::Value(StyleUnit::Px(10.0)),
         )),),
     );
-    fx.mark(atomic, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(atomic, DirtyFlags::BOX_LAYOUT);
     fx.layout();
 
     assert_eq!(fx.box_of(para), para_box);
@@ -304,7 +304,7 @@ fn unchanged_layout_is_reused() {
         !fx.dirty
             .entry(fx.item(para))
             .flags
-            .contains(DirtyFlags::NEED_PRE_PAINT),
+            .contains(DirtyFlags::PRE_PAINT),
         "nothing moved, so nothing is painted again"
     );
 }
@@ -580,7 +580,7 @@ fn inserting_a_block_splits_a_run_keeping_keys() {
     fx.next_round();
     let block = paragraph(&mut fx.ui, "block");
     fx.ui.before(atomic, block);
-    fx.mark(root, DirtyFlags::NEED_CHILDREN);
+    fx.mark(root, DirtyFlags::CHILDREN);
     fx.layout();
 
     assert_eq!(fx.box_of(root), root_box);
@@ -595,7 +595,7 @@ fn inserting_a_block_splits_a_run_keeping_keys() {
     fx.next_round();
     fx.ui
         .set_props(after, (comet_tree::node::Text(" later".into()),));
-    fx.mark(after, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(after, DirtyFlags::FULL_LAYOUT);
     fx.layout();
     assert_eq!(fx.run_texts(root), ["before ", "\u{FFFC} later"]);
     assert_eq!(fx.fragments.runs(root_box).next(), Some(first_run));
@@ -603,7 +603,7 @@ fn inserting_a_block_splits_a_run_keeping_keys() {
     // Removing the block makes it one inline layout again.
     fx.next_round();
     fx.ui.delete(block);
-    fx.mark(root, DirtyFlags::NEED_CHILDREN);
+    fx.mark(root, DirtyFlags::CHILDREN);
     fx.layout();
 
     assert_eq!(fx.box_of(root), root_box);
@@ -753,7 +753,7 @@ fn piece_boxes_follow_the_lines() {
             AutoValue::Value(StyleUnit::Px(400.0)),
         )),),
     );
-    fx.mark(root, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(root, DirtyFlags::BOX_LAYOUT);
     fx.layout();
 
     let narrow: Vec<_> = fx.fragments.inline_boxes(&fx.tree, span_item).collect();
@@ -782,7 +782,7 @@ fn piece_boxes_are_linked_across_runs() {
     let after = fx.ui.next_sibling(block).unwrap();
     fx.ui
         .set_props(after, (comet_tree::node::Text("changed".into()),));
-    fx.mark(after, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(after, DirtyFlags::FULL_LAYOUT);
     fx.layout();
 
     let relinked: Vec<_> = fx.fragments.inline_boxes(&fx.tree, span_item).collect();
@@ -817,7 +817,7 @@ fn piece_boxes_take_their_element_style() {
             Point::new(px, px),
         )),),
     );
-    fx.mark(span, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(span, DirtyFlags::BOX_LAYOUT);
     fx.layout();
 
     assert_ne!(fx.fragments.boxes[piece(&fx)].style(), &style);

@@ -385,7 +385,7 @@ fn nodes_follow_the_order_of_the_ui() {
     // New text in the span lays out its inline content again, and the
     // nodes stay as a full build resolves them.
     h.ui.set_props(inner, (Text("changed ".into()),));
-    h.mark(inner, DirtyFlags::NEED_FULL_LAYOUT);
+    h.mark(inner, DirtyFlags::FULL_LAYOUT);
     h.build(root);
     assert_eq!(h.texts(), "head changed block tail");
     h.assert_consistent();
@@ -600,7 +600,7 @@ fn paint_changes_update_transforms() {
 
     // The text and its runs are placed in the card, so only the card moves.
     h.ui.set_props(card, (Transform(Affine::translate((20.0, 0.0))),));
-    h.mark(card, DirtyFlags::NEED_LAYER);
+    h.mark(card, DirtyFlags::LAYER);
     let update = h.build(root);
 
     assert_eq!(Harness::ids(&update), [node_id(h.key(card))]);
@@ -617,7 +617,7 @@ fn text_and_children_changes_update_the_tree() {
 
     // New text lays out new glyph runs, whose nodes keep their ids.
     h.ui.set_props(text, (Text("Bye".into()),));
-    h.mark(text, DirtyFlags::NEED_FULL_LAYOUT);
+    h.mark(text, DirtyFlags::FULL_LAYOUT);
     let update = h.build(root);
     assert!(!update.is_empty());
     assert_eq!(h.texts(), "Bye");
@@ -627,14 +627,14 @@ fn text_and_children_changes_update_the_tree() {
     // An added child is listed by its parent, and a removed one is deleted.
     let extra = h.ui.create(Node::Box, ());
     h.ui.append(root, extra);
-    h.mark(root, DirtyFlags::NEED_CHILDREN);
+    h.mark(root, DirtyFlags::CHILDREN);
     h.build(root);
     assert_eq!(h.node(h.root()).children().len(), 2);
     let extra_key = h.key(extra);
     h.assert_consistent();
 
     h.ui.delete(extra);
-    h.mark(root, DirtyFlags::NEED_CHILDREN);
+    h.mark(root, DirtyFlags::CHILDREN);
     let update = h.build(root);
     assert!(Harness::ids(&update).contains(&node_id(h.root())));
     assert_eq!(h.node(h.root()).children().len(), 1);
@@ -753,7 +753,7 @@ fn scrolling_updates_the_nodes_in_the_scrolled_space() {
     h.build(root);
 
     h.ui.set_props(scroller, (ScrollTop(20.0),));
-    h.mark(scroller, DirtyFlags::NEED_LAYER);
+    h.mark(scroller, DirtyFlags::LAYER);
     let update = h.build(root);
 
     // The container, its rows, and the text in its flow with its runs, which

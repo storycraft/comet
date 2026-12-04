@@ -61,26 +61,26 @@ impl PrepaintTreeBuilder {
     /// Items are visited along the input tree, from the item of `root`. An
     /// item is resolved when:
     /// - its [`DirtyEntry::flags`](comet_layout::dirty::DirtyEntry::flags)
-    ///   in `dirty` have [`DirtyFlags::NEED_PRE_PAINT`]: those whose font size
+    ///   in `dirty` have [`DirtyFlags::PRE_PAINT`]: those whose font size
     ///   the input builder resolved to a new value, those whose boxes the
     ///   fragment builder created, moved or resized, and those marked with it,
     ///   such as after their paint styles changed,
     /// - it has no data in `tree`,
     /// - its parent was resolved to new inherited values, such as a new
     ///   [color](LayoutInputData::color), or its parent's child
-    ///   list changed ([`DirtyFlags::NEED_CHILDREN`]).
+    ///   list changed ([`DirtyFlags::CHILDREN`]).
     ///
     /// The children of an item are visited when it is resolved to new
     /// inherited values, or when its flags or
     /// [`DirtyEntry::child_bits`](comet_layout::dirty::DirtyEntry::child_bits)
-    /// have [`DirtyFlags::NEED_PRE_PAINT`] or [`DirtyFlags::NEED_CHILDREN`].
+    /// have [`DirtyFlags::PRE_PAINT`] or [`DirtyFlags::CHILDREN`].
     /// Text items, which place no box, are resolved too, for their text color.
     ///
     /// Box fragments are resolved when their item is flagged
-    /// [`DirtyFlags::NEED_PRE_PAINT`] or when they have no data in `tree`.
+    /// [`DirtyFlags::PRE_PAINT`] or when they have no data in `tree`.
     /// Boxes are visited from `root`, going into the children of a box only
     /// when its item's flags or child bits have
-    /// [`DirtyFlags::NEED_PRE_PAINT`], or when it has no data in `tree`.
+    /// [`DirtyFlags::PRE_PAINT`], or when it has no data in `tree`.
     /// Anonymous boxes carry the item of the box owning them, and inline part
     /// boxes the item of their inline element, inside it, so the former
     /// reaches them. Box data only depends on the box and its item's props,
@@ -89,7 +89,7 @@ impl PrepaintTreeBuilder {
     /// [cleared](PrepaintTree::clear) `tree` resolves every item and box.
     ///
     /// Items whose data, or the data of one of their boxes, resolves to new
-    /// values are marked [`DirtyFlags::NEED_PAINT`] in `dirty`. Other flags
+    /// values are marked [`DirtyFlags::PAINT`] in `dirty`. Other flags
     /// are only read: the layer build reads them too, so call
     /// [`DirtyMap::clear`] after building layers.
     ///
@@ -180,13 +180,13 @@ impl PrepaintTreeBuilder {
             let entry = dirty.entry(fragment.source);
             let missing = !tree.fragment_mapping.contains_key(key);
 
-            if entry.flags.contains(DirtyFlags::NEED_PRE_PAINT) || missing {
+            if entry.flags.contains(DirtyFlags::PRE_PAINT) || missing {
                 changed.push(key);
             }
 
             // Anonymous boxes carry the item of the box owning them, so the
             // children of a flagged item are visited too.
-            if (entry.flags | entry.child_bits).contains(DirtyFlags::NEED_PRE_PAINT) || missing {
+            if (entry.flags | entry.child_bits).contains(DirtyFlags::PRE_PAINT) || missing {
                 pending.extend(fragments.boxes.children(key));
             }
         }
@@ -198,7 +198,7 @@ impl PrepaintTreeBuilder {
             let data = sources.resolve_fragment(key)?;
 
             if tree.fragment_mapping.insert(key, data.clone()).as_ref() != Some(&data) {
-                dirty.mark(inputs, fragments.get(key)?.source, DirtyFlags::NEED_PAINT);
+                dirty.mark(inputs, fragments.get(key)?.source, DirtyFlags::PAINT);
             }
         }
 
@@ -279,14 +279,14 @@ impl Sources<'_> {
         tree: &mut PrepaintTree,
         pending: &mut Vec<(LayoutInputKey, bool)>,
     ) -> Option<()> {
-        let visit = DirtyFlags::NEED_PRE_PAINT | DirtyFlags::NEED_CHILDREN;
+        let visit = DirtyFlags::PRE_PAINT | DirtyFlags::CHILDREN;
 
         while let Some((key, force)) = pending.pop() {
             let entry = dirty.entry(key);
             let old = tree.layout_mapping.get(key);
             let mut inherited_changed = false;
 
-            if force || old.is_none() || entry.flags.contains(DirtyFlags::NEED_PRE_PAINT) {
+            if force || old.is_none() || entry.flags.contains(DirtyFlags::PRE_PAINT) {
                 let parent = self
                     .inputs
                     .items
@@ -296,7 +296,7 @@ impl Sources<'_> {
                 inherited_changed = old.is_none_or(|old| !old.inherits_same(&data));
 
                 if old != Some(&data) {
-                    dirty.mark(self.inputs, key, DirtyFlags::NEED_PAINT);
+                    dirty.mark(self.inputs, key, DirtyFlags::PAINT);
                 }
                 tree.layout_mapping.insert(key, data);
 
@@ -312,7 +312,7 @@ impl Sources<'_> {
 
             // Children moved in may have inherited from another parent.
             let force_children =
-                inherited_changed || entry.flags.contains(DirtyFlags::NEED_CHILDREN);
+                inherited_changed || entry.flags.contains(DirtyFlags::CHILDREN);
 
             if force_children || (entry.flags | entry.child_bits).intersects(visit) {
                 pending.extend(

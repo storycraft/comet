@@ -256,7 +256,7 @@ fn block_children_keep_their_keys() {
     let n = paragraph(&mut fx.ui, "n");
     fx.ui.before(b, n);
     fx.ui.after(b, a);
-    fx.mark(root, DirtyFlags::NEED_CHILDREN);
+    fx.mark(root, DirtyFlags::CHILDREN);
     let c_item = fx.item(c);
     fx.ui.delete(c);
 
@@ -308,7 +308,7 @@ fn text_change_builds_its_inline_formatting_context_again() {
 
     fx.next_round();
     fx.ui.set_props(before, (Text("goodbye ".into()),));
-    fx.mark(before, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(before, DirtyFlags::FULL_LAYOUT);
     fx.build();
 
     assert_eq!(fx.box_of(para), para_box, "the box is kept");
@@ -344,7 +344,7 @@ fn atomic_content_change_keeps_its_owner() {
 
     fx.next_round();
     fx.ui.set_props(badge_text, (Text("changed".into()),));
-    fx.mark(badge_text, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(badge_text, DirtyFlags::FULL_LAYOUT);
 
     assert_eq!(fx.build(), root_box);
     assert!(fx.built(root), "the owner is not built again");
@@ -373,7 +373,7 @@ fn root_inline_build_keeps_the_root_box() {
 
     fx.next_round();
     fx.ui.set_props(leaf, (Text("two".into()),));
-    fx.mark(leaf, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(leaf, DirtyFlags::FULL_LAYOUT);
 
     assert_eq!(fx.layout(), root_box);
     assert_eq!(fx.inline_text(root), "two");
@@ -407,7 +407,7 @@ fn child_layout_kind_change_keeps_the_box() {
     fx.next_round();
     let leading = text(&mut fx.ui, "leading");
     fx.ui.prepend(section, leading);
-    fx.mark(section, DirtyFlags::NEED_CHILDREN);
+    fx.mark(section, DirtyFlags::CHILDREN);
     fx.layout();
 
     assert_eq!(fx.box_of(section), section_box);
@@ -426,7 +426,7 @@ fn child_layout_kind_change_keeps_the_box() {
     // And back to block layout.
     fx.next_round();
     fx.ui.delete(leading);
-    fx.mark(section, DirtyFlags::NEED_CHILDREN);
+    fx.mark(section, DirtyFlags::CHILDREN);
     fx.layout();
 
     assert_eq!(fx.box_of(section), section_box);
@@ -459,7 +459,7 @@ fn flow_change_inside_inline_content_builds_the_owner_again() {
     fx.next_round();
     fx.ui
         .set_props(badge, (bx::Position(taffy::Position::Relative),));
-    fx.mark(badge, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(badge, DirtyFlags::BOX_LAYOUT);
     fx.build();
     assert!(fx.built(para));
 
@@ -468,7 +468,7 @@ fn flow_change_inside_inline_content_builds_the_owner_again() {
     fx.next_round();
     fx.ui
         .set_props(badge, (bx::Position(taffy::Position::Absolute),));
-    fx.mark(badge, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(badge, DirtyFlags::FULL_LAYOUT);
     fx.build();
     assert!(!fx.built(para));
 
@@ -509,7 +509,7 @@ fn removed_atomics_lose_their_boxes() {
 
     fx.next_round();
     fx.ui.delete(first);
-    fx.mark(root, DirtyFlags::NEED_CHILDREN);
+    fx.mark(root, DirtyFlags::CHILDREN);
     fx.layout();
 
     assert!(fx.fragments.box_fragment(first_item).is_none());
@@ -593,7 +593,7 @@ fn box_style_change_restyles_in_place() {
             AutoValue::Auto,
         )),),
     );
-    fx.mark(a, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(a, DirtyFlags::BOX_LAYOUT);
 
     assert_eq!(fx.build(), root_box);
     assert_eq!(fx.box_of(a), a_box, "box changes keep the box");
@@ -621,7 +621,7 @@ fn box_type_follows_style_under_block_parents() {
             taffy::Overflow::Visible,
         )),),
     );
-    fx.mark(a, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(a, DirtyFlags::BOX_LAYOUT);
     fx.build();
     assert_eq!(fx.box_of(a), a_box);
     assert_eq!(
@@ -632,7 +632,7 @@ fn box_type_follows_style_under_block_parents() {
     fx.next_round();
     fx.ui
         .set_props(a, (bx::Position(taffy::Position::Absolute),));
-    fx.mark(a, DirtyFlags::NEED_FULL_LAYOUT);
+    fx.mark(a, DirtyFlags::FULL_LAYOUT);
     fx.build();
     assert_eq!(
         fx.fragments.boxes[fx.box_of(a)].box_type,
@@ -675,7 +675,7 @@ fn inline_changes_invalidate_their_owner() {
             Point::new(StyleUnit::Px(4.0), StyleUnit::Px(0.0)),
         )),),
     );
-    fx.mark(span, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(span, DirtyFlags::BOX_LAYOUT);
     fx.build();
 
     assert_eq!(
@@ -690,7 +690,7 @@ fn inline_changes_invalidate_their_owner() {
     fx.next_round();
     fx.ui
         .set_props(badge, (bx::Position(taffy::Position::Relative),));
-    fx.mark(badge, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(badge, DirtyFlags::BOX_LAYOUT);
     fx.build();
 
     assert_eq!(fx.box_of(para), para_box);
@@ -836,7 +836,7 @@ fn inline_element_box_changes_add_viewport_bits() {
     fx.next_round();
     fx.ui
         .set_props(span, (horizontal_padding(StyleUnit::Vw(0.01)),));
-    fx.mark(span, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(span, DirtyFlags::BOX_LAYOUT);
     fx.build();
 
     assert_eq!(fx.box_of(para), para_box);
@@ -844,7 +844,7 @@ fn inline_element_box_changes_add_viewport_bits() {
 
     // The owner's own box changes keep the bits of its inline elements.
     fx.next_round();
-    fx.mark(para, DirtyFlags::NEED_BOX_LAYOUT);
+    fx.mark(para, DirtyFlags::BOX_LAYOUT);
     fx.build();
     assert!(depends(&fx, para_box));
 }

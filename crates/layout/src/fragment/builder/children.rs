@@ -1,7 +1,7 @@
 //! Step 1 of a build: reflect child changes into the box structure.
 //!
-//! Only subtrees whose items are marked [`DirtyFlags::NEED_CHILDREN`], which
-//! [`DirtyFlags::NEED_FULL_LAYOUT`] includes, are visited. Nothing is laid
+//! Only subtrees whose items are marked [`DirtyFlags::CHILDREN`], which
+//! [`DirtyFlags::FULL_LAYOUT`] includes, are visited. Nothing is laid
 //! out, and box keys are kept:
 //! - A box whose content layout kind changed takes the new kind in place.
 //! - A block or container box marked itself reconciles its child boxes.
@@ -68,8 +68,8 @@ impl Engine<'_> {
     fn needs_visit(&self, item: LayoutInputKey) -> bool {
         let entry = self.dirty.entry(item);
 
-        entry.flags.contains(DirtyFlags::NEED_CHILDREN)
-            || entry.child_bits.contains(DirtyFlags::NEED_CHILDREN)
+        entry.flags.contains(DirtyFlags::CHILDREN)
+            || entry.child_bits.contains(DirtyFlags::CHILDREN)
     }
 
     /// Sync the attached box `key` of `item`.
@@ -97,21 +97,21 @@ impl Engine<'_> {
                     self.mark_inline_unbuilt(key);
                 }
 
-                if entry.child_bits.contains(DirtyFlags::NEED_CHILDREN) {
+                if entry.child_bits.contains(DirtyFlags::CHILDREN) {
                     self.sync_atomics(key);
                 }
             }
             ChildKind::MixedInline => {
                 if self.needs_inline_build(item) {
                     self.reconcile_mixed(item, key);
-                } else if entry.child_bits.contains(DirtyFlags::NEED_CHILDREN) {
+                } else if entry.child_bits.contains(DirtyFlags::CHILDREN) {
                     self.sync_mixed_children(key);
                 }
             }
             ChildKind::Block | ChildKind::Container => {
-                if entry.flags.contains(DirtyFlags::NEED_CHILDREN) {
+                if entry.flags.contains(DirtyFlags::CHILDREN) {
                     self.reconcile(item, key);
-                } else if entry.child_bits.contains(DirtyFlags::NEED_CHILDREN) {
+                } else if entry.child_bits.contains(DirtyFlags::CHILDREN) {
                     self.sync_child_boxes(key);
                 }
             }
@@ -122,31 +122,31 @@ impl Engine<'_> {
     /// Whether the inline formatting context of `item` needs to be built
     /// again: the item, an inline element or text inside its inline content
     /// had child changes, or a box inside it was marked
-    /// [`DirtyFlags::NEED_FULL_LAYOUT`].
+    /// [`DirtyFlags::FULL_LAYOUT`].
     ///
     /// A box moving in or out of flow changes the kind of its Parley inline
     /// box, which can only be set by building the inline layout again. The
-    /// caller marks such a change [`DirtyFlags::NEED_FULL_LAYOUT`], and other
-    /// position changes [`DirtyFlags::NEED_BOX_LAYOUT`]. Other child changes
+    /// caller marks such a change [`DirtyFlags::FULL_LAYOUT`], and other
+    /// position changes [`DirtyFlags::BOX_LAYOUT`]. Other child changes
     /// of a box inside are left to that box.
     fn needs_inline_build(&self, item: LayoutInputKey) -> bool {
         let entry = self.dirty.entry(item);
 
-        if entry.flags.contains(DirtyFlags::NEED_CHILDREN) {
+        if entry.flags.contains(DirtyFlags::CHILDREN) {
             return true;
         }
 
-        if !entry.child_bits.contains(DirtyFlags::NEED_CHILDREN) {
+        if !entry.child_bits.contains(DirtyFlags::CHILDREN) {
             return false;
         }
 
         InlinePrelayout::new(self.tree(), item).any(|input| {
             let (content, flags) = match input {
                 InputItem::Push(content) | InputItem::Text(content) => {
-                    (content, DirtyFlags::NEED_CHILDREN)
+                    (content, DirtyFlags::CHILDREN)
                 }
                 InputItem::Atomic(child) | InputItem::Block(child) => {
-                    (child, DirtyFlags::NEED_FULL_LAYOUT)
+                    (child, DirtyFlags::FULL_LAYOUT)
                 }
                 InputItem::Pop => return false,
             };
