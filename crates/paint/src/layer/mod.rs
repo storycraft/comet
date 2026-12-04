@@ -33,7 +33,7 @@ pub mod tree;
 use std::sync::Arc;
 
 use comet_layout::fragment::BoxFragmentKey;
-use kurbo::{Affine, Vec2};
+use kurbo::{Affine, Rect, Vec2};
 use peniko::BlendMode;
 use slotmap::new_key_type;
 
@@ -113,7 +113,27 @@ pub struct PaintLayerItem {
     /// so the offset is resolved again.
     pub scroll: Option<Vec2>,
 
+    /// How far the fragments painting in the layer, its owner aside, can
+    /// paint past their layout rects, in logical units: their borders and
+    /// outlines past their border boxes, and their glyphs past their line
+    /// boxes. Grow layout rects, such as the owner's
+    /// [overflow](comet_layout::fragment::FragmentGeometry::overflow), with
+    /// [`Self::inflate_ink`] to bound what the layer paints.
+    ///
+    /// Exact once the layer was built, it only grows as its fragments
+    /// change, until the layer is built again: never less than needed, but
+    /// maybe more.
+    pub ink_margin: f64,
+
     /// The last build or update that reached the layer, to find the layers
     /// it left behind.
     pub(crate) pass: u32,
+}
+
+impl PaintLayerItem {
+    /// `rect`, a layout rect of the fragments painting in the layer, grown
+    /// by the layer's [ink margin](Self::ink_margin).
+    pub fn inflate_ink(&self, rect: Rect) -> Rect {
+        rect.inflate(self.ink_margin, self.ink_margin)
+    }
 }

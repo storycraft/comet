@@ -191,6 +191,7 @@ fn draw_with(
         .inputs(inputs)
         .dirty(dirty)
         .fragments(tree)
+        .prepaint(&prepaint)
         .units(&UNITS)
         .root(tree.boxes[root].source)
         .viewport_changed(false)

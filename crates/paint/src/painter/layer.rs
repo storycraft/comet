@@ -45,6 +45,9 @@ pub struct CometLayerPainter {
     selection: Vec<Rect>,
     /// Recording of the content being drawn, replayed into the scene.
     content: Scene,
+    /// [Ink margin](crate::layer::PaintLayerItem::ink_margin) of the layer
+    /// whose contents are being drawn, growing layout rects when culling.
+    ink_margin: f64,
 }
 
 /// A step of painting the fragments of a layer.
@@ -134,10 +137,17 @@ impl CometLayerPainter {
         clip: Option<Rect>,
         scene: &mut impl PaintScene,
     ) {
+        self.ink_margin = sources
+            .layers
+            .layer_of(owner)
+            .and_then(|layer| sources.layers.layers.get(layer))
+            .map_or(0.0, |item| item.ink_margin);
+        let ink = self.ink_margin;
+
         if BoxRole::of(fragment) != BoxRole::InlinePart {
             if sources.visible(
                 transforms.transform,
-                fragment.layout.geometry.overflow,
+                fragment.layout.geometry.overflow.inflate(ink, ink),
                 clip,
             ) && let Some(contents) = bases.get(owner)
             {
@@ -158,7 +168,7 @@ impl CometLayerPainter {
 
             if sources.visible(
                 part_transforms.transform,
-                part_fragment.layout.geometry.overflow,
+                part_fragment.layout.geometry.overflow.inflate(ink, ink),
                 clip,
             ) {
                 self.draw_descendants(sources, piece, parent, clip, scene);
@@ -179,6 +189,7 @@ impl CometLayerPainter {
         clip: Option<Rect>,
         scene: &mut impl PaintScene,
     ) {
+        let ink = self.ink_margin;
         let base = self.pending.len();
         self.push_children(sources, fragment, parent, clip);
 
@@ -226,7 +237,7 @@ impl CometLayerPainter {
                     // Nothing below paints in view: skip the whole subtree.
                     if !sources.visible(
                         transforms.transform,
-                        box_fragment.layout.geometry.overflow,
+                        box_fragment.layout.geometry.overflow.inflate(ink, ink),
                         clip,
                     ) {
                         continue;
@@ -283,7 +294,7 @@ impl CometLayerPainter {
 
                                 if !sources.visible(
                                     transforms.transform,
-                                    item.geometry.overflow,
+                                    item.geometry.overflow.inflate(ink, ink),
                                     clip,
                                 ) {
                                     continue;
@@ -312,11 +323,18 @@ impl CometLayerPainter {
         clip: Option<Rect>,
     ) {
         let start = self.pending.len();
+        let ink = self.ink_margin;
 
         for_each_paint_child_on_lines(
             sources.tree,
             fragment,
-            |line| sources.visible(parent.transform, line.geometry.extent(), clip),
+            |line| {
+                sources.visible(
+                    parent.transform,
+                    line.geometry.extent().inflate(ink, ink),
+                    clip,
+                )
+            },
             |child| {
                 self.pending.push(Visit::Fragment {
                     fragment: child,
@@ -356,9 +374,7 @@ impl CometLayerPainter {
         let geometry = &item.geometry;
         let rect = local_rect(geometry) + Vec2::new(geometry.location.x, geometry.location.y);
 
-        // Glyph ink can extend past the run's line box, such as accents above a
-        // tight line height or italic overhangs. One em on each side bounds it.
-        let overhang = font_run.font_size() as f64;
+        let overhang = glyph_overhang(font_run.font_size());
 
         if !sources.visible(parent.transform, rect.inflate(overhang, overhang), clip) {
             return None;
@@ -522,19 +538,31 @@ fn draw_box_fragment(
 }
 
 /// Bounds of the background, border and outline painted for a box's border
-/// box `rect`. The border is stroked outside the box, up to its widest side,
-/// and the outline past its offset.
+/// box `rect`: see [`box_ink_reach`].
 pub(super) fn box_bounds(
     geometry: &FragmentGeometry,
     data: Option<&LayoutInputData>,
     rect: Rect,
 ) -> Rect {
+    rect + Insets::uniform(box_ink_reach(geometry, data))
+}
+
+/// How far the background, border and outline of a box, with its item's
+/// `data`, paint past its border box: the border is stroked outside the
+/// box, up to its widest side, and the outline past its offset.
+pub(crate) fn box_ink_reach(geometry: &FragmentGeometry, data: Option<&LayoutInputData>) -> f64 {
     let outline = data
         .filter(|data| data.outline_width > 0.0)
         .map_or(0.0, |data| data.outline_offset + data.outline_width);
-    let width = border_width(geometry).max(outline);
 
-    rect + Insets::uniform(width)
+    border_width(geometry).max(outline)
+}
+
+/// How far the glyphs of a run of `font_size` can paint past its line box,
+/// such as accents above a tight line height or italic overhangs: one em on
+/// each side bounds it.
+pub(crate) fn glyph_overhang(font_size: f32) -> f64 {
+    f64::from(font_size)
 }
 
 /// The area a border `width` wide stroked outside the border box `rect`

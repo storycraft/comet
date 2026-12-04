@@ -4,20 +4,28 @@ use anyrender::filters::FilterEffect;
 use comet_geometry::{AutoValue, Point as StylePoint, StyleUnit, UnitResolveContext};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
-    fragment::{BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, tree::FragmentTree},
+    fragment::{
+        BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, inline::InlineItemKind,
+        tree::FragmentTree,
+    },
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::bx::Overflow,
 };
 use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Point, Size, Vec2};
+use parley::PositionedLayoutItem;
 
 use crate::{
     layer::{
         PaintLayerItem, PaintLayerKey,
         tree::{PaintLayerTree, layer_owner},
     },
-    prepaint::fragment::{
-        BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,
+    painter::layer::{box_ink_reach, glyph_overhang},
+    prepaint::{
+        fragment::{
+            BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,
+        },
+        tree::PrepaintTree,
     },
     style::{
         BackdropFilter, Filter, Layer, MixBlend, Opacity, ScrollLeft, ScrollTop, Transform,
@@ -53,6 +61,7 @@ struct Sources<'a> {
     ui: &'a Ui,
     inputs: &'a LayoutInputTree,
     fragments: &'a FragmentTree,
+    prepaint: &'a PrepaintTree,
     units: &'a UnitResolveContext,
 }
 
@@ -199,7 +208,19 @@ impl PaintLayerBuilder {
                 self.dirty.push((0, layer));
             }
 
-            if entry.child_bits.contains(DirtyFlags::NEED_LAYER) {
+            // Fragments laid out or painted again can paint further past their
+            // layout rects. Margins only grow here, until the layer is built.
+            if entry
+                .flags
+                .intersects(DirtyFlags::NEED_LAYER | DirtyFlags::NEED_PAINT)
+            {
+                sources.grow_ink_margins(tree, key);
+            }
+
+            if entry
+                .child_bits
+                .intersects(DirtyFlags::NEED_LAYER | DirtyFlags::NEED_PAINT)
+            {
                 self.items.extend(inputs.items.children(key));
             }
         }
@@ -253,7 +274,9 @@ impl PaintLayerBuilder {
         let fragments = sources.fragments;
         let owner = tree.layers[layer].owner;
 
-        tree.layers[layer].pass = self.pass;
+        let item = &mut tree.layers[layer];
+        item.pass = self.pass;
+        item.ink_margin = 0.0;
         self.pending.clear();
         self.detach_children(tree, layer);
         self.push_layer_children(fragments, owner, layer);
@@ -262,6 +285,10 @@ impl PaintLayerBuilder {
             let starting = layer_owner(fragments, fragment)
                 .and_then(|owner| Some((owner, sources.stacking(owner)?)));
             let Some((owner, z_index)) = starting else {
+                let reach = sources.ink_reach(fragment);
+                let item = &mut tree.layers[layer];
+                item.ink_margin = item.ink_margin.max(reach);
+
                 self.push_children(fragments, fragment, layer);
                 continue;
             };
@@ -287,6 +314,7 @@ impl PaintLayerBuilder {
 
             if build {
                 sources.resolve(item);
+                item.ink_margin = 0.0;
             }
 
             insert_sorted(tree, layer, child);
@@ -315,6 +343,7 @@ impl PaintLayerBuilder {
             backdrop_filter: None,
             blend_mode: None,
             scroll: None,
+            ink_margin: 0.0,
             pass: self.pass,
         });
         tree.by_owner.insert(owner, layer);
@@ -469,6 +498,7 @@ impl PaintLayerBuilder {
         inputs: &LayoutInputTree,
         dirty: &DirtyMap,
         fragments: &FragmentTree,
+        prepaint: &PrepaintTree,
         units: &UnitResolveContext,
         root: LayoutInputKey,
         viewport_changed: bool,
@@ -477,6 +507,7 @@ impl PaintLayerBuilder {
             ui,
             inputs,
             fragments,
+            prepaint,
             units,
         };
         let root_fragment = fragments.box_fragment(root)?;
@@ -501,6 +532,69 @@ impl PaintLayerBuilder {
 }
 
 impl Sources<'_> {
+    /// How far `fragment` paints past its layout rect, without its
+    /// descendants: the border and outline of a box past its border box, and
+    /// the glyphs of a run past its line box.
+    fn ink_reach(&self, fragment: FragmentRef) -> f64 {
+        let (owner, index) = match fragment {
+            FragmentRef::Box(key) => return self.box_ink_reach(key),
+            FragmentRef::Inline { owner, index } => (owner, index),
+        };
+        let Some(inline) = self.fragments.inline_layout(owner) else {
+            return 0.0;
+        };
+
+        match inline.items.get(index as usize).map(|item| item.kind) {
+            Some(InlineItemKind::Run { line, run }) => inline
+                .layout
+                .get(line as usize)
+                .and_then(|line| line.items().nth(run as usize))
+                .map_or(0.0, |item| match item {
+                    PositionedLayoutItem::GlyphRun(glyph_run) => {
+                        glyph_overhang(glyph_run.run().font_size())
+                    }
+                    _ => 0.0,
+                }),
+            Some(InlineItemKind::Box { child: Some(part) }) => self.box_ink_reach(part),
+            _ => 0.0,
+        }
+    }
+
+    /// [`Self::ink_reach`] of the box `key`, which paints nothing unless it
+    /// decorates.
+    fn box_ink_reach(&self, key: BoxFragmentKey) -> f64 {
+        self.fragments
+            .get(key)
+            .filter(|fragment| BoxRole::of(fragment).decorates())
+            .map_or(0.0, |fragment| {
+                box_ink_reach(
+                    &fragment.layout.geometry,
+                    self.prepaint.get(fragment.source),
+                )
+            })
+    }
+
+    /// Grow the ink margins of the layers the fragments of `item` paint in
+    /// to their ink reach. Layer owners paint apart from their layers'
+    /// margins.
+    fn grow_ink_margins(&self, tree: &mut PaintLayerTree, item: LayoutInputKey) {
+        let fragments = self.fragments;
+
+        for fragment in fragments.fragments(self.inputs, item) {
+            if layer_owner(fragments, fragment).is_some_and(|owner| tree.layer_of(owner).is_some())
+            {
+                continue;
+            }
+
+            let reach = self.ink_reach(fragment);
+            if let Some(layer) = tree.enclosing(fragments, fragment)
+                && let Some(layer) = tree.layers.get_mut(layer)
+            {
+                layer.ink_margin = layer.ink_margin.max(reach);
+            }
+        }
+    }
+
     /// The props a layout input item paints with.
     fn props(&self, key: LayoutInputKey) -> Option<Props<'_>> {
         paint_props(self.ui, self.inputs, key)

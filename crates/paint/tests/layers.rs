@@ -19,8 +19,8 @@ use comet_paint::{
     prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree},
     selection::rects::SelectionRects,
     style::{
-        BackdropFilter, Background, Filter, Layer, MixBlend, Opacity, Transform, TransformOrigin,
-        ZIndex,
+        BackdropFilter, Background, Filter, Layer, MixBlend, Opacity, OutlineOffset, OutlineWidth,
+        Transform, TransformOrigin, ZIndex,
     },
 };
 use comet_tree::{
@@ -97,6 +97,7 @@ impl Fixture {
             .inputs(&inputs)
             .dirty(&dirty)
             .fragments(&fragments)
+            .prepaint(&prepaint)
             .units(&UNITS)
             .root(input_root)
             .viewport_changed(false)
@@ -144,6 +145,7 @@ impl Fixture {
             .inputs(&self.inputs)
             .dirty(&self.dirty)
             .fragments(&self.fragments)
+            .prepaint(&self.prepaint)
             .units(&UNITS)
             .root(input_root)
             .viewport_changed(false)
@@ -996,6 +998,7 @@ fn building_again_keeps_layer_keys() {
         .inputs(&f.inputs)
         .dirty(&f.dirty)
         .fragments(&f.fragments)
+        .prepaint(&f.prepaint)
         .units(&UNITS)
         .root(input_root)
         .viewport_changed(false)
@@ -1101,6 +1104,7 @@ fn updates_match_full_builds() {
         .inputs(&f.inputs)
         .dirty(&f.dirty)
         .fragments(&f.fragments)
+        .prepaint(&f.prepaint)
         .units(&UNITS)
         .root(input_root)
         .viewport_changed(false)
@@ -1115,6 +1119,7 @@ fn updates_match_full_builds() {
         .inputs(&f.inputs)
         .dirty(&f.dirty)
         .fragments(&f.fragments)
+        .prepaint(&f.prepaint)
         .units(&UNITS)
         .root(input_root)
         .viewport_changed(false)
@@ -1190,6 +1195,7 @@ fn hit_testers_can_be_reused() {
         .inputs(&f.inputs)
         .dirty(&f.dirty)
         .fragments(&f.fragments)
+        .prepaint(&f.prepaint)
         .units(&UNITS)
         .root(input_root)
         .viewport_changed(false)
@@ -1299,6 +1305,7 @@ impl Pipeline {
             .inputs(&self.inputs)
             .dirty(&self.dirty)
             .fragments(&self.fragments)
+            .prepaint(&self.prepaint)
             .units(&UNITS)
             .root(input_root)
             .viewport_changed(false)
@@ -1332,6 +1339,7 @@ impl Pipeline {
             .inputs(&self.inputs)
             .dirty(&self.dirty)
             .fragments(&self.fragments)
+            .prepaint(&self.prepaint)
             .units(&UNITS)
             .root(input_root)
             .viewport_changed(false)
@@ -2083,6 +2091,7 @@ fn rebuild(f: &mut Fixture, ui: &Ui, units: &UnitResolveContext, viewport_change
         .inputs(&f.inputs)
         .dirty(&f.dirty)
         .fragments(&f.fragments)
+        .prepaint(&f.prepaint)
         .units(units)
         .root(input_root)
         .viewport_changed(viewport_changed)
@@ -2179,4 +2188,57 @@ fn viewport_changes_resolve_viewport_relative_transform_origins() {
 
     rebuild(&mut f, &ui, &wide, true);
     assert_eq!(f.layers.layers[f.layer_of(rotated)].transform, around(24.0));
+}
+
+#[test]
+fn ink_margins_cover_outlines_painting_in_each_layer() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    // Its own outline paints with its layer's owner, apart from margins.
+    let layered = ui.create(
+        Node::Box,
+        (
+            fixed(40.0, 20.0),
+            Layer(true),
+            OutlineWidth(StyleUnit::Px(5.0)),
+        ),
+    );
+    let outlined = ui.create(
+        Node::Box,
+        (
+            fixed(10.0, 10.0),
+            OutlineWidth(StyleUnit::Px(2.0)),
+            OutlineOffset(StyleUnit::Px(1.0)),
+        ),
+    );
+    ui.append(root, layered);
+    ui.append(layered, outlined);
+
+    let mut f = Fixture::build(&ui, root);
+
+    assert_eq!(f.layers.layers[f.root].ink_margin, 0.0);
+    assert_eq!(f.layers.layers[f.layer_of(layered)].ink_margin, 3.0);
+
+    // Updates grow the margin of the layer the box paints in.
+    ui.set_props(outlined, (OutlineWidth(StyleUnit::Px(6.0)),));
+    f.update(&ui, outlined);
+
+    assert_eq!(f.layers.layers[f.layer_of(layered)].ink_margin, 7.0);
+    assert_eq!(f.layers.layers[f.root].ink_margin, 0.0);
+}
+
+#[test]
+fn ink_margins_cover_the_overhang_of_glyphs() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let layered = ui.create(Node::Box, (Layer(true),));
+    let text = ui.create(Node::Text, (Text("text".into()),));
+    ui.append(root, layered);
+    ui.append(layered, text);
+
+    let f = Fixture::build(&ui, root);
+
+    // One em of the root font size.
+    assert_eq!(f.layers.layers[f.layer_of(layered)].ink_margin, 16.0);
+    assert_eq!(f.layers.layers[f.root].ink_margin, 0.0);
 }

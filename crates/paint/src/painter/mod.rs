@@ -12,7 +12,6 @@
 //! layer, so it can also draw layers on their own, such as into compositor
 //! surfaces.
 
-mod bounds;
 pub mod composite;
 pub mod layer;
 
@@ -90,6 +89,54 @@ impl<S> LayerSurfaces<S> for () {
     fn draw_layer(&mut self, _: &LayerPlacement, _: &mut S) -> bool {
         false
     }
+}
+
+/// Bounds of what [`CometCompositePainter::draw_layer_contents`] draws for
+/// `part` of `layer`, in its owner's local coordinates, in logical units.
+/// `None` if the layer, or its owner, is not in the trees.
+///
+/// - [`LayerPart::Owner`]: the owner's background, border and outline.
+/// - [`LayerPart::Contents`]: the owner's overflow, grown by the layer's
+///   [ink margin](crate::layer::PaintLayerItem::ink_margin), then cut to its
+///   border box on the axes it clips unless it scrolls, as all of its
+///   scrollable overflow may come into view.
+/// - [`LayerPart::Whole`]: both, the overflow cut on clipped axes.
+pub fn layer_contents_bounds(
+    tree: &FragmentTree,
+    prepaint: &PrepaintTree,
+    layers: &PaintLayerTree,
+    layer: PaintLayerKey,
+    part: LayerPart,
+) -> Option<Rect> {
+    let item = layers.layers.get(layer)?;
+    let fragment = tree.get(item.owner)?;
+    let geometry = &fragment.layout.geometry;
+    let data = prepaint.get(fragment.source);
+    let border_box = local_rect(geometry);
+    let owner = || layer::box_bounds(geometry, data, border_box);
+
+    if part == LayerPart::Owner {
+        return Some(owner());
+    }
+
+    let (x, y) = data
+        .filter(|_| {
+            BoxRole::of(fragment).is_principal()
+                && !(part == LayerPart::Contents && item.scroll.is_some())
+        })
+        .map_or((false, false), |data| data.clip);
+    let overflow = item.inflate_ink(geometry.overflow);
+    let contents = Rect::new(
+        if x { border_box.x0 } else { overflow.x0 },
+        if y { border_box.y0 } else { overflow.y0 },
+        if x { border_box.x1 } else { overflow.x1 },
+        if y { border_box.y1 } else { overflow.y1 },
+    );
+
+    Some(match part {
+        LayerPart::Contents => contents,
+        _ => contents.union(owner()),
+    })
 }
 
 /// A transform from local box coordinates to scene coordinates, and its

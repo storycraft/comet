@@ -113,6 +113,7 @@ impl Harness {
             .inputs(inputs)
             .dirty(dirty)
             .fragments(fragments)
+            .prepaint(prepaint)
             .units(&constraint.units)
             .root(input_root)
             .viewport_changed(false)

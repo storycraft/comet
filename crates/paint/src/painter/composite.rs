@@ -13,7 +13,6 @@ use kurbo::{Affine, Rect, Vec2};
 use peniko::BlendMode;
 
 use super::{
-    bounds::BoundsScene,
     Bases, CometLayerPainter, LayerPart, LayerPlacement, LayerSurfaces, Sources, Transforms,
     local_rect, push_clip,
 };
@@ -297,49 +296,6 @@ impl CometCompositePainter {
                 }
             }
         }
-    }
-
-    /// Bounds of what [`Self::draw_layer_contents`] draws for `part` of
-    /// `layer`, in its owner's local coordinates, in logical units:
-    /// everything it paints, such as the outlines, borders, shadows and
-    /// glyphs of its descendants reaching past their boxes, cut to the clips
-    /// it paints inside of. Measured by drawing it, without culling. `None`
-    /// if it draws nothing. The other arguments are those of [`Self::draw`].
-    #[allow(clippy::too_many_arguments)]
-    pub fn layer_contents_bounds(
-        &mut self,
-        ui: &Ui,
-        inputs: &LayoutInputTree,
-        tree: &FragmentTree,
-        prepaint: &PrepaintTree,
-        selection: &SelectionRects,
-        contents: &ContentManager,
-        layers: &PaintLayerTree,
-        layer: PaintLayerKey,
-        scale_factor: f64,
-        part: LayerPart,
-    ) -> Option<Rect> {
-        // Large enough to cull nothing, small enough to stay finite through
-        // transforms and their inverses.
-        const UNBOUNDED: Rect = Rect::new(-1e9, -1e9, 1e9, 1e9);
-
-        let mut scene = BoundsScene::default();
-        self.draw_layer_contents(
-            ui,
-            inputs,
-            tree,
-            prepaint,
-            selection,
-            contents,
-            layers,
-            layer,
-            Affine::IDENTITY,
-            UNBOUNDED,
-            scale_factor,
-            part,
-            &mut scene,
-        );
-        scene.bounds()
     }
 
     /// Paint a layer, after its owner's backdrop filter and inside a group

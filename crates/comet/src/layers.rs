@@ -46,7 +46,8 @@ const TEXTURE_FORMAT: TextureFormat = TextureFormat::Bgra8UnormSrgb;
 /// encoded once more when drawn and decoded when sampled, which cancel out.
 const LINEAR_VIEW_FORMAT: TextureFormat = TextureFormat::Bgra8Unorm;
 
-/// Logical units added around a layer's contents for antialiasing.
+/// Logical units added around a layer's contents for antialiasing. What
+/// descendants paint past their boxes is in the contents' bounds already.
 const BLEED: f64 = 1.0;
 
 /// Textures are allocated in steps of this many pixels, so they are reused
@@ -62,16 +63,6 @@ pub(crate) struct LayerCompositor {
     contents: CometCompositePainter,
     gpu: Option<Gpu>,
     textures: HashMap<(PaintLayerKey, LayerPart), LayerTexture>,
-    /// Bounds of what each layer part paints, measured once per change.
-    bounds: HashMap<(PaintLayerKey, LayerPart), Measured>,
-}
-
-/// Bounds of what a layer part paints, in its owner's local coordinates,
-/// in logical units: `None` if it paints nothing.
-struct Measured {
-    bounds: Option<Rect>,
-    /// Whether its layer part was composited this frame.
-    used: bool,
 }
 
 /// What drawing into layer textures needs, on the window's device.
@@ -174,7 +165,6 @@ impl LayerCompositor {
     pub fn reset(&mut self) {
         self.gpu = None;
         self.textures.clear();
-        self.bounds.clear();
     }
 
     /// Draw the contents of `layer` again before compositing it next.
@@ -183,7 +173,6 @@ impl LayerCompositor {
             if let Some(texture) = self.textures.get_mut(&(layer, part)) {
                 texture.raster = None;
             }
-            self.bounds.remove(&(layer, part));
         }
     }
 
@@ -195,16 +184,12 @@ impl LayerCompositor {
             contents,
             gpu,
             textures,
-            bounds,
         } = self;
 
         match gpu {
             Some(gpu) => {
                 for texture in textures.values_mut() {
                     texture.used = false;
-                }
-                for measured in bounds.values_mut() {
-                    measured.used = false;
                 }
 
                 gpu.drawn = false;
@@ -215,7 +200,6 @@ impl LayerCompositor {
                         painter: contents,
                         gpu,
                         textures,
-                        bounds,
                     },
                     scene,
                 );
@@ -239,7 +223,6 @@ impl LayerCompositor {
                     }
                     texture.used
                 });
-                bounds.retain(|_, measured| measured.used);
             }
             None => frame.paint(composite, &mut (), scene),
         }
@@ -252,7 +235,6 @@ struct Surfaces<'a, 'f> {
     painter: &'a mut CometCompositePainter,
     gpu: &'a mut Gpu,
     textures: &'a mut HashMap<(PaintLayerKey, LayerPart), LayerTexture>,
-    bounds: &'a mut HashMap<(PaintLayerKey, LayerPart), Measured>,
 }
 
 impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
@@ -270,15 +252,8 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
             texture.used = true;
         }
 
-        let measured = self.bounds.entry(key).or_insert_with(|| Measured {
-            bounds: frame.layer_contents_bounds(self.painter, placement.layer, placement.part),
-            used: false,
-        });
-        measured.used = true;
-
-        // Nothing to draw.
-        let Some(bounds) = measured.bounds else {
-            return true;
+        let Some(bounds) = frame.layer_contents_bounds(placement.layer, placement.part) else {
+            return false;
         };
         let bounds = bounds + Insets::uniform(BLEED);
         let (raster, to_scene) = raster_space(placement, frame.scale_factor);

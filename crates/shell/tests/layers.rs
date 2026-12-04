@@ -3,11 +3,7 @@
 use std::{cell::Cell, rc::Rc};
 
 use comet_geometry::{AutoValue, Point as StylePoint, unit::*};
-use comet_paint::{
-    layer::PaintLayerKey,
-    painter::{CometCompositePainter, LayerPart},
-    style::Paint,
-};
+use comet_paint::{layer::PaintLayerKey, painter::LayerPart, style::Paint};
 use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::view::View;
 use comet_tree::node::NodeKey;
@@ -204,24 +200,33 @@ fn scrolling_changes_no_layer() {
     assert_eq!(hit.map(|hit| hit.node), Some(rows[1]));
 }
 
-#[test]
-fn layer_bounds_hold_the_outlines_of_descendants() {
+/// Bounds of the whole contents of `layer`.
+fn whole_bounds(window: &View, layer: PaintLayerKey) -> Option<Rect> {
+    window
+        .with_paint_frame(|frame| frame.layer_contents_bounds(layer, LayerPart::Whole))
+        .flatten()
+}
+
+/// A window with a layer filling a box with a child, whose outline width
+/// and whether a second child starts a layer follow signals, and the layer.
+fn outlined(width: RwSignal<f64>, layered: RwSignal<bool>) -> (View, PaintLayerKey) {
     let nodes = Rc::new(Cell::new(None));
     let mut window = View::new({
         let nodes = nodes.clone();
         move |cx: &UiCx| {
-            let layer = cx
-                .div()
-                .size(size(px(100), px(100)))
-                .layer(true)
-                .append();
+            let layer = cx.div().size(size(px(100), px(100))).layer(true).append();
             // Filling the layer's box, its outline reaching past it.
             cx.within(layer)
                 .div()
-                .size(size(px(100), px(100)))
-                .outline_width(px(2))
+                .size(size(px(100), px(50)))
+                .outline_width(Signal::derive(move || px(width.get())))
                 .outline_offset(px(2))
                 .outline_fill(Paint::Solid(Color::from_rgb8(0, 0, 255)))
+                .append();
+            cx.within(layer)
+                .div()
+                .size(size(px(100), px(50)))
+                .layer(Signal::derive(move || layered.get()))
                 .append();
             nodes.set(Some(layer));
         }
@@ -230,14 +235,44 @@ fn layer_bounds_hold_the_outlines_of_descendants() {
     frame(&mut window);
     let layer = layer_of(&window, nodes.get().expect("the boxes are built"));
 
-    let bounds = window
-        .with_paint_frame(|frame| {
-            frame.layer_contents_bounds(
-                &mut CometCompositePainter::new(),
-                layer,
-                LayerPart::Whole,
-            )
-        })
-        .flatten();
-    assert_eq!(bounds, Some(Rect::new(-4.0, -4.0, 104.0, 104.0)));
+    (window, layer)
+}
+
+#[test]
+fn layer_bounds_hold_the_outlines_of_descendants() {
+    let (window, layer) = outlined(RwSignal::new(2.0), RwSignal::new(false));
+
+    assert_eq!(
+        whole_bounds(&window, layer),
+        Some(Rect::new(-4.0, -4.0, 104.0, 104.0))
+    );
+}
+
+#[test]
+fn layer_bounds_follow_outlines_set_later() {
+    let width = RwSignal::new(0.0);
+    let layered = RwSignal::new(false);
+    let (mut window, layer) = outlined(width, layered);
+    let plain = Some(Rect::new(0.0, 0.0, 100.0, 100.0));
+    assert_eq!(whole_bounds(&window, layer), plain);
+
+    width.set(4.0);
+    frame(&mut window);
+    assert_eq!(
+        whole_bounds(&window, layer),
+        Some(Rect::new(-6.0, -6.0, 106.0, 106.0))
+    );
+
+    // Removing the outline keeps the margin until the layer is built again.
+    width.set(0.0);
+    frame(&mut window);
+    assert_eq!(
+        whole_bounds(&window, layer),
+        Some(Rect::new(-6.0, -6.0, 106.0, 106.0))
+    );
+
+    // A child gaining a layer places the child layers again.
+    layered.set(true);
+    frame(&mut window);
+    assert_eq!(whole_bounds(&window, layer), plain);
 }
