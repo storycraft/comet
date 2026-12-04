@@ -89,8 +89,10 @@ impl InlineContentBuilder {
     /// White space is processed by Parley, following the white space style
     /// of each item: collapsible white space at the start and end of the run
     /// is removed. A space collapsed from the white space ending a text item
-    /// belongs to that item. An out-of-flow box takes no character: its
-    /// Parley inline box only gives its static position.
+    /// belongs to that item. An out-of-flow box takes no character and is not
+    /// part of the Parley layout: only its offset is recorded in
+    /// [`InlineLayout::out_of_flow`], where the caret gives its static
+    /// position.
     pub fn build(
         &mut self,
         cx: &InlineBuildContext<'_>,
@@ -116,6 +118,7 @@ impl InlineContentBuilder {
             tb: lcx.tree_builder(fonts, 1.0, false, &span_of(tree, root)),
             tree,
             offsets: &mut inline.offset_mapping,
+            out_of_flow: &mut inline.out_of_flow,
             open,
             parents: vec![root],
             boxes: 0,
@@ -158,10 +161,10 @@ impl InlineContentBuilder {
                     }
 
                     if out_of_flow {
-                        builder.push_box(key, parley::InlineBoxKind::OutOfFlow);
+                        builder.push_out_of_flow(key);
                         children.push((key, BoxFragmentType::OutOfFlow));
                     } else {
-                        builder.push_box(key, parley::InlineBoxKind::InFlow);
+                        builder.push_box(key);
                         children.push((key, BoxFragmentType::AtomicInline));
                     }
                 }
@@ -177,11 +180,12 @@ struct Builder<'a, 'b> {
     tb: parley::TreeBuilder<'b, Option<LayoutInputKey>>,
     tree: &'a LayoutInputTree,
     offsets: &'a mut Vec<OffsetEntry>,
+    out_of_flow: &'a mut Vec<(usize, LayoutInputKey)>,
     open: &'a mut Vec<(usize, usize, bool)>,
     /// The item whose text style the content uses: the innermost open
     /// inline element, or the root.
     parents: Vec<LayoutInputKey>,
-    /// Number of inline boxes pushed.
+    /// Number of inline and out-of-flow boxes pushed.
     boxes: usize,
     /// Offset entry of the latest text item, which owns the space its
     /// trailing white space may collapse into.
@@ -264,7 +268,7 @@ impl Builder<'_, '_> {
         let key = self.parents.pop().unwrap_or(self.offsets[entry].source);
 
         if !reopened && self.len() == self.offsets[entry].range.start && self.boxes == boxes {
-            self.push_box(key, parley::InlineBoxKind::InFlow);
+            self.push_box(key);
         }
 
         self.tb.pop_style_span();
@@ -287,19 +291,25 @@ impl Builder<'_, '_> {
         });
     }
 
-    /// Push the inline box of `key`.
-    fn push_box(&mut self, key: LayoutInputKey, kind: parley::InlineBoxKind) {
+    /// Push the inline box in flow of `key`.
+    fn push_box(&mut self, key: LayoutInputKey) {
         self.commit(|builder| {
             builder.tb.push_inline_box(parley::InlineBox {
                 id: inline_box_id(key),
                 index: 0,
                 width: 0.0,
                 height: 0.0,
-                kind,
                 baseline: None,
                 vertical_align: Default::default(),
             });
         });
+        self.boxes += 1;
+    }
+
+    /// Record the out-of-flow box of `key` at the current position. It
+    /// takes no character, and white space pending before it stays pending.
+    fn push_out_of_flow(&mut self, key: LayoutInputKey) {
+        self.out_of_flow.push((self.len(), key));
         self.boxes += 1;
     }
 
@@ -336,6 +346,7 @@ impl InlineLayout {
         self.offset_mapping.clear();
         self.items.clear();
         self.atomics.clear();
+        self.out_of_flow.clear();
         self.content_bits = NodeLayoutBits::empty();
         self.first_baseline = None;
         self.last_baseline = None;

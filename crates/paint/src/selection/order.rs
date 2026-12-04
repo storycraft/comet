@@ -1,7 +1,7 @@
 //! The selected text of each inline layout, in tree order.
 
 use comet_tree::ui::Ui;
-use parley::{Affinity, InlineBoxKind};
+use parley::Affinity;
 
 use comet_layout::{
     fragment::{BoxFragmentKey, BoxFragmentType, inline::inline_box_source, tree::FragmentTree},
@@ -173,12 +173,9 @@ impl TextOrder {
 
         let mut start = 0;
         let mut breaks = !std::mem::take(&mut self.inline_start);
+        // Inline boxes are in flow, each with a U+FFFC character. Boxes out
+        // of flow are visited after the text.
         for inline_box in inline.layout.inline_boxes() {
-            // Only boxes in flow have a U+FFFC character: those out of flow
-            // are visited after the text.
-            if !matches!(inline_box.kind, InlineBoxKind::InFlow) {
-                continue;
-            }
             let Some(child) = inline
                 .atomics
                 .get(&inline_box_source(inline_box.id))

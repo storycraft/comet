@@ -162,14 +162,6 @@ impl Engine<'_> {
                         );
 
                         match inline.atomics.get(&source).copied() {
-                            Some(child)
-                                if emitter.boxes.get(child).is_some_and(|fragment| {
-                                    fragment.box_type == BoxFragmentType::OutOfFlow
-                                }) =>
-                            {
-                                // Out-of-flow boxes start at the top of the line.
-                                emitter.out_of_flow(child, kurbo::Point::new(position.x, rect.y0));
-                            }
                             Some(child) => emitter.place_box(source, child, position),
                             // An empty inline element.
                             None => emitter.empty_element(source, position, rect),
@@ -180,6 +172,22 @@ impl Engine<'_> {
 
             let line_extent = emitter.end_line(line_index);
             extent = Some(extent.map_or(line_extent, |extent| extent.union(line_extent)));
+        }
+
+        // Out-of-flow boxes start at the caret at their offset, at the top
+        // of its line.
+        for &(offset, source) in &inline.out_of_flow {
+            let Some(child) = inline.atomics.get(&source).copied() else {
+                continue;
+            };
+            let position = match inline.layout.primary_caret(offset) {
+                Some((line, x)) => kurbo::Point::new(
+                    origin.x + f64::from(x),
+                    origin.y + f64::from(line.metrics().block_min_coord),
+                ),
+                None => kurbo::Point::new(origin.x, origin.y),
+            };
+            emitter.out_of_flow(child, position);
         }
 
         inline.items = items;

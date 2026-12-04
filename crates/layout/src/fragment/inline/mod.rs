@@ -35,6 +35,11 @@ pub struct InlineLayout {
     /// out-of-flow boxes, the children of the owner. Set
     /// when the inline content is built, and read when laying out the lines.
     pub atomics: FxHashMap<LayoutInputKey, BoxFragmentKey>,
+    /// Out-of-flow boxes inside the inline content with their offsets in
+    /// [`Self::text`], in flow order. They take no character and are not
+    /// part of [`Self::layout`]: their static positions are found from the
+    /// caret at their offsets.
+    pub out_of_flow: Vec<(usize, LayoutInputKey)>,
     /// Whether the inline content is built: its text shaped, and the boxes
     /// inside matching the children of the owner. Until then, the other
     /// fields hold the previous content, if any.
@@ -64,8 +69,8 @@ pub struct OffsetEntry {
     pub text: bool,
 }
 
-/// The id of the Parley inline box of an item: an atomic inline, inline
-/// part or out-of-flow box, or an empty inline element.
+/// The id of the Parley inline box of an item: an atomic inline or an
+/// empty inline element.
 pub fn inline_box_id(source: LayoutInputKey) -> u64 {
     source.data().as_ffi()
 }
@@ -152,6 +157,12 @@ impl InlineLayout {
     /// see [`FragmentTree::is_split_before`](crate::fragment::tree::FragmentTree::is_split_before).
     pub fn run_start(&self) -> Option<LayoutInputKey> {
         self.run_start
+    }
+
+    /// Whether the inline content takes lines: it has text or inline boxes.
+    /// Out-of-flow boxes alone take none, and the layout is left unbroken.
+    pub fn has_lines(&self) -> bool {
+        !self.text.is_empty() || self.layout.inline_boxes().len() > 0
     }
 
     /// First line baseline relative to the content box top.

@@ -293,9 +293,9 @@ fn absolute_boxes_are_out_of_flow_without_text() {
     let inline = &f.inline;
 
     assert_eq!(inline.text, "abc");
-    let inline_box = inline.layout.inline_boxes().next().unwrap();
-    assert_eq!(inline_box.kind, parley::InlineBoxKind::OutOfFlow);
-    assert_eq!(inline_box.index, 2);
+    assert_eq!(inline.layout.inline_boxes().len(), 0);
+    assert_eq!(inline.layout.inline_boxes().len(), 0);
+    assert_eq!(inline.out_of_flow, [(2, f.item(absolute))]);
     assert_eq!(f.children, [(f.item(absolute), BoxFragmentType::OutOfFlow)]);
 }
 

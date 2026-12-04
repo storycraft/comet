@@ -19,9 +19,7 @@ use super::{
     Engine,
     taffy::{BoxTree, node_id, scrollable_overflow},
 };
-use crate::fragment::{
-    BoxFragmentKey, BoxFragmentType, ChildLayoutType, inline::inline_box_source,
-};
+use crate::fragment::{BoxFragmentKey, ChildLayoutType, inline::inline_box_source};
 
 /// Extent of broken lines.
 struct Flow {
@@ -148,11 +146,7 @@ impl Engine<'_> {
                             .get(&inline_box_source(inline_box.id))
                             .copied()
                     })
-                    .filter(|&child| {
-                        self.fragments
-                            .get(child)
-                            .is_some_and(|fragment| fragment.box_type != BoxFragmentType::OutOfFlow)
-                    }),
+                    .filter(|&child| self.fragments.get(child).is_some()),
             );
         }
 
@@ -272,10 +266,6 @@ impl Engine<'_> {
                 continue;
             };
 
-            if child.box_type == BoxFragmentType::OutOfFlow {
-                continue;
-            }
-
             let layout = &child.layout.unrounded;
             let width = layout.size.width + layout.margin.left + layout.margin.right;
             let height = layout.size.height + layout.margin.top + layout.margin.bottom;
@@ -305,6 +295,17 @@ impl Engine<'_> {
                 height: 0.0,
             };
         };
+        // Content of only out-of-flow boxes has no lines: Parley would give
+        // empty text a line.
+        if !inline.has_lines() {
+            inline.first_baseline = None;
+            inline.last_baseline = None;
+            return Flow {
+                width: 0.0,
+                height: 0.0,
+            };
+        }
+
         inline
             .layout
             .set_alignment(align, parley::AlignmentOptions::default());
