@@ -3,12 +3,16 @@
 use std::{cell::Cell, rc::Rc};
 
 use comet_geometry::{AutoValue, Point as StylePoint, unit::*};
-use comet_paint::{layer::PaintLayerKey, style::Paint};
+use comet_paint::{
+    layer::PaintLayerKey,
+    painter::{CometCompositePainter, LayerPart},
+    style::Paint,
+};
 use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::view::View;
 use comet_tree::node::NodeKey;
 use dpi::PhysicalSize;
-use kurbo::{Point, Vec2};
+use kurbo::{Point, Rect, Vec2};
 use peniko::Color;
 use reactive_graph::{
     signal::RwSignal,
@@ -198,4 +202,42 @@ fn scrolling_changes_no_layer() {
     // Hits still follow the scroll: 150 down, the middle row is at the top.
     let hit = window.pipeline_mut().hit(Point::new(50.0, 10.0));
     assert_eq!(hit.map(|hit| hit.node), Some(rows[1]));
+}
+
+#[test]
+fn layer_bounds_hold_the_outlines_of_descendants() {
+    let nodes = Rc::new(Cell::new(None));
+    let mut window = View::new({
+        let nodes = nodes.clone();
+        move |cx: &UiCx| {
+            let layer = cx
+                .div()
+                .size(size(px(100), px(100)))
+                .layer(true)
+                .append();
+            // Filling the layer's box, its outline reaching past it.
+            cx.within(layer)
+                .div()
+                .size(size(px(100), px(100)))
+                .outline_width(px(2))
+                .outline_offset(px(2))
+                .outline_fill(Paint::Solid(Color::from_rgb8(0, 0, 255)))
+                .append();
+            nodes.set(Some(layer));
+        }
+    });
+    window.resize(PhysicalSize::new(400, 300), 1.0);
+    frame(&mut window);
+    let layer = layer_of(&window, nodes.get().expect("the boxes are built"));
+
+    let bounds = window
+        .with_paint_frame(|frame| {
+            frame.layer_contents_bounds(
+                &mut CometCompositePainter::new(),
+                layer,
+                LayerPart::Whole,
+            )
+        })
+        .flatten();
+    assert_eq!(bounds, Some(Rect::new(-4.0, -4.0, 104.0, 104.0)));
 }

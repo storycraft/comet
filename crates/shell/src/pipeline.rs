@@ -17,7 +17,7 @@ use comet_layout::{
 use comet_paint::{
     hit::PaintHitTester,
     layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
-    painter::{CometCompositePainter, LayerPart, LayerSurfaces, layer_contents_bounds},
+    painter::{CometCompositePainter, LayerPart, LayerSurfaces},
     prepaint::{builder::PrepaintTreeBuilder, fragment::BoxRole, tree::PrepaintTree},
     selection::{Selection, rects::SelectionRects},
 };
@@ -625,20 +625,27 @@ impl PaintFrame<'_> {
         );
     }
 
-    /// Bounds of `part` of `layer`, in its owner's local coordinates: see
-    /// [`layer_contents_bounds`].
+    /// Bounds of what [`Self::paint_layer_contents`] draws for `part` of
+    /// `layer`, in its owner's local coordinates: see
+    /// [`CometCompositePainter::layer_contents_bounds`].
     pub fn layer_contents_bounds(
         &self,
+        painter: &mut CometCompositePainter,
         layer: PaintLayerKey,
         part: LayerPart,
     ) -> Option<kurbo::Rect> {
         let trees = self.trees;
 
-        layer_contents_bounds(
+        painter.layer_contents_bounds(
+            self.ui,
+            &trees.inputs,
             &trees.fragments,
             &trees.prepaint,
+            &trees.selection,
+            self.contents,
             &trees.layers,
             layer,
+            self.scale_factor,
             part,
         )
     }
