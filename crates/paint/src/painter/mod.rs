@@ -28,11 +28,79 @@ use comet_tree::ui::Ui;
 use kurbo::{Affine, Point, Rect, Vec2};
 
 use crate::{
-    layer::tree::{PaintLayerTree, layer_owner},
+    layer::{
+        PaintLayerKey,
+        tree::{PaintLayerTree, layer_owner},
+    },
     prepaint::{fragment::BoxRole, tree::PrepaintTree},
     selection::rects::SelectionRects,
     shape::BoxShape,
 };
+
+/// Where a [`CometCompositePainter`] composites a layer, offered to
+/// [`LayerSurfaces`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LayerPlacement {
+    pub layer: PaintLayerKey,
+    /// Maps the owner's local coordinates, in logical units, to the scene,
+    /// with the transforms, scroll offsets and display scale above it.
+    pub transform: Affine,
+    /// Scene bounds of the clips around the layer, already pushed. `None`
+    /// when nothing clips it.
+    pub clip: Option<Rect>,
+    /// Whether the owner is drawn from the surface too. `false` when child
+    /// layers with a negative z index paint between the owner and the
+    /// fragments painting in the layer: the owner is painted directly before
+    /// them.
+    pub with_owner: bool,
+}
+
+/// Surfaces holding the contents of paint layers, such as textures, which a
+/// [`CometCompositePainter`] composites in place of painting them: see
+/// [`CometCompositePainter::draw_with_surfaces`].
+pub trait LayerSurfaces<S> {
+    /// Draw the contents of a layer into `scene` where `placement` puts
+    /// them, as [`CometCompositePainter::draw_layer_contents`] draws them
+    /// with `placement.with_owner`. Returns whether it drew them: otherwise
+    /// they are painted directly.
+    fn draw_layer(&mut self, placement: &LayerPlacement, scene: &mut S) -> bool;
+}
+
+/// Paints every layer directly.
+impl<S> LayerSurfaces<S> for () {
+    fn draw_layer(&mut self, _: &LayerPlacement, _: &mut S) -> bool {
+        false
+    }
+}
+
+/// Bounds of what [`CometCompositePainter::draw_layer_contents`] draws for
+/// `layer`, in its owner's local coordinates, in logical units: the owner's
+/// overflow, cut to its border box on the axes it clips, joined with its
+/// background, border and outline. Outlines of other boxes may paint past
+/// it. `None` if the layer, or its owner, is not in the trees.
+pub fn layer_contents_bounds(
+    tree: &FragmentTree,
+    prepaint: &PrepaintTree,
+    layers: &PaintLayerTree,
+    layer: PaintLayerKey,
+) -> Option<Rect> {
+    let fragment = tree.get(layers.layers.get(layer)?.owner)?;
+    let geometry = &fragment.layout.geometry;
+    let data = prepaint.get(fragment.source);
+    let border_box = local_rect(geometry);
+    let (x, y) = data
+        .filter(|_| BoxRole::of(fragment).is_principal())
+        .map_or((false, false), |data| data.clip);
+    let overflow = geometry.overflow;
+    let contents = Rect::new(
+        if x { border_box.x0 } else { overflow.x0 },
+        if y { border_box.y0 } else { overflow.y0 },
+        if x { border_box.x1 } else { overflow.x1 },
+        if y { border_box.y1 } else { overflow.y1 },
+    );
+
+    Some(contents.union(layer::box_bounds(geometry, data, border_box)))
+}
 
 /// A transform from local box coordinates to scene coordinates, and its
 /// inverse.

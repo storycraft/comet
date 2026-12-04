@@ -524,7 +524,11 @@ fn draw_box_fragment(
 /// Bounds of the background, border and outline painted for a box's border
 /// box `rect`. The border is stroked outside the box, up to its widest side,
 /// and the outline past its offset.
-fn box_bounds(geometry: &FragmentGeometry, data: Option<&LayoutInputData>, rect: Rect) -> Rect {
+pub(super) fn box_bounds(
+    geometry: &FragmentGeometry,
+    data: Option<&LayoutInputData>,
+    rect: Rect,
+) -> Rect {
     let outline = data
         .filter(|data| data.outline_width > 0.0)
         .map_or(0.0, |data| data.outline_offset + data.outline_width);

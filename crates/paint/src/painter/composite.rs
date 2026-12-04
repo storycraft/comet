@@ -12,7 +12,10 @@ use comet_tree::ui::Ui;
 use kurbo::{Affine, Rect};
 use peniko::BlendMode;
 
-use super::{Bases, CometLayerPainter, Sources, Transforms, local_rect, push_clip};
+use super::{
+    Bases, CometLayerPainter, LayerPlacement, LayerSurfaces, Sources, Transforms, local_rect,
+    push_clip,
+};
 use crate::{
     layer::{PaintLayerKey, tree::PaintLayerTree},
     prepaint::{fragment::BoxRole, tree::PrepaintTree},
@@ -114,6 +117,49 @@ impl CometCompositePainter {
         scale_factor: f64,
         scene: &mut impl PaintScene,
     ) {
+        self.draw_with_surfaces(
+            ui,
+            inputs,
+            tree,
+            prepaint,
+            selection,
+            contents,
+            layers,
+            root,
+            viewport,
+            scale_factor,
+            &mut (),
+            scene,
+        );
+    }
+
+    /// Paint like [`Self::draw`], drawing the contents of layers from
+    /// `surfaces` where it has them, such as textures they were drawn into
+    /// with [`Self::draw_layer_contents`].
+    ///
+    /// Each layer of a box, `root` and every layer under it, is offered to
+    /// `surfaces` where its contents paint, inside its group and the clips
+    /// around it: with its owner, after its backdrop filter, or, when child
+    /// layers with a negative z index paint between its owner and its other
+    /// fragments, without its owner, after those child layers, inside its
+    /// owner's clip. Layers it does not draw and the layers of inline
+    /// elements paint directly. Its child layers are offered on their own.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_with_surfaces<S: PaintScene>(
+        &mut self,
+        ui: &Ui,
+        inputs: &LayoutInputTree,
+        tree: &FragmentTree,
+        prepaint: &PrepaintTree,
+        selection: &SelectionRects,
+        contents: &ContentManager,
+        layers: &PaintLayerTree,
+        root: PaintLayerKey,
+        viewport: Rect,
+        scale_factor: f64,
+        surfaces: &mut impl LayerSurfaces<S>,
+        scene: &mut S,
+    ) {
         if !(scale_factor > 0.0 && scale_factor.is_finite()) {
             return;
         }
@@ -153,20 +199,100 @@ impl CometCompositePainter {
         };
 
         self.layer.clear();
-        self.draw_layer(sources, root, parent, None, scene);
+        self.draw_layer(sources, root, parent, None, surfaces, scene);
+    }
+
+    /// Draw the contents of `layer`, a layer of `layers` owned by a box,
+    /// into `scene` on their own: its owner if `with_owner`, then the
+    /// fragments painting in it, inside its owner's clip and scrolled by its
+    /// scroll offset, without its child layers. Its transform, opacity,
+    /// filters, blend mode and the clips of its ancestors are not applied:
+    /// [`Self::draw_with_surfaces`] applies them when compositing it.
+    ///
+    /// `transform` maps the owner's local coordinates, in logical units, to
+    /// the scene, which covers `viewport`. Fragments outside it are skipped.
+    /// The other arguments are those of [`Self::draw`]. Draws nothing for
+    /// the layer of an inline element, or if `layer` is not in `layers`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_layer_contents(
+        &mut self,
+        ui: &Ui,
+        inputs: &LayoutInputTree,
+        tree: &FragmentTree,
+        prepaint: &PrepaintTree,
+        selection: &SelectionRects,
+        contents: &ContentManager,
+        layers: &PaintLayerTree,
+        layer: PaintLayerKey,
+        transform: Affine,
+        viewport: Rect,
+        scale_factor: f64,
+        with_owner: bool,
+        scene: &mut impl PaintScene,
+    ) {
+        if !(scale_factor > 0.0 && scale_factor.is_finite()) {
+            return;
+        }
+
+        let Some(owner) = layers.layers.get(layer).map(|item| item.owner) else {
+            return;
+        };
+        let Some(fragment) = tree.get(owner) else {
+            return;
+        };
+
+        if BoxRole::of(fragment) == BoxRole::InlinePart {
+            return;
+        }
+
+        let sources = Sources {
+            ui,
+            inputs,
+            tree,
+            prepaint,
+            selection,
+            contents,
+            layers,
+            viewport,
+            scale_factor,
+        };
+        let transforms = Transforms {
+            transform,
+            inverse: (transform.determinant() != 0.0).then(|| transform.inverse()),
+        };
+        let bases = Bases::one(owner, transforms.contents(layers, owner));
+
+        self.layer.clear();
+
+        if with_owner {
+            self.layer
+                .draw_owner(sources, owner, fragment, transforms, &bases, None, scene);
+        }
+
+        let (clip, clipped) = push_clip(sources, owner, fragment, transforms, None, scene);
+        self.layer
+            .draw_contents(sources, owner, fragment, transforms, &bases, clip, scene);
+
+        if clipped {
+            scene.pop_layer();
+        }
     }
 
     /// Paint a layer, after its owner's backdrop filter and inside a group
     /// with its owner's opacity, filter and blend mode. `parent` maps the
     /// contents of the owner's parent box to the scene, and `clip` bounds the
     /// clips the owner paints inside of, already pushed.
-    fn draw_layer(
+    ///
+    /// Box layers are offered to `surfaces`.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_layer<S: PaintScene>(
         &mut self,
         sources: Sources<'_>,
         key: PaintLayerKey,
         parent: Transforms,
         clip: Option<Rect>,
-        scene: &mut impl PaintScene,
+        surfaces: &mut dyn LayerSurfaces<S>,
+        scene: &mut S,
     ) {
         let Some(layer) = sources.layers.layers.get(key) else {
             return;
@@ -262,10 +388,31 @@ impl CometCompositePainter {
             );
         }
 
+        // Box layers may be drawn from a surface, holding the owner unless
+        // child layers paint between it and its contents.
+        let offer = !inline;
+        let negative = sources
+            .layers
+            .layers
+            .first_child(key)
+            .is_some_and(|child| sources.layers.layers[child].z_index < 0);
+        let placement = LayerPlacement {
+            layer: key,
+            transform: transforms.transform,
+            clip,
+            with_owner: !negative,
+        };
+        let mut surfaced = false;
+
         // The owner paints outside its own clip, and its descendants inside
         // it, child layers included. Inline elements do not clip.
-        self.layer
-            .draw_owner(sources, owner, fragment, transforms, &bases, clip, scene);
+        if offer && !negative {
+            surfaced = surfaces.draw_layer(&placement, scene);
+        }
+        if !surfaced {
+            self.layer
+                .draw_owner(sources, owner, fragment, transforms, &bases, clip, scene);
+        }
         let (clip, clipped) = if inline {
             (clip, false)
         } else {
@@ -289,14 +436,19 @@ impl CometCompositePainter {
                 break;
             }
 
-            self.draw_child(sources, child, &bases, clip, scene);
+            self.draw_child(sources, child, &bases, clip, surfaces, scene);
         }
 
-        self.layer
-            .draw_contents(sources, owner, fragment, transforms, &bases, clip, scene);
+        if offer && negative {
+            surfaced = surfaces.draw_layer(&placement, scene);
+        }
+        if !surfaced {
+            self.layer
+                .draw_contents(sources, owner, fragment, transforms, &bases, clip, scene);
+        }
 
         for child in sources.layers.layers.cursor(non_negative) {
-            self.draw_child(sources, child, &bases, clip, scene);
+            self.draw_child(sources, child, &bases, clip, surfaces, scene);
         }
 
         if clipped {
@@ -312,13 +464,14 @@ impl CometCompositePainter {
     /// transforms, inside the clips of the boxes between its owner and a base
     /// and scrolled by them. `clip` bounds the clips the bases' contents paint
     /// inside of.
-    fn draw_child(
+    fn draw_child<S: PaintScene>(
         &mut self,
         sources: Sources<'_>,
         child: PaintLayerKey,
         bases: &Bases,
         clip: Option<Rect>,
-        scene: &mut impl PaintScene,
+        surfaces: &mut dyn LayerSurfaces<S>,
+        scene: &mut S,
     ) {
         let Some(child_owner) = sources.layers.layers.get(child).map(|item| item.owner) else {
             return;
@@ -359,7 +512,7 @@ impl CometCompositePainter {
             transforms = transforms.contents(sources.layers, key);
         }
 
-        self.draw_layer(sources, child, transforms, clip, scene);
+        self.draw_layer(sources, child, transforms, clip, surfaces, scene);
 
         for _ in 0..pushed {
             scene.pop_layer();
