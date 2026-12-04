@@ -98,7 +98,7 @@ struct LayerTexture {
     /// drawn again.
     raster: Option<Raster>,
     /// Area of raster space the texture holds, from its top-left pixel.
-    region: Rect,
+    region: PixelRegion,
     /// Whether it was composited this frame.
     used: bool,
 }
@@ -266,15 +266,13 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
         }
 
         let reusable = self.textures.get(layer).is_some_and(|texture| {
-            texture.raster == Some(raster) && contains(texture.region, needed)
+            texture.raster == Some(raster) && contains(texture.region.rect(), needed)
         });
 
         if !reusable {
-            let max = f64::from(self.gpu.max_size);
-            let region = (needed + Insets::uniform(MARGIN)).intersect(contents.expand());
-            let region = Rect::from_origin_size(
-                region.origin(),
-                (region.width().min(max), region.height().min(max)),
+            let region = PixelRegion::covering(
+                (needed + Insets::uniform(MARGIN)).intersect(contents.expand()),
+                self.gpu.max_size,
             );
 
             if !self.draw(layer, raster, region, scene) {
@@ -286,8 +284,10 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
             return false;
         };
         texture.used = true;
-        let region = texture.region;
+        let region = texture.region.rect();
 
+        // The texture's pixels are antialiased already: compositing them
+        // again would blend its edges into what is behind.
         scene.fill(
             Fill::NonZero,
             to_scene * Affine::translate(region.origin().to_vec2()),
@@ -297,7 +297,7 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
             }),
             None,
             &Rect::from_origin_size((0.0, 0.0), region.size()),
-            AntiAliasing::Enabled,
+            AntiAliasing::Disabled,
         );
 
         true
@@ -311,11 +311,10 @@ impl Surfaces<'_, '_> {
         &mut self,
         layer: PaintLayerKey,
         raster: Raster,
-        region: Rect,
+        region: PixelRegion,
         scene: &mut VelloGpuScenePainter<'_>,
     ) -> bool {
-        let width = region.width().ceil() as u32;
-        let height = region.height().ceil() as u32;
+        let PixelRegion { width, height, .. } = region;
 
         if width == 0 || height == 0 {
             return false;
@@ -385,8 +384,8 @@ impl Surfaces<'_, '_> {
             self.frame.paint_layer_contents(
                 self.painter,
                 layer,
-                Affine::translate(-region.origin().to_vec2()) * raster.local,
-                Rect::new(0.0, 0.0, region.width(), region.height()),
+                Affine::translate(-region.rect().origin().to_vec2()) * raster.local,
+                Rect::new(0.0, 0.0, f64::from(width), f64::from(height)),
                 raster.with_owner,
                 &mut painter,
             );
@@ -465,6 +464,38 @@ fn raster_space(placement: &LayerPlacement, scale_factor: f64) -> (Raster, Affin
         },
         placement.transform * Affine::scale(scale_factor.recip()),
     )
+}
+
+/// An area of whole pixels.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PixelRegion {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+impl PixelRegion {
+    /// The whole pixels covering `rect`, at most `max` pixels wide and high
+    /// from its top-left corner.
+    fn covering(rect: Rect, max: u32) -> Self {
+        let rect = rect.expand();
+        let size = |length: f64| (length.max(0.0) as u32).min(max);
+
+        Self {
+            x: rect.x0 as i32,
+            y: rect.y0 as i32,
+            width: size(rect.width()),
+            height: size(rect.height()),
+        }
+    }
+
+    fn rect(self) -> Rect {
+        Rect::from_origin_size(
+            (f64::from(self.x), f64::from(self.y)),
+            (f64::from(self.width), f64::from(self.height)),
+        )
+    }
 }
 
 /// Whether `outer` contains all of `inner`.
