@@ -119,11 +119,11 @@ fn image_style_changes_only_paint_again() {
 
     assert_eq!(
         ImageRendering(ImageQuality::Low).hint(None),
-        PropHint::RENDER
+        PropHint::PAINT
     );
     assert_eq!(
         ImageExtend::both(Extend::Repeat).hint(Some(&ImageExtend::default())),
-        PropHint::RENDER
+        PropHint::PAINT
     );
 }
 

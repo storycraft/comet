@@ -90,7 +90,7 @@ fn render_marks_notify_the_redraw_trigger() {
     window.poll();
     assert!(!redraws.take(), "nothing to paint");
 
-    window.ui().tree().borrow_mut().mark(node, PropHint::RENDER);
+    window.ui().tree().borrow_mut().mark(node, PropHint::PAINT);
     window.poll();
     assert!(redraws.take(), "painted again");
 

@@ -10,34 +10,47 @@ use comet_tree::{node::Text, style::StyleProp};
 bitflags! {
     /// What a change of a node invalidates, from the steps that read it.
     ///
-    /// Layout flags include [`Self::RENDER`]: whatever is laid out or
-    /// pre-painted again is painted again. They do not include
-    /// [`Self::A11Y`]: the accessibility build follows the layout's own
-    /// flags, so it is only for changes the layout does not see.
+    /// Layout flags include [`Self::PAINT`]: whatever is laid out or
+    /// pre-painted again paints differently. [`Self::LAYER`] does not: a
+    /// layer moved, transformed or blended again composites the same
+    /// contents. Neither includes [`Self::A11Y`]: the accessibility build
+    /// follows the layout's own flags, so it is only for changes the layout
+    /// does not see.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub struct PropHint: u8 {
-        /// Painted again.
-        const RENDER = 1 << 0;
+        /// What its fragments paint changed, such as its background: they
+        /// are painted again, with the layers they paint in.
+        const PAINT = 1 << 0;
         /// Its fragments are pre-painted again.
-        const PRE_PAINT = 1 << 1 | Self::RENDER.bits();
+        const PRE_PAINT = 1 << 1 | Self::PAINT.bits();
         /// Its box is laid out again.
-        const BOX_LAYOUT = 1 << 2 | Self::RENDER.bits();
+        const BOX_LAYOUT = 1 << 2 | Self::PAINT.bits();
         /// Its children changed: they are built and laid out again.
-        const CHILDREN = 1 << 3 | Self::RENDER.bits();
+        const CHILDREN = 1 << 3 | Self::PAINT.bits();
         /// Its layout input is resolved and laid out again.
         const FULL_LAYOUT = 1 << 4 | Self::BOX_LAYOUT.bits() | Self::CHILDREN.bits();
         /// Its accessibility nodes are resolved again.
         const A11Y = 1 << 5;
-        /// The layers its fragments start are checked and resolved again.
-        const LAYER = 1 << 6 | Self::RENDER.bits();
+        /// The layers its fragments start are checked and resolved again,
+        /// and composited again.
+        const LAYER = 1 << 6;
     }
 }
 
 impl PropHint {
+    /// Whether the change shows in the next frame: it paints or composites
+    /// differently.
+    pub const fn redraws(self) -> bool {
+        self.intersects(Self::PAINT.union(Self::LAYER))
+    }
+
     /// The flags to mark on the node's layout item. Empty when the layout
     /// has nothing to do.
     pub const fn layout(self) -> DirtyFlags {
         let mut flags = DirtyFlags::empty();
+        if self.contains(Self::PAINT) {
+            flags = flags.union(DirtyFlags::NEED_PAINT);
+        }
         if self.contains(Self::PRE_PAINT) {
             flags = flags.union(DirtyFlags::NEED_PRE_PAINT);
         }
@@ -90,7 +103,7 @@ pub trait MergeProp: ReactiveProp {
 const FULL: PropHint = PropHint::FULL_LAYOUT;
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
-const REPAINT: PropHint = PropHint::RENDER;
+const REPAINT: PropHint = PropHint::PAINT;
 const LAYER: PropHint = PropHint::LAYER;
 
 macro_rules! reactive_props {

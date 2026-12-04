@@ -32,12 +32,12 @@ impl<S: Styled> ImageStyled for S {}
 // Read by contents when they draw, so changes only paint again.
 impl ReactiveProp for ImageRendering {
     fn hint(&self, _: Option<&Self>) -> PropHint {
-        PropHint::RENDER
+        PropHint::PAINT
     }
 }
 
 impl ReactiveProp for ImageExtend {
     fn hint(&self, _: Option<&Self>) -> PropHint {
-        PropHint::RENDER
+        PropHint::PAINT
     }
 }

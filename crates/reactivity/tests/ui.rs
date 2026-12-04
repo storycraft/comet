@@ -180,7 +180,7 @@ async fn bindings_write_changes_and_mark_flags() {
 
         tree.borrow_mut().take_changes().for_each(drop);
 
-        // Repaint only: no layout flags.
+        // Repaint only: no layout steps, only painted again.
         set_red.set(255);
         settle().await;
         {
@@ -189,8 +189,11 @@ async fn bindings_write_changes_and_mark_flags() {
                 *tree.ui.prop::<Background>(text).unwrap(),
                 Background(paint(255))
             );
-            assert_eq!(flags(&tree, text), PropHint::RENDER);
-            assert!(flags(&tree, text).layout().is_empty());
+            assert_eq!(flags(&tree, text), PropHint::PAINT);
+            assert_eq!(
+                flags(&tree, text).layout(),
+                comet_layout::dirty::DirtyFlags::NEED_PAINT
+            );
             tree.take_changes().for_each(drop);
         }
 
@@ -205,7 +208,7 @@ async fn bindings_write_changes_and_mark_flags() {
             flags(&tree.borrow(), root),
             PropHint::FULL_LAYOUT | PropHint::BOX_LAYOUT
         );
-        assert_eq!(flags(&tree.borrow(), text), PropHint::RENDER);
+        assert_eq!(flags(&tree.borrow(), text), PropHint::PAINT);
         assert_eq!(tree.borrow_mut().take_changes().count(), 2);
 
         // Equal values are skipped.

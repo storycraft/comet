@@ -25,7 +25,7 @@ pub struct UiTree {
     /// Flags of the nodes changed since the last
     /// [`take_changes`](Self::take_changes).
     changes: FxHashMap<NodeKey, PropHint>,
-    /// Notified when a change marks [`PropHint::RENDER`], so the consumer
+    /// Notified when a change [redraws](PropHint::redraws), so the consumer
     /// paints again.
     redraw: Option<Trigger>,
 }
@@ -51,7 +51,7 @@ impl UiTree {
         self.redraw
     }
 
-    /// Notify `trigger` whenever a change marks [`PropHint::RENDER`]: the
+    /// Notify `trigger` whenever a change [redraws](PropHint::redraws): the
     /// consumer tracks it to know when to paint again. `None` stops
     /// notifying.
     pub fn set_redraw_trigger(&mut self, trigger: Option<Trigger>) {
@@ -59,7 +59,7 @@ impl UiTree {
     }
 
     /// Record `flags` for `node`, adding them to its earlier flags. Flags
-    /// with [`PropHint::RENDER`] notify the
+    /// that [redraw](PropHint::redraws) notify the
     /// [redraw trigger](Self::set_redraw_trigger).
     pub fn mark(&mut self, node: NodeKey, flags: PropHint) {
         if flags.is_empty() {
@@ -67,7 +67,7 @@ impl UiTree {
         }
 
         *self.changes.entry(node).or_default() |= flags;
-        if flags.contains(PropHint::RENDER)
+        if flags.redraws()
             && let Some(redraw) = self.redraw
         {
             redraw.notify();

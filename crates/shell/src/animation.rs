@@ -1,9 +1,10 @@
 //! Animations moving on a window's frames.
 //!
-//! An animation is bound to a node: on each frame while it runs, its handler
-//! gets the time since its previous frame, then the node is marked with
-//! [`PropHint::RENDER`]. The mark asks the window for the next frame, so
-//! frames continue while any animation runs, and stop once none does.
+//! An animation is always bound to a node: on each frame while it runs, its
+//! handler gets the time since its previous frame, then the node is marked
+//! with [`PropHint::PAINT`], painting it and the layers it paints in again.
+//! The mark asks the window for the next frame, so frames continue while any
+//! animation runs, and stop once none does.
 
 use core::time::Duration;
 use std::rc::Rc;
@@ -64,7 +65,7 @@ pub fn animate_while(
         if let Some(tree) = tree.upgrade()
             && let Ok(mut tree) = tree.try_borrow_mut()
         {
-            tree.mark(node, PropHint::RENDER);
+            tree.mark(node, PropHint::PAINT);
         }
 
         Some(time)
