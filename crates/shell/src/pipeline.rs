@@ -7,7 +7,7 @@
 use accesskit::{NodeId, TreeId, TreeInfo, TreeUpdate};
 use comet_accesskit::{AxKey, ax_key, builder::AxTreeBuilder, node_id, tree::AxTree};
 use comet_content::manager::ContentManager;
-use comet_geometry::{Size, UnitResolveContext};
+use comet_geom::{Size, UnitResolveContext};
 use comet_layout::{
     dirty::DirtyMap,
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},

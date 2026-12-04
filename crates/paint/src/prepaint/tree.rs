@@ -1,6 +1,6 @@
 use std::ops::Index;
 
-use comet_geometry::UnitResolveContext;
+use comet_geom::UnitResolveContext;
 #[cfg(doc)]
 use comet_layout::dirty::DirtyFlags;
 use comet_layout::{

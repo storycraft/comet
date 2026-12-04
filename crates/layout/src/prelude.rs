@@ -11,5 +11,5 @@ pub use crate::input::{
     tree::LayoutInputTree,
 };
 pub use crate::style::{self, LayoutConstraint, bx::*};
-pub use comet_geometry as geometry;
-pub use comet_geometry::{AutoValue, Point, Rect, StyleUnit};
+pub use comet_geom as geometry;
+pub use comet_geom::{AutoValue, Point, Rect, StyleUnit};

@@ -4,7 +4,7 @@ use comet_tree::{
     ui::{Props, Ui},
 };
 
-use comet_geometry::{AutoValue, Point, Size, StyleUnit, UnitResolveContext};
+use comet_geom::{AutoValue, Point, Size, StyleUnit, UnitResolveContext};
 
 use crate::{
     Content, DrawInput, MeasureInput, fit_transform,

@@ -1,6 +1,6 @@
 use anyrender::{AntiAliasing as EdgeMode, Glyph, Scene, recording::RenderCommand};
 use comet_content::manager::ContentManager;
-use comet_geometry::{AutoValue, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext};
+use comet_geom::{AutoValue, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext};
 use comet_layout::{
     dirty::DirtyMap,
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},

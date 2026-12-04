@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use comet_content::ContentId;
-use comet_geometry::{AutoValue, Rect, Size, StyleUnit};
+use comet_geom::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
     style::{LayoutConstraint, bx},
     taffy::style::resolve,

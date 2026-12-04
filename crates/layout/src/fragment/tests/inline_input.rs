@@ -9,7 +9,7 @@ use crate::{
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx,
 };
-use comet_geometry::Size;
+use comet_geom::Size;
 
 fn build(ui: &Ui, root: NodeKey) -> (LayoutInputTree, LayoutInputKey) {
     let mut tree = LayoutInputTree::new();

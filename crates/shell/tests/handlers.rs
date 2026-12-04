@@ -2,7 +2,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use comet_geometry::unit::*;
+use comet_geom::unit::*;
 use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::{
     event::{EventCx, Handler},

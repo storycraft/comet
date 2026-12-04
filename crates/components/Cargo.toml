@@ -28,7 +28,7 @@ comet-accesskit = { workspace = true, features = ["reactivity"] }
 comet-content = { workspace = true }
 comet-content-image = { workspace = true, optional = true }
 comet-content-svg = { workspace = true, optional = true }
-comet-geometry = { workspace = true }
+comet-geom = { workspace = true }
 comet-layout = { workspace = true }
 comet-paint = { workspace = true }
 comet-reactivity = { workspace = true }

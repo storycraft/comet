@@ -4,7 +4,7 @@
 use std::{fmt, rc::Rc, time::Duration};
 
 use comet_accesskit::reactivity::AxStyled;
-use comet_geometry::{AutoValue, unit::px};
+use comet_geom::{AutoValue, unit::px};
 use comet_paint::style::{Paint, UserSelect};
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
@@ -349,7 +349,7 @@ pub(crate) fn corner_mark<'a>(
     color: Color,
     style: impl FnOnce(NodeBuild<'a>) -> NodeBuild<'a>,
 ) -> NodeKey {
-    use comet_geometry::unit::{auto, percent, sides, size};
+    use comet_geom::unit::{auto, percent, sides, size};
 
     let node = cx
         .div()

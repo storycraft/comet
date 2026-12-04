@@ -11,7 +11,7 @@ use crate::{
     input::LayoutInputKey,
     taffy::{conv, style::Style},
 };
-use comet_geometry::StyleUnit;
+use comet_geom::StyleUnit;
 
 /// A custom layout algorithm for one box and its direct children.
 pub trait ContainerLayout: Send + Sync {

@@ -19,7 +19,7 @@ use crate::{
     style::bx::DisplayInner,
     taffy::conv,
 };
-use comet_geometry::Point;
+use comet_geom::Point;
 
 impl Engine<'_> {
     /// Lay out the box of the build root in the available space of the

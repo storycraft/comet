@@ -1,5 +1,5 @@
 use anyrender::NonUniformRoundedRectRadii;
-use comet_geometry::{AutoValue, Point, Rect, StyleUnit, UnitResolveContext};
+use comet_geom::{AutoValue, Point, Rect, StyleUnit, UnitResolveContext};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragment, BoxFragmentKey, tree::FragmentTree},

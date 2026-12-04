@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use comet_content::ContentId;
 use std::sync::Arc;
 
-use comet_geometry::{Size, StyleUnit};
+use comet_geom::{Size, StyleUnit};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{

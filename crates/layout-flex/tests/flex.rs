@@ -1,7 +1,7 @@
 use comet_content::manager::ContentManager;
 use std::ops::Deref;
 
-use comet_geometry::{AutoValue, Rect, Size, StyleUnit};
+use comet_geom::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{

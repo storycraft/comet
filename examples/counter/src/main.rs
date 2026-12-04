@@ -9,7 +9,7 @@ use comet::{
     ui_events::keyboard::{Key, NamedKey},
     winit::window::WindowAttributes,
 };
-use comet_geometry::{AutoValue, Point};
+use comet_geom::{AutoValue, Point};
 use comet_paint::style::{Paint, UserSelect};
 use comet_shell::cursor::CursorIcon;
 use kurbo::Affine;

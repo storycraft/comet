@@ -8,7 +8,7 @@
 //! [`AutoValue`] sides as well:
 //!
 //! ```
-//! use comet_geometry::{AutoValue, Rect, Size, StyleUnit, unit::*};
+//! use comet_geom::{AutoValue, Rect, Size, StyleUnit, unit::*};
 //!
 //! let padding: Rect<StyleUnit> = axis(px(8), px(16));
 //! let min_size: Size<AutoValue<StyleUnit>> = size(auto(), vh(100));

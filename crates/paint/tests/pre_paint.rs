@@ -1,6 +1,6 @@
 use anyrender::{NonUniformRoundedRectRadii, Scene, recording::RenderCommand};
 use comet_content::manager::ContentManager;
-use comet_geometry::{
+use comet_geom::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
 };
 use comet_layout::{

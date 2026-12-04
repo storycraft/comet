@@ -9,7 +9,7 @@ use super::LayoutInputKey;
 use parley::Alignment;
 
 use crate::style::bx;
-use comet_geometry::{StyleUnit, UnitResolveContext};
+use comet_geom::{StyleUnit, UnitResolveContext};
 
 /// Parley style of a text span. Its brush is set while shaping to the item
 /// owning the span, so glyph runs map back to their item.

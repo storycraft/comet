@@ -4,7 +4,7 @@ use std::sync::{
     atomic::{AtomicU32, Ordering},
 };
 
-use comet_geometry::{AutoValue, Size, StyleUnit};
+use comet_geom::{AutoValue, Size, StyleUnit};
 use comet_layout::{
     container::{ContainerContext, ContainerLayout},
     dirty::{DirtyFlags, DirtyMap},

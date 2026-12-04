@@ -77,7 +77,7 @@ impl Fixture {
             props: self.props(),
             size: kurbo::Size::new(width, height),
             scale_factor: self.scale_factor,
-            units: comet_geometry::UnitResolveContext::default(),
+            units: comet_geom::UnitResolveContext::default(),
         }
     }
 }

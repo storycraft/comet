@@ -17,7 +17,7 @@ use core::iter::successors;
 use std::time::{Duration, Instant};
 
 use accesskit::{Action, ActionRequest, TreeUpdate};
-use comet_geometry::AutoValue;
+use comet_geom::AutoValue;
 use comet_reactivity::cx::UiCx;
 use comet_transition::TransitionContext;
 use comet_tree::{node::NodeKey, style::StyleProp};
@@ -286,7 +286,7 @@ impl View {
         self.ui.poll();
 
         let size = self.viewport.size();
-        let viewport = comet_geometry::Size::new(size.width, size.height);
+        let viewport = comet_geom::Size::new(size.width, size.height);
         let laid_out = self
             .pipeline
             .layout(

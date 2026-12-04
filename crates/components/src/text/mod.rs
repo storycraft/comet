@@ -5,7 +5,7 @@
 //! `text`, styled for its kind before the caller's `style`.
 
 use comet_accesskit::reactivity::AxStyled;
-use comet_geometry::{AutoValue, unit::*};
+use comet_geom::{AutoValue, unit::*};
 use comet_layout::style::bx;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},

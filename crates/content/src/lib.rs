@@ -24,7 +24,7 @@ pub mod style;
 use std::num::NonZeroU64;
 
 use anyrender::Scene;
-use comet_geometry::UnitResolveContext;
+use comet_geom::UnitResolveContext;
 use comet_tree::ui::Props;
 
 /// Opaque identifier of a [`Content`] in a [`ContentManager`](manager::ContentManager).

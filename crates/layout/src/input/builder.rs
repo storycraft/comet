@@ -14,7 +14,7 @@ use crate::{
     },
     style::bx::{DisplayInner, DisplayOuter},
 };
-use comet_geometry::{Size, UnitResolveContext};
+use comet_geom::{Size, UnitResolveContext};
 
 /// Builds a [`LayoutInputTree`] that mirrors the source UI 1:1.
 #[derive(Default)]

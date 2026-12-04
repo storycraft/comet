@@ -1,7 +1,7 @@
 //! Progress bars.
 
 use comet_accesskit::reactivity::AxStyled;
-use comet_geometry::unit::*;
+use comet_geom::unit::*;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,
@@ -53,7 +53,7 @@ pub fn progress_bar<'a>(
         node.size(size(auto(), px(HEIGHT)))
             .border_radius(all(px(HEIGHT / 2.0)))
             .background(solid(palette::TRACK))
-            .overflow(comet_geometry::Point::new(
+            .overflow(comet_geom::Point::new(
                 taffy::Overflow::Clip,
                 taffy::Overflow::Clip,
             ))

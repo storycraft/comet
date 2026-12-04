@@ -1,4 +1,4 @@
-use comet_geometry::{AutoValue, StyleUnit};
+use comet_geom::{AutoValue, StyleUnit};
 use comet_layout::{container::ContainerContext, fragment::NodeLayoutBits};
 use comet_tree::ui::Props;
 use taffy::{

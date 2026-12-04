@@ -4,7 +4,7 @@
 //! [`ObjectStyle`] gathers them and holds the helpers contents measure and
 //! draw with.
 
-use comet_geometry::{AutoValue, Point, Size, StyleUnit, UnitResolveContext};
+use comet_geom::{AutoValue, Point, Size, StyleUnit, UnitResolveContext};
 use comet_tree::{
     style::{StyleProp, define_style_props},
     ui::Props,

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use anyrender::filters::FilterEffect;
-use comet_geometry::{AutoValue, Point as StylePoint, StyleUnit, UnitResolveContext};
+use comet_geom::{AutoValue, Point as StylePoint, StyleUnit, UnitResolveContext};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{

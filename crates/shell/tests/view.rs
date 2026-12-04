@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
 };
 
-use comet_geometry::{Point as StylePoint, unit::*};
+use comet_geom::{Point as StylePoint, unit::*};
 use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::{style::InputStyled, view::View};
 use comet_tree::node::NodeKey;

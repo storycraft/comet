@@ -1,6 +1,6 @@
 pub mod bx;
 
-use comet_geometry::{Size, UnitResolveContext};
+use comet_geom::{Size, UnitResolveContext};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutConstraint {

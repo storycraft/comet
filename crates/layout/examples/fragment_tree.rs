@@ -1,7 +1,7 @@
 use comet_content::manager::ContentManager;
 mod common;
 
-use comet_geometry::Size;
+use comet_geom::Size;
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{

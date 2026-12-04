@@ -13,7 +13,7 @@ comet = { path = "./crates/comet" }
 comet-tree = { path = "./crates/tree" }
 comet-slotmap-tree = { path = "./crates/slotmap-tree" }
 comet-content = { path = "./crates/content" }
-comet-geometry = { path = "./crates/geometry" }
+comet-geom = { path = "./crates/geom" }
 comet-content-image = { path = "./crates/content-image" }
 comet-content-svg = { path = "./crates/content-svg" }
 comet-layout = { path = "./crates/layout" }

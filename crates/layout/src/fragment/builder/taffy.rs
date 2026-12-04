@@ -27,7 +27,7 @@ use crate::{
     style::LayoutConstraint,
     taffy::{conv, style::Style},
 };
-use comet_geometry::{Point, Size};
+use comet_geom::{Point, Size};
 
 /// The Taffy node id of a box.
 pub(crate) fn node_id(key: BoxFragmentKey) -> taffy::NodeId {

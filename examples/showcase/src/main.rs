@@ -17,7 +17,7 @@ use comet::{
     ui_events::keyboard::{Key, NamedKey},
     winit::window::WindowAttributes,
 };
-use comet_geometry::{AutoValue, Point};
+use comet_geom::{AutoValue, Point};
 use comet_layout::style::bx::{DisplayInner, DisplayOuter};
 use comet_paint::style::Paint;
 use comet_paint::style::{BoxDecorationBreak, UserSelect};

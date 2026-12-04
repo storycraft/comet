@@ -1,7 +1,7 @@
 use core::f64::consts::TAU;
 
 use comet::prelude::*;
-use comet_geometry::AutoValue;
+use comet_geom::AutoValue;
 use kurbo::Affine;
 use peniko::Color;
 use taffy::AlignItems;

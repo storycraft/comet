@@ -1,5 +1,5 @@
 use comet::prelude::*;
-use comet_geometry::{AutoValue, Point, StyleUnit};
+use comet_geom::{AutoValue, Point, StyleUnit};
 use comet_reactivity::cx::NodeBuild;
 use peniko::Color;
 use taffy::FlexWrap;

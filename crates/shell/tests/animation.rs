@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use comet_geometry::unit::*;
+use comet_geom::unit::*;
 use comet_reactivity::{cx::UiCx, prop::PropHint, style::Styled};
 use comet_shell::{
     animation::{animate, animate_while},

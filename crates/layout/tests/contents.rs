@@ -3,7 +3,7 @@
 use comet_content::{
     Content, DrawInput, MeasureInput, manager::ContentManager, style::ObjectStyle,
 };
-use comet_geometry::{AutoValue, Rect, Size, StyleUnit};
+use comet_geom::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
     dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},

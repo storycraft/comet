@@ -4,7 +4,7 @@ use crate::{
     style::LayoutConstraint,
     taffy::style,
 };
-use comet_geometry::Size;
+use comet_geom::Size;
 use slotmap::SlotMap;
 
 #[test]

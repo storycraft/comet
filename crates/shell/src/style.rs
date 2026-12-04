@@ -20,7 +20,7 @@
 
 use core::cell::RefCell;
 
-use comet_geometry::AutoValue;
+use comet_geom::AutoValue;
 use comet_reactivity::{
     prop::{MergeProp, PropHint, ReactiveProp},
     style::Styled,

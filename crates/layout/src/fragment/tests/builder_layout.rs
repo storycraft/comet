@@ -11,7 +11,7 @@ use crate::{
     fragment::{BoxFragmentLink, BoxFragmentType, FragmentGeometry, FragmentRef, InlineLayout},
     style::bx,
 };
-use comet_geometry::{AutoValue, Point, Rect, Size, StyleUnit};
+use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
 
 /// A box of `width` by `height` pixels.
 fn fixed(ui: &mut Ui, width: f64, height: f64) -> NodeKey {

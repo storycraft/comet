@@ -3,7 +3,7 @@
 use comet::reactive_graph::signal::{ReadSignal, RwSignal};
 use comet::{prelude::*, winit::window::WindowAttributes};
 use comet_components::{prelude::*, svg::SvgSource};
-use comet_geometry::{AutoValue, Point};
+use comet_geom::{AutoValue, Point};
 use comet_paint::style::Paint;
 use peniko::Color;
 use taffy::{AlignItems, FlexDirection, FlexWrap, Overflow};

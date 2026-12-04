@@ -1,7 +1,7 @@
 use comet::prelude::*;
 use comet_content::{ContentId, style::ObjectFit};
 use comet_content_image::ImageContent;
-use comet_geometry::{AutoValue, Size};
+use comet_geom::{AutoValue, Size};
 use comet_layout::style::bx::{DisplayInner, DisplayOuter};
 use comet_paint::style::Paint;
 use comet_reactivity::cx::NodeBuild;

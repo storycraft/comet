@@ -22,7 +22,7 @@ use slotmap::new_key_type;
 use inline::InlineLayout;
 
 use crate::{input::LayoutInputKey, taffy::style::Style};
-use comet_geometry::{Point, Rect, Size, StyleUnit};
+use comet_geom::{Point, Rect, Size, StyleUnit};
 
 new_key_type! {
     pub struct BoxFragmentKey;

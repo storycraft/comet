@@ -4,7 +4,7 @@
 //! follows the scroll of another node, its target, from its laid out box,
 //! and scrolls it when its thumb is dragged or its track pressed.
 
-use comet_geometry::{Point, unit::*};
+use comet_geom::{Point, unit::*};
 use comet_paint::style::{ScrollLeft, ScrollTop, UserSelect};
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
@@ -130,7 +130,7 @@ pub fn scrollbar<'a>(
     );
 
     let node = node
-        .selectable(comet_geometry::AutoValue::Value(UserSelect::None))
+        .selectable(comet_geom::AutoValue::Value(UserSelect::None))
         .opacity(Signal::derive(move || {
             if state.get().is_some() { 1.0 } else { 0.0 }
         }))

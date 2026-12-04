@@ -2,7 +2,7 @@ use comet_content::manager::ContentManager;
 use std::{cell::RefCell, rc::Rc};
 
 use any_spawner::Executor;
-use comet_geometry::{
+use comet_geom::{
     AutoValue, Rect, Size, StyleUnit,
     unit::{auto, axis, percent, px, vh},
 };
@@ -283,7 +283,7 @@ async fn helpers_bind_values_and_signals() {
                 .gap(gap)
                 .font_size(size)
                 .padding(axis(px(2), percent(50)))
-                .min_size(comet_geometry::unit::size(auto(), vh(100)))
+                .min_size(comet_geom::unit::size(auto(), vh(100)))
                 .append()
         });
 
@@ -593,7 +593,7 @@ fn hints_are_symmetric() {
 
 #[test]
 fn overflow_changes_layers_only_when_scrolling_starts_or_stops() {
-    use comet_geometry::Point;
+    use comet_geom::Point;
     use comet_layout::style::bx::Overflow;
 
     let overflow = |x, y| Overflow(Point::new(x, y));

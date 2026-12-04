@@ -1,7 +1,7 @@
 //! Sliders.
 
 use comet_accesskit::reactivity::AxStyled;
-use comet_geometry::unit::*;
+use comet_geom::unit::*;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,
@@ -96,13 +96,13 @@ pub fn slider<'a>(
     let node = node
         .focusable(Signal::derive(move || !disabled.get()))
         .cursor(Signal::derive(move || {
-            comet_geometry::AutoValue::Value(Some(if disabled.get() {
+            comet_geom::AutoValue::Value(Some(if disabled.get() {
                 CursorIcon::NotAllowed
             } else {
                 CursorIcon::Pointer
             }))
         }))
-        .selectable(comet_geometry::AutoValue::Value(
+        .selectable(comet_geom::AutoValue::Value(
             comet_paint::style::UserSelect::None,
         ))
         .on_pointer_down(move |cx, _| {

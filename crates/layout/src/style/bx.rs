@@ -7,8 +7,8 @@ use parley;
 use taffy;
 
 use crate::container::ContainerLayout;
-use comet_geometry as geometry;
-use comet_geometry::{AutoValue, Point, Rect, StyleUnit};
+use comet_geom as geometry;
+use comet_geom::{AutoValue, Point, Rect, StyleUnit};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum DisplayOuter {

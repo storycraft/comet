@@ -6,7 +6,7 @@ use crate::style::{
     LayoutConstraint,
     bx::{self, DisplayInner},
 };
-use comet_geometry::{self as geometry, AutoValue, StyleUnit};
+use comet_geom::{self as geometry, AutoValue, StyleUnit};
 
 /// Box style adapter shared by layout algorithms.
 ///

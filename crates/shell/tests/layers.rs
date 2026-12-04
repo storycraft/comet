@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use comet_geometry::{AutoValue, Point as StylePoint, unit::*};
+use comet_geom::{AutoValue, Point as StylePoint, unit::*};
 use comet_paint::{layer::PaintLayerKey, painter::LayerPart, style::Paint};
 use comet_reactivity::{cx::UiCx, style::Styled};
 use comet_shell::view::View;

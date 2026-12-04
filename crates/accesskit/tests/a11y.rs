@@ -10,7 +10,7 @@ use comet_accesskit::{
     tree::AxTree,
 };
 use comet_content::manager::ContentManager;
-use comet_geometry::{AutoValue, Point, Rect, Size, StyleUnit};
+use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},

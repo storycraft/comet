@@ -20,7 +20,7 @@ use crate::{
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_geometry::{AutoValue, Size, StyleUnit};
+use comet_geom::{AutoValue, Size, StyleUnit};
 
 /// A container algorithm that counts its layouts, sizes itself by its known
 /// dimensions, and returns the given bits.

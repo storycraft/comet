@@ -27,7 +27,7 @@ use crate::{
     },
     input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
 };
-use comet_geometry::{Point, Size};
+use comet_geom::{Point, Size};
 
 /// A piece of an inline element open on the current line.
 #[derive(Debug, Clone, Copy)]

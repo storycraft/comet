@@ -8,7 +8,7 @@ license = { workspace = true }
 
 [dependencies]
 bon = { workspace = true }
-comet-geometry = { workspace = true }
+comet-geom = { workspace = true }
 bitflags = { workspace = true }
 comet-slotmap-tree = { workspace = true }
 comet-content = { workspace = true }
