@@ -113,7 +113,8 @@ impl PaintLayerTree {
     pub fn scroll_offset(&self, owner: BoxFragmentKey) -> Vec2 {
         self.layer_of(owner)
             .and_then(|layer| self.layers.get(layer))
-            .map_or(Vec2::ZERO, |item| item.scroll)
+            .and_then(|item| item.scroll)
+            .unwrap_or_default()
     }
 
     pub fn clear(&mut self) {

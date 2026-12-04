@@ -314,7 +314,7 @@ impl PaintLayerBuilder {
             filter: None,
             backdrop_filter: None,
             blend_mode: None,
-            scroll: Vec2::ZERO,
+            scroll: None,
             pass: self.pass,
         });
         tree.by_owner.insert(owner, layer);
@@ -567,17 +567,16 @@ impl Sources<'_> {
         let principal = fragment.is_some_and(|fragment| BoxRole::of(fragment).is_principal());
         let props = props.filter(|&props| principal && scrolls(props));
 
-        item.scroll = match props.zip(self.fragments.scroll_range(item.owner)) {
-            Some((props, max)) => {
+        item.scroll = props
+            .zip(self.fragments.scroll_range(item.owner))
+            .map(|(props, max)| {
                 let ScrollLeft(left) = props.get_or_default();
                 let ScrollTop(top) = props.get_or_default();
 
                 // `max` first maps NaN to 0, which `min` would map to the
                 // range instead. The range is at least 0.
                 Vec2::new(left.max(0.0).min(max.x), top.max(0.0).min(max.y))
-            }
-            _ => Vec2::ZERO,
-        };
+            });
     }
 
     /// The own transform of a principal box with `props`: its [`Transform`]

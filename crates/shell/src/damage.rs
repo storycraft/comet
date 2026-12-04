@@ -4,7 +4,8 @@
 //! A layer's contents are what a
 //! [`CometLayerPainter`](comet_paint::painter::CometLayerPainter) draws for
 //! it: its owner and the fragments painting in it, in its owner's local
-//! coordinates, with its scroll offset. Where the layer is placed, and its
+//! coordinates. The fragments of a scrolling layer are kept unscrolled, apart
+//! from its owner. Where the layer is placed, its scroll offset, and its
 //! transform, opacity, filters and blend mode, are applied when compositing
 //! it, so changing them leaves its contents as they are.
 
@@ -17,7 +18,6 @@ use comet_paint::{
     layer::{PaintLayerKey, tree::PaintLayerTree},
     selection::rects::SelectionRects,
 };
-use kurbo::Vec2;
 use slotmap::SecondaryMap;
 
 /// A layer as the last update saw it.
@@ -25,7 +25,6 @@ use slotmap::SecondaryMap;
 struct Seen {
     owner: BoxFragmentKey,
     parent: Option<PaintLayerKey>,
-    scroll: Vec2,
     /// The last update reaching the layer.
     pass: u32,
 }
@@ -131,8 +130,8 @@ impl LayerDamage {
     }
 
     /// Compare the layers with those of the last update. A layer gaining or
-    /// losing a child layer paints the fragments of its child differently,
-    /// and a layer scrolling moves its contents.
+    /// losing a child layer paints the fragments of its child differently.
+    /// Scrolling only moves contents when compositing, changing no layer.
     fn compare_layers(&mut self, sources: &DamageSources<'_>) {
         let tree = &sources.layers.layers;
         self.pass = self.pass.wrapping_add(1);
@@ -144,7 +143,6 @@ impl LayerDamage {
             let now = Seen {
                 owner: item.owner,
                 parent,
-                scroll: item.scroll,
                 pass,
             };
 
@@ -161,8 +159,6 @@ impl LayerDamage {
                         for parent in [before.parent, parent].into_iter().flatten() {
                             self.layers.insert(parent, ());
                         }
-                    } else if before.scroll != now.scroll {
-                        self.layers.insert(layer, ());
                     }
                 }
             }

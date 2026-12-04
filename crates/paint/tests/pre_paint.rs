@@ -1943,6 +1943,24 @@ fn scroll_resolves_only_for_scroll_containers() {
         ]
     );
     assert_eq!(f.scroll(&ui, root), Vec2::ZERO);
+
+    // Scroll containers have an offset even at zero; other boxes have none.
+    let (layers, _) = f.layers(&ui);
+    let offsets = nodes.map(|node| {
+        layers
+            .layer_of(f.box_of(node))
+            .and_then(|layer| layers.layers[layer].scroll)
+    });
+    assert_eq!(
+        offsets,
+        [
+            Some(Vec2::new(3.0, 7.0)),
+            Some(Vec2::new(3.0, 7.0)),
+            None,
+            None,
+            Some(Vec2::ZERO),
+        ]
+    );
 }
 
 #[test]

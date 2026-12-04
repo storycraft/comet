@@ -20,7 +20,6 @@ anyrender = { workspace = true }
 kurbo = { workspace = true }
 peniko = { workspace = true }
 anyrender_vello_gpu = "0.12.0"
-slotmap = { workspace = true }
 vello_gpu = "0.4.0"
 wgpu = "30.0.2"
 wgpu_context = "0.11.0"

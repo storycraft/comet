@@ -9,12 +9,12 @@ use comet_layout::{
     input::tree::LayoutInputTree,
 };
 use comet_tree::ui::Ui;
-use kurbo::{Affine, Rect};
+use kurbo::{Affine, Rect, Vec2};
 use peniko::BlendMode;
 
 use super::{
-    Bases, CometLayerPainter, LayerPlacement, LayerSurfaces, Sources, Transforms, local_rect,
-    push_clip,
+    Bases, CometLayerPainter, LayerPart, LayerPlacement, LayerSurfaces, Sources, Transforms,
+    local_rect, push_clip,
 };
 use crate::{
     layer::{PaintLayerKey, tree::PaintLayerTree},
@@ -139,11 +139,13 @@ impl CometCompositePainter {
     ///
     /// Each layer of a box, `root` and every layer under it, is offered to
     /// `surfaces` where its contents paint, inside its group and the clips
-    /// around it: with its owner, after its backdrop filter, or, when child
-    /// layers with a negative z index paint between its owner and its other
-    /// fragments, without its owner, after those child layers, inside its
-    /// owner's clip. Layers it does not draw and the layers of inline
-    /// elements paint directly. Its child layers are offered on their own.
+    /// around it, after its backdrop filter: as a [`LayerPart::Whole`], or,
+    /// when it scrolls or child layers with a negative z index paint between
+    /// its owner and its other fragments, as its [`LayerPart::Owner`] and,
+    /// after those child layers and inside its owner's clip, its
+    /// [`LayerPart::Contents`], unscrolled with the scroll offset to move
+    /// them by. Parts it does not draw and the layers of inline elements
+    /// paint directly. Its child layers are offered on their own.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_with_surfaces<S: PaintScene>(
         &mut self,
@@ -202,12 +204,19 @@ impl CometCompositePainter {
         self.draw_layer(sources, root, parent, None, surfaces, scene);
     }
 
-    /// Draw the contents of `layer`, a layer of `layers` owned by a box,
-    /// into `scene` on their own: its owner if `with_owner`, then the
-    /// fragments painting in it, inside its owner's clip and scrolled by its
-    /// scroll offset, without its child layers. Its transform, opacity,
-    /// filters, blend mode and the clips of its ancestors are not applied:
-    /// [`Self::draw_with_surfaces`] applies them when compositing it.
+    /// Draw `part` of `layer`, a layer of `layers` owned by a box, into
+    /// `scene` on its own, without its child layers:
+    ///
+    /// - [`LayerPart::Whole`]: its owner, then the fragments painting in it,
+    ///   inside its owner's clip and scrolled by its scroll offset.
+    /// - [`LayerPart::Owner`]: its owner only.
+    /// - [`LayerPart::Contents`]: the fragments painting in it, unscrolled
+    ///   and unclipped.
+    ///
+    /// Its transform, opacity, filters, blend mode and the clips of its
+    /// ancestors are not applied: [`Self::draw_with_surfaces`] applies them
+    /// when compositing it, with the owner's clip and scroll offset for
+    /// [`LayerPart::Contents`].
     ///
     /// `transform` maps the owner's local coordinates, in logical units, to
     /// the scene, which covers `viewport`. Fragments outside it are skipped.
@@ -227,7 +236,7 @@ impl CometCompositePainter {
         transform: Affine,
         viewport: Rect,
         scale_factor: f64,
-        with_owner: bool,
+        part: LayerPart,
         scene: &mut impl PaintScene,
     ) {
         if !(scale_factor > 0.0 && scale_factor.is_finite()) {
@@ -260,21 +269,32 @@ impl CometCompositePainter {
             transform,
             inverse: (transform.determinant() != 0.0).then(|| transform.inverse()),
         };
-        let bases = Bases::one(owner, transforms.contents(layers, owner));
-
         self.layer.clear();
 
-        if with_owner {
-            self.layer
-                .draw_owner(sources, owner, fragment, transforms, &bases, None, scene);
-        }
+        match part {
+            LayerPart::Owner => {
+                let bases = Bases::one(owner, transforms);
+                self.layer
+                    .draw_owner(sources, owner, fragment, transforms, &bases, None, scene);
+            }
+            LayerPart::Contents => {
+                let bases = Bases::one(owner, transforms);
+                self.layer
+                    .draw_contents(sources, owner, fragment, transforms, &bases, None, scene);
+            }
+            LayerPart::Whole => {
+                let bases = Bases::one(owner, transforms.contents(layers, owner));
+                self.layer
+                    .draw_owner(sources, owner, fragment, transforms, &bases, None, scene);
 
-        let (clip, clipped) = push_clip(sources, owner, fragment, transforms, None, scene);
-        self.layer
-            .draw_contents(sources, owner, fragment, transforms, &bases, clip, scene);
+                let (clip, clipped) = push_clip(sources, owner, fragment, transforms, None, scene);
+                self.layer
+                    .draw_contents(sources, owner, fragment, transforms, &bases, clip, scene);
 
-        if clipped {
-            scene.pop_layer();
+                if clipped {
+                    scene.pop_layer();
+                }
+            }
         }
     }
 
@@ -388,30 +408,44 @@ impl CometCompositePainter {
             );
         }
 
-        // Box layers may be drawn from a surface, holding the owner unless
-        // child layers paint between it and its contents.
+        // Box layers may be drawn from surfaces: whole, or as their owner and
+        // their contents when child layers paint between them, or when the
+        // contents scroll while the owner stays.
         let offer = !inline;
         let negative = sources
             .layers
             .layers
             .first_child(key)
             .is_some_and(|child| sources.layers.layers[child].z_index < 0);
-        let placement = LayerPlacement {
-            layer: key,
-            transform: transforms.transform,
-            clip,
-            with_owner: !negative,
-        };
+        let split = negative || layer.scroll.is_some();
+        let scroll = layer.scroll.unwrap_or_default();
         let mut surfaced = false;
 
         // The owner paints outside its own clip, and its descendants inside
         // it, child layers included. Inline elements do not clip.
-        if offer && !negative {
-            surfaced = surfaces.draw_layer(&placement, scene);
+        if offer {
+            surfaced = surfaces.draw_layer(
+                &LayerPlacement {
+                    layer: key,
+                    part: if split {
+                        LayerPart::Owner
+                    } else {
+                        LayerPart::Whole
+                    },
+                    transform: transforms.transform,
+                    scroll: Vec2::ZERO,
+                    clip,
+                },
+                scene,
+            );
         }
         if !surfaced {
             self.layer
                 .draw_owner(sources, owner, fragment, transforms, &bases, clip, scene);
+        }
+        // A split layer's contents are offered on their own.
+        if split {
+            surfaced = false;
         }
         let (clip, clipped) = if inline {
             (clip, false)
@@ -439,8 +473,17 @@ impl CometCompositePainter {
             self.draw_child(sources, child, &bases, clip, surfaces, scene);
         }
 
-        if offer && negative {
-            surfaced = surfaces.draw_layer(&placement, scene);
+        if offer && split {
+            surfaced = surfaces.draw_layer(
+                &LayerPlacement {
+                    layer: key,
+                    part: LayerPart::Contents,
+                    transform: transforms.transform,
+                    scroll,
+                    clip,
+                },
+                scene,
+            );
         }
         if !surfaced {
             self.layer

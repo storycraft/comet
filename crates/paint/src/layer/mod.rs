@@ -99,8 +99,10 @@ pub struct PaintLayerItem {
     /// included, from its [`ScrollLeft`](crate::style::ScrollLeft) and
     /// [`ScrollTop`](crate::style::ScrollTop), clamped to the range its
     /// content overflows the padding box by, towards the right and bottom.
-    /// Zero unless the owner is a scroll container, scrolling or hiding its
-    /// overflow on an axis.
+    /// `None` unless the owner is a scroll container, scrolling or hiding
+    /// its overflow on an axis, even at a zero offset: its descendants then
+    /// move with the offset while the owner stays in place, so renderers
+    /// keep them apart from the owner.
     ///
     /// A scroll container never splits, so it generates a single box
     /// fragment the offset applies to. The range is its
@@ -109,7 +111,7 @@ pub struct PaintLayerItem {
     /// whose fragments changed with
     /// [`DirtyFlags::NEED_LAYER`](comet_layout::dirty::DirtyFlags::NEED_LAYER),
     /// so the offset is resolved again.
-    pub scroll: Vec2,
+    pub scroll: Option<Vec2>,
 
     /// The last build or update that reached the layer, to find the layers
     /// it left behind.

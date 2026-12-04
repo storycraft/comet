@@ -742,7 +742,6 @@ dependencies = [
  "kurbo",
  "peniko",
  "reactive_graph",
- "slotmap",
  "ui-events",
  "ui-events-winit",
  "vello_gpu",

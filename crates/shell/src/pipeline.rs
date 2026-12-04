@@ -17,7 +17,7 @@ use comet_layout::{
 use comet_paint::{
     hit::PaintHitTester,
     layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
-    painter::{CometCompositePainter, LayerSurfaces, layer_contents_bounds},
+    painter::{CometCompositePainter, LayerPart, LayerSurfaces, layer_contents_bounds},
     prepaint::{builder::PrepaintTreeBuilder, fragment::BoxRole, tree::PrepaintTree},
     selection::{Selection, rects::SelectionRects},
 };
@@ -594,8 +594,8 @@ impl PaintFrame<'_> {
         );
     }
 
-    /// Draw the contents of `layer` on their own, with `transform` mapping
-    /// its owner's local coordinates to `scene`, covering `viewport`: see
+    /// Draw `part` of `layer` on its own, with `transform` mapping its
+    /// owner's local coordinates to `scene`, covering `viewport`: see
     /// [`CometCompositePainter::draw_layer_contents`].
     pub fn paint_layer_contents(
         &self,
@@ -603,7 +603,7 @@ impl PaintFrame<'_> {
         layer: PaintLayerKey,
         transform: Affine,
         viewport: kurbo::Rect,
-        with_owner: bool,
+        part: LayerPart,
         scene: &mut impl anyrender::PaintScene,
     ) {
         let trees = self.trees;
@@ -620,17 +620,27 @@ impl PaintFrame<'_> {
             transform,
             viewport,
             self.scale_factor,
-            with_owner,
+            part,
             scene,
         );
     }
 
-    /// Bounds of the contents of `layer`, in its owner's local coordinates:
-    /// see [`layer_contents_bounds`].
-    pub fn layer_contents_bounds(&self, layer: PaintLayerKey) -> Option<kurbo::Rect> {
+    /// Bounds of `part` of `layer`, in its owner's local coordinates: see
+    /// [`layer_contents_bounds`].
+    pub fn layer_contents_bounds(
+        &self,
+        layer: PaintLayerKey,
+        part: LayerPart,
+    ) -> Option<kurbo::Rect> {
         let trees = self.trees;
 
-        layer_contents_bounds(&trees.fragments, &trees.prepaint, &trees.layers, layer)
+        layer_contents_bounds(
+            &trees.fragments,
+            &trees.prepaint,
+            &trees.layers,
+            layer,
+            part,
+        )
     }
 }
 

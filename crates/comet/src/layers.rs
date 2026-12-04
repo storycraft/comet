@@ -2,8 +2,12 @@
 //!
 //! Every paint layer, the root included, keeps its contents in a texture of
 //! its own, drawn with a [`VelloGpuScenePainter`] only when the layer
-//! changed, when it is composited at another scale or subpixel offset, or
-//! when more of it comes into view. The window's scene is only the final
+//! changed, or when it is composited at another scale or subpixel offset.
+//! A layer that scrolls, or whose owner paints apart from its contents,
+//! keeps its owner and its unscrolled contents in two textures: scrolling
+//! only moves the contents' texture, by whole pixels. Textures hold all of a
+//! layer's contents, up to the device's largest texture size, so nothing is
+//! drawn again as it comes into view. The window's scene is only the final
 //! composite: each frame, it fills the textures where the layers are placed,
 //! with their groups and clips, as [`Paint::Resource`] fills of textures
 //! registered in the window renderer's
@@ -13,14 +17,15 @@
 
 use anyrender::{AntiAliasing, Paint, PaintScene, RenderContext, ResourceId};
 use anyrender_vello_gpu::{ExternalTextures, ImageCache, ImageManager, VelloGpuScenePainter};
+use std::collections::HashMap;
+
 use comet_paint::{
     layer::PaintLayerKey,
-    painter::{CometCompositePainter, LayerPlacement, LayerSurfaces},
+    painter::{CometCompositePainter, LayerPart, LayerPlacement, LayerSurfaces},
 };
 use comet_shell::pipeline::PaintFrame;
-use kurbo::{Affine, Insets, Rect};
+use kurbo::{Affine, Insets, Rect, Vec2};
 use peniko::{Fill, ImageBrush, ImageSampler};
-use slotmap::SecondaryMap;
 use vello_gpu::{
     RenderOptions, RenderSettings, RenderTarget, RenderTargetConfig, Renderer, Resources, Scene,
 };
@@ -41,10 +46,6 @@ const TEXTURE_FORMAT: TextureFormat = TextureFormat::Bgra8UnormSrgb;
 /// encoded once more when drawn and decoded when sampled, which cancel out.
 const LINEAR_VIEW_FORMAT: TextureFormat = TextureFormat::Bgra8Unorm;
 
-/// Pixels drawn around the visible part of a layer, so it moves or scrolls
-/// a little without being drawn again.
-const MARGIN: f64 = 128.0;
-
 /// Logical units added around a layer's contents for antialiasing and the
 /// outlines of its descendants.
 const BLEED: f64 = 2.0;
@@ -61,7 +62,7 @@ pub(crate) struct LayerCompositor {
     /// Draws the contents of layers into their textures.
     contents: CometCompositePainter,
     gpu: Option<Gpu>,
-    textures: SecondaryMap<PaintLayerKey, LayerTexture>,
+    textures: HashMap<(PaintLayerKey, LayerPart), LayerTexture>,
 }
 
 /// What drawing into layer textures needs, on the window's device.
@@ -84,10 +85,10 @@ struct Gpu {
 /// the scene.
 #[derive(Clone, Copy, PartialEq)]
 struct Raster {
-    /// Maps the owner's local coordinates to raster space. Raster space
-    /// is in physical pixels, its pixel grid aligned with the scene's.
+    /// Maps the owner's local coordinates, unscrolled, to raster space.
+    /// Raster space is in physical pixels, its pixel grid aligned with the
+    /// scene's.
     local: Affine,
-    with_owner: bool,
 }
 
 struct LayerTexture {
@@ -99,7 +100,7 @@ struct LayerTexture {
     raster: Option<Raster>,
     /// Area of raster space the texture holds, from its top-left pixel.
     region: PixelRegion,
-    /// Whether it was composited this frame.
+    /// Whether its layer part was composited this frame, in view or not.
     used: bool,
 }
 
@@ -168,8 +169,10 @@ impl LayerCompositor {
 
     /// Draw the contents of `layer` again before compositing it next.
     pub fn invalidate(&mut self, layer: PaintLayerKey) {
-        if let Some(texture) = self.textures.get_mut(layer) {
-            texture.raster = None;
+        for part in [LayerPart::Whole, LayerPart::Owner, LayerPart::Contents] {
+            if let Some(texture) = self.textures.get_mut(&(layer, part)) {
+                texture.raster = None;
+            }
         }
     }
 
@@ -185,7 +188,7 @@ impl LayerCompositor {
 
         match gpu {
             Some(gpu) => {
-                for (_, texture) in textures.iter_mut() {
+                for texture in textures.values_mut() {
                     texture.used = false;
                 }
 
@@ -231,7 +234,7 @@ struct Surfaces<'a, 'f> {
     frame: &'a PaintFrame<'f>,
     painter: &'a mut CometCompositePainter,
     gpu: &'a mut Gpu,
-    textures: &'a mut SecondaryMap<PaintLayerKey, LayerTexture>,
+    textures: &'a mut HashMap<(PaintLayerKey, LayerPart), LayerTexture>,
 }
 
 impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
@@ -241,8 +244,15 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
         scene: &mut VelloGpuScenePainter<'s>,
     ) -> bool {
         let frame = self.frame;
-        let layer = placement.layer;
-        let Some(bounds) = frame.layer_contents_bounds(layer) else {
+        let key = (placement.layer, placement.part);
+
+        // Kept while its layer part is composited, even out of view, so it
+        // is not drawn again when it comes back.
+        if let Some(texture) = self.textures.get_mut(&key) {
+            texture.used = true;
+        }
+
+        let Some(bounds) = frame.layer_contents_bounds(placement.layer, placement.part) else {
             return false;
         };
         let bounds = bounds + Insets::uniform(BLEED);
@@ -254,7 +264,7 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
         }
 
         // The part of the layer in view, in raster space.
-        let contents = raster.local.transform_rect_bbox(bounds);
+        let contents = raster.local.transform_rect_bbox(bounds).expand();
         let view = placement
             .clip
             .map_or(frame.physical, |clip| clip.intersect(frame.physical));
@@ -265,22 +275,22 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
             return true;
         }
 
-        let reusable = self.textures.get(layer).is_some_and(|texture| {
+        let reusable = self.textures.get(&key).is_some_and(|texture| {
             texture.raster == Some(raster) && contains(texture.region.rect(), needed)
         });
 
         if !reusable {
             let region = PixelRegion::covering(
-                (needed + Insets::uniform(MARGIN)).intersect(contents.expand()),
+                texture_area(contents, needed, f64::from(self.gpu.max_size)),
                 self.gpu.max_size,
             );
 
-            if !self.draw(layer, raster, region, scene) {
+            if !self.draw(key, raster, region, scene) {
                 return false;
             }
         }
 
-        let Some(texture) = self.textures.get_mut(layer) else {
+        let Some(texture) = self.textures.get_mut(&key) else {
             return false;
         };
         texture.used = true;
@@ -305,11 +315,11 @@ impl<'s> LayerSurfaces<VelloGpuScenePainter<'s>> for Surfaces<'_, '_> {
 }
 
 impl Surfaces<'_, '_> {
-    /// Draw the contents of `layer` into its texture, covering `region` of
+    /// Draw a part of a layer into its texture, covering `region` of
     /// `raster` space. Returns whether it was drawn.
     fn draw(
         &mut self,
-        layer: PaintLayerKey,
+        key: (PaintLayerKey, LayerPart),
         raster: Raster,
         region: PixelRegion,
         scene: &mut VelloGpuScenePainter<'_>,
@@ -321,7 +331,7 @@ impl Surfaces<'_, '_> {
         }
 
         let gpu = &mut *self.gpu;
-        let reuse = self.textures.get(layer).filter(|texture| {
+        let reuse = self.textures.get(&key).filter(|texture| {
             let size = texture.texture.size();
             size.width >= width
                 && size.height >= height
@@ -357,7 +367,7 @@ impl Surfaces<'_, '_> {
                     return false;
                 };
 
-                if let Some(old) = self.textures.remove(layer) {
+                if let Some(old) = self.textures.remove(&key) {
                     scene.unregister_resource(old.resource);
                 }
 
@@ -383,10 +393,10 @@ impl Surfaces<'_, '_> {
             );
             self.frame.paint_layer_contents(
                 self.painter,
-                layer,
+                key.0,
                 Affine::translate(-region.rect().origin().to_vec2()) * raster.local,
                 Rect::new(0.0, 0.0, f64::from(width), f64::from(height)),
-                raster.with_owner,
+                key.1,
                 &mut painter,
             );
         }
@@ -414,12 +424,12 @@ impl Surfaces<'_, '_> {
 
         if rendered.is_err() {
             scene.unregister_resource(resource);
-            self.textures.remove(layer);
+            self.textures.remove(&key);
             return false;
         }
 
         self.textures.insert(
-            layer,
+            key,
             LayerTexture {
                 texture,
                 resource,
@@ -433,17 +443,20 @@ impl Surfaces<'_, '_> {
     }
 }
 
-/// The raster space of a layer composited with `placement`, and the
+/// The raster space of a layer part composited with `placement`, and the
 /// transform from it to the scene.
 ///
 /// A layer composited upright, only scaled and translated, is drawn at its
 /// scale, offset by the subpixel part of its translation, and composited at
 /// whole pixels, so it stays as sharp as when painted directly, and moving it
-/// by whole pixels draws nothing again. Other layers are drawn at the
-/// display scale and composited with the rest of their transform.
+/// by whole pixels draws nothing again. Its scroll offset is rounded to
+/// whole pixels, at most half a pixel from where hit testing places its
+/// contents, so scrolling draws nothing again either. Other layers are drawn
+/// at the display scale and composited with the rest of their transform and
+/// their scroll offset.
 fn raster_space(placement: &LayerPlacement, scale_factor: f64) -> (Raster, Affine) {
     let [a, b, c, d, e, f] = placement.transform.as_coeffs();
-    let with_owner = placement.with_owner;
+    let Vec2 { x: sx, y: sy } = placement.scroll;
 
     if b == 0.0 && c == 0.0 && a > 0.0 && d > 0.0 {
         let (x, y) = (e.floor(), f.floor());
@@ -451,19 +464,38 @@ fn raster_space(placement: &LayerPlacement, scale_factor: f64) -> (Raster, Affin
         return (
             Raster {
                 local: Affine::new([a, 0.0, 0.0, d, e - x, f - y]),
-                with_owner,
             },
-            Affine::translate((x, y)),
+            Affine::translate((x - (a * sx).round(), y - (d * sy).round())),
         );
     }
 
     (
         Raster {
             local: Affine::scale(scale_factor),
-            with_owner,
         },
-        placement.transform * Affine::scale(scale_factor.recip()),
+        placement.transform
+            * Affine::translate(-placement.scroll)
+            * Affine::scale(scale_factor.recip()),
     )
+}
+
+/// The area of raster space a texture holds: all of `contents`, or, past
+/// `max` pixels on an axis, `max` pixels of it around `needed`.
+fn texture_area(contents: Rect, needed: Rect, max: f64) -> Rect {
+    let axis = |start: f64, end: f64, needed_start: f64, needed_end: f64| {
+        if end - start <= max {
+            return (start, end);
+        }
+
+        let centre = (needed_start + needed_end) / 2.0;
+        let start = (centre - max / 2.0).floor().clamp(start, end - max);
+
+        (start, start + max)
+    };
+    let (x0, x1) = axis(contents.x0, contents.x1, needed.x0, needed.x1);
+    let (y0, y1) = axis(contents.y0, contents.y1, needed.y0, needed.y1);
+
+    Rect::new(x0, y0, x1, y1)
 }
 
 /// An area of whole pixels.
