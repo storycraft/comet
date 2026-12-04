@@ -15,7 +15,7 @@ bitflags! {
     /// layer moved, transformed or blended again composites the same
     /// contents. Neither includes [`Self::A11Y`]: the accessibility build
     /// follows the layout's own flags, so it is only for changes the layout
-    /// does not see.
+    /// does not see. [`Self::FRAME`] invalidates nothing.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub struct PropHint: u8 {
         /// What its fragments paint changed, such as its background: they
@@ -34,14 +34,18 @@ bitflags! {
         /// The layers its fragments start are checked and resolved again,
         /// and composited again.
         const LAYER = 1 << 6;
+        /// The node asks for the next frame without changing, such as while
+        /// it animates: nothing is laid out, painted or composited again
+        /// for it.
+        const FRAME = 1 << 7;
     }
 }
 
 impl PropHint {
-    /// Whether the change shows in the next frame: it paints or composites
-    /// differently.
+    /// Whether the change asks for the next frame: it paints or composites
+    /// differently, or asks for it on its own.
     pub const fn redraws(self) -> bool {
-        self.intersects(Self::PAINT.union(Self::LAYER))
+        self.intersects(Self::PAINT.union(Self::LAYER).union(Self::FRAME))
     }
 
     /// The flags to mark on the node's layout item. Empty when the layout

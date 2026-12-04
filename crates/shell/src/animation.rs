@@ -2,9 +2,11 @@
 //!
 //! An animation is always bound to a node: on each frame while it runs, its
 //! handler gets the time since its previous frame, then the node is marked
-//! with [`PropHint::PAINT`], painting it and the layers it paints in again.
-//! The mark asks the window for the next frame, so frames continue while any
-//! animation runs, and stop once none does.
+//! with [`PropHint::FRAME`], asking the window for the next frame. The mark
+//! invalidates nothing: what the handler changes, such as a transform
+//! composited again or a background painted again, marks what it needs on
+//! its own. Frames continue while any animation runs, and stop once none
+//! does.
 
 use core::time::Duration;
 use std::rc::Rc;
@@ -26,9 +28,9 @@ use reactive_graph::{
 pub(crate) struct FrameClock(pub ReadSignal<Duration>);
 
 /// Call `handler` on every frame of the current window, with the time since
-/// its previous call, zero on the first, and mark `node` to be painted
-/// again, which asks for the next frame. Frames are drawn continuously
-/// while it runs.
+/// its previous call, zero on the first, and mark `node` with
+/// [`PropHint::FRAME`], which asks for the next frame. Frames are drawn
+/// continuously while it runs.
 ///
 /// It runs until the current owner is cleaned up, such as when its
 /// component is removed. Does nothing outside a window.
@@ -61,11 +63,11 @@ pub fn animate_while(
             .map_or(Duration::ZERO, |last| time.saturating_sub(last));
 
         untrack(|| handler(delta));
-        // Painted again, which draws the next frame.
+        // Asks for the next frame, invalidating nothing.
         if let Some(tree) = tree.upgrade()
             && let Ok(mut tree) = tree.try_borrow_mut()
         {
-            tree.mark(node, PropHint::PAINT);
+            tree.mark(node, PropHint::FRAME);
         }
 
         Some(time)
