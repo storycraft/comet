@@ -1,4 +1,4 @@
-use anyrender::{Scene, recording::RenderCommand};
+use anyrender::{NonUniformRoundedRectRadii, Scene, recording::RenderCommand};
 use comet_content::manager::ContentManager;
 use comet_geometry::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
@@ -39,7 +39,7 @@ use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,
 };
-use kurbo::{Affine, Point, RoundedRectRadii, Vec2};
+use kurbo::{Affine, Point, Vec2};
 use kurbo::{Rect, Shape};
 use peniko::Color;
 use taffy::Overflow;
@@ -168,13 +168,13 @@ impl Fixture {
         self.prepaint.get(self.item(node)).unwrap()
     }
 
-    fn border_radius(&self, key: BoxFragmentKey) -> Option<RoundedRectRadii> {
+    fn border_radius(&self, key: BoxFragmentKey) -> Option<NonUniformRoundedRectRadii> {
         self.prepaint.fragment(key)?.border_radius
     }
 
     /// The border radii of a fragment, square at its joins, or `None` if it
     /// has no border radius.
-    fn border_radii(&self, key: BoxFragmentKey) -> Option<RoundedRectRadii> {
+    fn border_radii(&self, key: BoxFragmentKey) -> Option<NonUniformRoundedRectRadii> {
         let data = self.prepaint.fragment(key)?;
         data.border_radius?;
 
@@ -390,21 +390,21 @@ fn split_fragments_square_joins_and_resolve_percentages_against_their_own_size()
         Node::Box,
         (
             bx::DisplayOuter::Inline,
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0).into())),
         ),
     );
     let relative = ui.create(
         Node::Box,
         (
             fixed(40.0, 20.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Percent(0.5))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Percent(0.5).into())),
         ),
     );
     let split = ui.create(
         Node::Box,
         (
             bx::DisplayOuter::Inline,
-            BorderRadius(LayoutRect::new_all(StyleUnit::Percent(0.5))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Percent(0.5).into())),
         ),
     );
     ui.append(root, span);
@@ -426,18 +426,18 @@ fn split_fragments_square_joins_and_resolve_percentages_against_their_own_size()
     // Every fragment resolves all four corners, and its border squares the
     // corners at its joins.
     for &fragment in &fragments {
-        assert_eq!(f.border_radius(fragment), Some(RoundedRectRadii::from(6.0)));
+        assert_eq!(f.border_radius(fragment), Some(circular(6.0)));
     }
     assert_eq!(
         f.border_radii(fragments[0]),
-        Some(RoundedRectRadii::new(6.0, 0.0, 0.0, 6.0))
+        Some(circular_radii(6.0, 0.0, 0.0, 6.0))
     );
     assert_eq!(
         f.border_radii(*fragments.last().unwrap()),
-        Some(RoundedRectRadii::new(0.0, 6.0, 6.0, 0.0))
+        Some(circular_radii(0.0, 6.0, 6.0, 0.0))
     );
     for &fragment in &fragments[1..fragments.len() - 1] {
-        assert_eq!(f.border_radii(fragment), Some(RoundedRectRadii::from(0.0)));
+        assert_eq!(f.border_radii(fragment), Some(circular(0.0)));
     }
 
     // Hit testing follows the border: the joined corner is square, the outer
@@ -453,32 +453,43 @@ fn split_fragments_square_joins_and_resolve_percentages_against_their_own_size()
             .hit_local(&f.fragments, first, Point::new(0.5, 0.5))
     );
 
-    // Percentages resolve against the smaller side of each fragment.
+    // Percentages resolve against the width horizontally and the height
+    // vertically, making elliptical corners.
     assert_eq!(
         f.border_radius(f.box_of(relative)),
-        Some(RoundedRectRadii::from(10.0))
+        Some(uniform(Vec2::new(20.0, 10.0)))
     );
+
+    // Hit testing follows the elliptical corners: a point the circular
+    // corner would cover falls outside the ellipse.
+    let relative_box = f.box_of(relative);
+    let hits = |point| f.prepaint.hit_local(&f.fragments, relative_box, point);
+    assert!(!hits(Point::new(2.0, 2.0)));
+    assert!(hits(Point::new(4.0, 8.0)));
+    assert!(hits(Point::new(20.0, 0.5)));
 
     let split_fragments: Vec<_> = f.fragments.inline_boxes(&f.inputs, f.item(split)).collect();
     assert!(split_fragments.len() > 1);
     for (index, &fragment) in split_fragments.iter().enumerate() {
         let size = f.fragments.boxes[fragment].layout.geometry.size;
-        let radius = size.width.min(size.height) * 0.5;
-        assert!(radius > 0.0);
-        let left = if index == 0 { radius } else { 0.0 };
+        let radius = Vec2::new(size.width, size.height) * 0.5;
+        assert!(radius.x > 0.0 && radius.y > 0.0);
+        let left = if index == 0 { radius } else { Vec2::ZERO };
         let right = if index == split_fragments.len() - 1 {
             radius
         } else {
-            0.0
+            Vec2::ZERO
         };
 
-        assert_eq!(
-            f.border_radius(fragment),
-            Some(RoundedRectRadii::from(radius))
-        );
+        assert_eq!(f.border_radius(fragment), Some(uniform(radius)));
         assert_eq!(
             f.border_radii(fragment),
-            Some(RoundedRectRadii::new(left, right, right, left))
+            Some(NonUniformRoundedRectRadii {
+                top_left: left,
+                top_right: right,
+                bottom_right: right,
+                bottom_left: left,
+            })
         );
     }
 }
@@ -488,17 +499,17 @@ fn fragment_boxes_resolve_their_border_radii() {
     let mut ui = Ui::new();
     let root = ui.create(
         Node::Box,
-        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0))),),
+        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0).into())),),
     );
     let rounded = ui.create(
         Node::Box,
         (
             fixed(40.0, 20.0),
             BorderRadius(LayoutRect::new_invidiual(
-                StyleUnit::Px(3.0),
-                StyleUnit::Em(0.25),
-                StyleUnit::Rem(0.5),
-                StyleUnit::Percent(0.5),
+                StyleUnit::Px(3.0).into(),
+                StyleUnit::Em(0.25).into(),
+                StyleUnit::Rem(0.5).into(),
+                StyleUnit::Percent(0.5).into(),
             )),
         ),
     );
@@ -507,7 +518,7 @@ fn fragment_boxes_resolve_their_border_radii() {
         Node::Box,
         (
             bx::DisplayOuter::Inline,
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(3.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(3.0).into())),
         ),
     );
     ui.append(root, span);
@@ -522,10 +533,7 @@ fn fragment_boxes_resolve_their_border_radii() {
 
     // The block splits the root's inline content into runs, which carry
     // the root's item but paint nothing, so have no radius.
-    assert_eq!(
-        f.border_radius(root_fragment),
-        Some(RoundedRectRadii::from(2.0))
-    );
+    assert_eq!(f.border_radius(root_fragment), Some(circular(2.0)));
     let runs: Vec<_> = f.fragments.runs(root_fragment).collect();
     assert!(!runs.is_empty());
     for run in runs {
@@ -534,10 +542,13 @@ fn fragment_boxes_resolve_their_border_radii() {
     }
 
     // Units resolve with the item's font size, percentages against the
-    // smaller side.
+    // width and height.
     assert_eq!(
         f.border_radius(f.box_of(rounded)),
-        Some(RoundedRectRadii::new(3.0, 4.0, 8.0, 10.0))
+        Some(NonUniformRoundedRectRadii {
+            bottom_left: Vec2::new(20.0, 10.0),
+            ..circular_radii(3.0, 4.0, 8.0, 0.0)
+        })
     );
 
     // Only the outer corners of wrapped fragments' borders are rounded.
@@ -554,7 +565,7 @@ fn fragment_boxes_resolve_their_border_radii() {
 
         assert_eq!(
             f.border_radii(fragment),
-            Some(RoundedRectRadii::new(left, right, right, left))
+            Some(circular_radii(left, right, right, left))
         );
     }
 }
@@ -793,7 +804,7 @@ fn clips_follow_the_transform_of_their_item() {
 fn clips_round_with_the_border_radius_on_both_axes() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
-    let radius = || BorderRadius(LayoutRect::new_all(StyleUnit::Px(5.0)));
+    let radius = || BorderRadius(LayoutRect::new_all(StyleUnit::Px(5.0).into()));
     let rounded = ui.create(Node::Box, (fixed(40.0, 20.0), hidden(), radius()));
     // Clips horizontally only: its corners lie on the viewport bound.
     let column = ui.create(
@@ -941,7 +952,7 @@ fn color_changes_resolve_the_subtree() {
         Node::Box,
         (
             style::Color(AutoValue::Value(Paint::Solid(RED))),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0).into())),
         ),
     );
     let block = ui.create(Node::Box, ());
@@ -1183,7 +1194,7 @@ fn local_hits_follow_the_rounded_border_box() {
         Node::Box,
         (
             fixed(40.0, 20.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(10.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(10.0).into())),
         ),
     );
     ui.append(root, rounded);
@@ -1344,7 +1355,7 @@ fn outlines_of_split_fragments_round_all_four_corners() {
         Node::Box,
         (
             bx::DisplayOuter::Inline,
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0).into())),
             OutlineWidth(StyleUnit::Px(2.0)),
             OutlineFill(Paint::Solid(RED)),
         ),
@@ -1561,7 +1572,7 @@ fn incremental_resolves_follow_changed_fragments_only() {
         Node::Box,
         (
             fixed(120.0, 30.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0).into())),
         ),
     );
     let bottom = ui.create(Node::Box, (fixed(120.0, 40.0),));
@@ -1596,7 +1607,7 @@ fn incremental_resolves_follow_changed_fragments_only() {
     let before = radius(f.boxed(middle));
     ui.set_props(
         middle,
-        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(8.0))),),
+        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(8.0).into())),),
     );
     ui.set_props(bottom, (fixed(120.0, 60.0),));
     f.dirty
@@ -1636,7 +1647,7 @@ fn resolves_both_changed_and_marked_fragments() {
     // box, resolved together.
     ui.set_props(
         marked,
-        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0))),),
+        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0).into())),),
     );
     ui.set_props(top, (fixed(120.0, 30.0),));
     f.dirty
@@ -1690,7 +1701,7 @@ fn marks_kept_by_item_reach_every_fragment_set_before_the_layout() {
     // before a layout that leaves its lines in place.
     ui.set_props(
         span,
-        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0))),),
+        (BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0).into())),),
     );
     f.mark(span);
     ui.set_props(other, (fixed(40.0, 20.0),));
@@ -1723,7 +1734,7 @@ fn viewport_changes_resolve_viewport_dependent_paint_values_again() {
         Node::Box,
         (
             fixed(40.0, 20.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Vw(0.1))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Vw(0.1).into())),
             OutlineWidth(StyleUnit::Vw(0.05)),
         ),
     );
@@ -1731,7 +1742,7 @@ fn viewport_changes_resolve_viewport_dependent_paint_values_again() {
         Node::Box,
         (
             fixed(40.0, 20.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(3.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(3.0).into())),
         ),
     );
     ui.append(root, relative);
@@ -1739,7 +1750,7 @@ fn viewport_changes_resolve_viewport_dependent_paint_values_again() {
 
     let mut f = Fixture::default();
     let fragment_root = f.build(&ui, root);
-    let radius = |f: &Fixture, node| f.boxed(node).border_radius.unwrap().top_left;
+    let radius = |f: &Fixture, node| f.boxed(node).border_radius.unwrap().top_left.x;
 
     // 10vw and 5vw of the 120px wide viewport.
     assert_eq!(radius(&f, relative), 12.0);
@@ -1779,7 +1790,7 @@ fn viewport_changes_resolve_viewport_dependent_paint_values_again() {
     ui.set_props(
         relative,
         (
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(2.0).into())),
             OutlineWidth(StyleUnit::Px(1.0)),
         ),
     );
@@ -1802,7 +1813,7 @@ fn font_size_changes_resolve_em_paint_values_again() {
         Node::Box,
         (
             fixed(40.0, 20.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Em(0.25))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Em(0.25).into())),
             OutlineWidth(StyleUnit::Em(0.125)),
         ),
     );
@@ -1810,7 +1821,7 @@ fn font_size_changes_resolve_em_paint_values_again() {
 
     let mut f = Fixture::default();
     let fragment_root = f.build(&ui, root);
-    let radius = |f: &Fixture| f.boxed(rounded).border_radius.unwrap().top_left;
+    let radius = |f: &Fixture| f.boxed(rounded).border_radius.unwrap().top_left.x;
     assert_eq!(radius(&f), 4.0);
     assert_eq!(f.data(rounded).outline_width, 2.0);
 
@@ -2493,7 +2504,7 @@ fn cloned_decorations_round_every_corner_of_split_fragments() {
         Node::Box,
         (
             bx::DisplayOuter::Inline,
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0).into())),
             BoxDecorationBreak::Clone,
         ),
     );
@@ -2523,7 +2534,7 @@ fn cloned_decorations_round_every_corner_of_split_fragments() {
 
     // Each fragment is closed: all four corners are rounded, joins too.
     for &fragment in &fragments {
-        assert_eq!(f.border_radii(fragment), Some(RoundedRectRadii::from(6.0)));
+        assert_eq!(f.border_radii(fragment), Some(circular(6.0)));
     }
 
     // Hit testing follows: the joined corner of the first fragment is round.
@@ -2541,10 +2552,42 @@ fn cloned_decorations_round_every_corner_of_split_fragments() {
     f.clear_flags();
     assert_eq!(
         f.border_radii(fragments[0]),
-        Some(RoundedRectRadii::new(6.0, 0.0, 0.0, 6.0))
+        Some(circular_radii(6.0, 0.0, 0.0, 6.0))
     );
     assert!(
         f.prepaint
             .hit_local(&f.fragments, first, Point::new(width - 0.5, 0.5))
     );
+}
+
+/// The same `radius` on both axes of every corner.
+fn circular(radius: f64) -> NonUniformRoundedRectRadii {
+    uniform(Vec2::new(radius, radius))
+}
+
+/// The same elliptical `radius` on every corner.
+fn uniform(radius: Vec2) -> NonUniformRoundedRectRadii {
+    NonUniformRoundedRectRadii {
+        top_left: radius,
+        top_right: radius,
+        bottom_right: radius,
+        bottom_left: radius,
+    }
+}
+
+/// Circular corners, clockwise from the top left.
+fn circular_radii(
+    top_left: f64,
+    top_right: f64,
+    bottom_right: f64,
+    bottom_left: f64,
+) -> NonUniformRoundedRectRadii {
+    let corner = |radius: f64| Vec2::new(radius, radius);
+
+    NonUniformRoundedRectRadii {
+        top_left: corner(top_left),
+        top_right: corner(top_right),
+        bottom_right: corner(bottom_right),
+        bottom_left: corner(bottom_left),
+    }
 }

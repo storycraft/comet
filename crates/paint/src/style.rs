@@ -31,10 +31,13 @@ define_style_props!(
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub OutlineOffset: StyleUnit;
 
-    /// Circular corner radii, clockwise from top-left, using Rect's
-    /// top/right/bottom/left slots. Percentages resolve to 0 for now.
+    /// Elliptical corner radii, clockwise from top-left, using Rect's
+    /// top/right/bottom/left slots: top-left, top-right, bottom-right and
+    /// bottom-left. Each corner's `x` is its horizontal radius, resolving
+    /// percentages against the border box width, and `y` its vertical
+    /// radius, against the border box height.
     #[derive(Debug, Clone, Copy, PartialEq)]
-    pub BorderRadius: Rect<StyleUnit> = Rect::default();
+    pub BorderRadius: Rect<Point<StyleUnit>> = Rect::default();
 
     /// Transform of a box and its contents, applied around
     /// [`TransformOrigin`].

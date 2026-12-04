@@ -17,6 +17,7 @@ use crate::{
     layer::{PaintLayerKey, tree::PaintLayerTree},
     prepaint::{fragment::BoxRole, tree::PrepaintTree},
     selection::rects::SelectionRects,
+    shape::BoxShape,
 };
 
 /// Paints final fragments in the order of their [`PaintLayerTree`], with the
@@ -388,7 +389,7 @@ fn draw_backdrop(
     let border = sources
         .prepaint
         .fragment(key)
-        .map_or(rect.to_rounded_rect(0.0), |data| {
+        .map_or(BoxShape::Rect(rect), |data| {
             data.border_rect(
                 fragment,
                 sources.prepaint.box_decoration_break(fragment.source),

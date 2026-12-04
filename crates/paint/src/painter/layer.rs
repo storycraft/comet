@@ -1,6 +1,8 @@
 //! Drawing of the fragments of a single paint layer.
 
-use anyrender::{AntiAliasing, PaintRef, PaintScene, Scene};
+use anyrender::{
+    AntiAliasing, NonUniformRoundedRect, NonUniformRoundedRectRadii, PaintRef, PaintScene, Scene,
+};
 use bytemuck::TransparentWrapper;
 use comet_content::{ContentId, DrawInput};
 use comet_layout::{
@@ -12,7 +14,7 @@ use comet_layout::{
     style::bx::DisplayInner,
 };
 use comet_tree::ui::Props;
-use kurbo::{Affine, BezPath, Insets, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke, Vec2};
+use kurbo::{Affine, BezPath, Insets, Rect, Shape, Stroke, Vec2};
 use parley::PositionedLayoutItem;
 
 use super::{Bases, Sources, Transforms, local_rect, push_clip};
@@ -21,6 +23,7 @@ use crate::{
         FragmentData, JoinedSides, LayoutInputData,
         fragment::{BoxRole, for_each_paint_child_on_lines, paint_props, piece_of_part},
     },
+    shape::BoxShape,
     style::{self, Background, BorderFill, BoxDecorationBreak, OutlineFill, Paint},
 };
 
@@ -577,12 +580,16 @@ fn draw_box(
     let decoration_break = data.map_or_else(BoxDecorationBreak::default, |data| {
         data.box_decoration_break
     });
-    let radii = paint_data.map_or(RoundedRectRadii::from(0.0), |data| {
-        data.border_radii(fragment, decoration_break)
-    });
+    let border = NonUniformRoundedRect::new(
+        rect,
+        paint_data.map_or_else(NonUniformRoundedRectRadii::default, |data| {
+            data.border_radii(fragment, decoration_break)
+        }),
+    )
+    .scale_overlapping_radii();
 
     if let Some(fill) = props.get::<Background>() {
-        let shape = rect.to_rounded_rect(radii);
+        let shape = BoxShape::from(border);
 
         match &fill.0 {
             Paint::Content(id) => draw_content(
@@ -640,7 +647,10 @@ fn draw_box(
             transform,
             paint,
             None,
-            &rect.inset(-width / 2.0).to_rounded_rect(radii),
+            &BoxShape::from(NonUniformRoundedRect::new(
+                rect.inset(-width / 2.0),
+                border.radii,
+            )),
             anti_aliasing,
         );
 
@@ -779,22 +789,37 @@ fn anti_aliasing(props: Props<'_>) -> AntiAliasing {
 /// box `rect` moved out by `offset` and half the width, rounded with all four
 /// border `radii` grown by the same distance. Square corners stay square, and a
 /// negative offset shrinks the box no further than its centre.
-fn outline_path(rect: Rect, radii: RoundedRectRadii, offset: f64, width: f64) -> RoundedRect {
+fn outline_path(
+    rect: Rect,
+    radii: NonUniformRoundedRectRadii,
+    offset: f64,
+    width: f64,
+) -> BoxShape {
     let shrink = rect.width().min(rect.height()) / 2.0;
     let distance = (offset + width / 2.0).max(-shrink);
-    let grow = |radius: f64| {
-        if radius > 0.0 {
-            (radius + distance).max(0.0)
+    let radii = NonUniformRoundedRect::new(rect, radii)
+        .scale_overlapping_radii()
+        .radii;
+    let grow = |radius: Vec2| {
+        if radius.x > 0.0 && radius.y > 0.0 {
+            Vec2::new(
+                (radius.x + distance).max(0.0),
+                (radius.y + distance).max(0.0),
+            )
         } else {
-            0.0
+            Vec2::ZERO
         }
     };
-    (rect + Insets::uniform(distance)).to_rounded_rect(RoundedRectRadii::new(
-        grow(radii.top_left),
-        grow(radii.top_right),
-        grow(radii.bottom_right),
-        grow(radii.bottom_left),
-    ))
+
+    BoxShape::new(
+        rect + Insets::uniform(distance),
+        NonUniformRoundedRectRadii {
+            top_left: grow(radii.top_left),
+            top_right: grow(radii.top_right),
+            bottom_right: grow(radii.bottom_right),
+            bottom_left: grow(radii.bottom_left),
+        },
+    )
 }
 
 #[cfg(test)]

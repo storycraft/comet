@@ -31,6 +31,7 @@ use crate::{
     layer::tree::{PaintLayerTree, layer_owner},
     prepaint::{fragment::BoxRole, tree::PrepaintTree},
     selection::rects::SelectionRects,
+    shape::BoxShape,
 };
 
 /// A transform from local box coordinates to scene coordinates, and its
@@ -226,26 +227,21 @@ fn push_clip(
     let transform = transforms.transform;
 
     // Clipping on both axes follows the rounded corners of the box.
-    // TODO:: horizontal, vertical curve clip for round rect.
-    let radii = sources
+    let shape = sources
         .prepaint
         .fragment(key)
-        .filter(|data| data.border_radius.is_some())
-        .map(|data| {
-            data.border_radii(
-                fragment,
-                sources.prepaint.box_decoration_break(fragment.source),
+        .filter(|data| axes == (true, true) && data.border_radius.is_some())
+        .map_or(BoxShape::Rect(layer), |data| {
+            BoxShape::new(
+                layer,
+                data.border_radii(
+                    fragment,
+                    sources.prepaint.box_decoration_break(fragment.source),
+                ),
             )
         });
 
-    match radii.filter(|_| axes == (true, true)) {
-        Some(radii) => scene.push_clip_layer(
-            peniko::Fill::NonZero,
-            transform,
-            &layer.to_rounded_rect(radii),
-        ),
-        None => scene.push_clip_layer(peniko::Fill::NonZero, transform, &layer),
-    }
+    scene.push_clip_layer(peniko::Fill::NonZero, transform, &shape);
 
     let bounds = transform.transform_rect_bbox(layer);
 

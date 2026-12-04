@@ -438,10 +438,10 @@ fn rounds_background_and_border_corners() {
             Background(Paint::Solid(Color::WHITE)),
             BorderFill(Paint::Solid(Color::BLACK)),
             BorderRadius(LayoutRect::new_invidiual(
-                StyleUnit::Px(3.0),
-                StyleUnit::Em(0.25),
-                StyleUnit::Rem(0.5),
-                StyleUnit::Vw(0.1),
+                StyleUnit::Px(3.0).into(),
+                StyleUnit::Em(0.25).into(),
+                StyleUnit::Rem(0.5).into(),
+                StyleUnit::Vw(0.1).into(),
             )),
         ),
     );
@@ -498,7 +498,7 @@ fn rounds_only_outer_edges_of_wrapped_fragments() {
             node,
             (
                 Background(Paint::Solid(Color::WHITE)),
-                BorderRadius(LayoutRect::new_all(StyleUnit::Px(3.0))),
+                BorderRadius(LayoutRect::new_all(StyleUnit::Px(3.0).into())),
             ),
         );
 
@@ -533,13 +533,15 @@ fn rounds_only_outer_edges_of_wrapped_fragments() {
             let left = if index == 0 { 3.0 } else { 0.0 };
             let right = if index == fills.len() - 1 { 3.0 } else { 0.0 };
             let rect = fill.shape.bounding_box();
+            // Fragments with no rounded corner are filled as plain rects.
+            let expected = if left == 0.0 && right == 0.0 {
+                rect.to_path(scene.tolerance)
+            } else {
+                rect.to_rounded_rect((left, right, right, left))
+                    .to_path(scene.tolerance)
+            };
 
-            assert_path_close(
-                &fill.shape,
-                &rect
-                    .to_rounded_rect((left, right, right, left))
-                    .to_path(scene.tolerance),
-            );
+            assert_path_close(&fill.shape, &expected);
         }
     }
 }

@@ -1,4 +1,5 @@
-use comet_geometry::{AutoValue, Rect, StyleUnit, UnitResolveContext};
+use anyrender::NonUniformRoundedRectRadii;
+use comet_geometry::{AutoValue, Point, Rect, StyleUnit, UnitResolveContext};
 use comet_layout::{
     dirty_map::{DirtyFlags, DirtyMap},
     fragment::{BoxFragment, BoxFragmentKey, tree::FragmentTree},
@@ -6,7 +7,7 @@ use comet_layout::{
     style::bx::Overflow,
 };
 use comet_tree::ui::{Props, Ui};
-use kurbo::{RoundedRectRadii, Size};
+use kurbo::{Size, Vec2};
 use peniko::Color;
 use taffy::Overflow as OverflowMode;
 
@@ -204,7 +205,7 @@ impl PrepaintTreeBuilder {
 /// fragments, uses `vw` or `vh`.
 fn depends_viewport(props: Props<'_>) -> bool {
     let viewport = StyleUnit::is_viewport_relative;
-    let rect = |rect: Rect<StyleUnit>| {
+    let rect = |rect: Rect<Point<StyleUnit>>| {
         [
             rect.left_top.x,
             rect.left_top.y,
@@ -212,6 +213,7 @@ fn depends_viewport(props: Props<'_>) -> bool {
             rect.right_bottom.y,
         ]
         .into_iter()
+        .flat_map(|corner| [corner.x, corner.y])
         .any(viewport)
     };
 
@@ -240,7 +242,11 @@ impl Sources<'_> {
     /// Corner radii of a box's border box, from its item's `props`, resolved
     /// against the box's size, all four corners rounded. `None` for boxes
     /// painting nothing, text items and items setting no radius.
-    fn border_radius(&self, fragment: &BoxFragment, props: Props<'_>) -> Option<RoundedRectRadii> {
+    fn border_radius(
+        &self,
+        fragment: &BoxFragment,
+        props: Props<'_>,
+    ) -> Option<NonUniformRoundedRectRadii> {
         if !BoxRole::of(fragment).decorates() {
             return None;
         }
@@ -399,22 +405,24 @@ impl Sources<'_> {
     }
 }
 
-/// The corner radii of a border box of `size`. Percentages resolve against
-/// its smaller side.
+/// The corner radii of a border box of `size`. Horizontal radii resolve
+/// percentages against its width, vertical radii against its height.
 fn border_radius(
-    radius: Rect<StyleUnit>,
+    radius: Rect<Point<StyleUnit>>,
     units: &UnitResolveContext,
     size: Size,
-) -> RoundedRectRadii {
-    // TODO:: horizontal, vertical curve value for round rect, with
-    // percentages of the width and height.
-    let basis = size.width.min(size.height);
-    let resolve = |value: StyleUnit| value.resolve(units, basis).max(0.0);
+) -> NonUniformRoundedRectRadii {
+    let resolve = |corner: Point<StyleUnit>| {
+        Vec2::new(
+            corner.x.resolve(units, size.width).max(0.0),
+            corner.y.resolve(units, size.height).max(0.0),
+        )
+    };
 
-    RoundedRectRadii::new(
-        resolve(radius.left_top.y),
-        resolve(radius.right_bottom.x),
-        resolve(radius.right_bottom.y),
-        resolve(radius.left_top.x),
-    )
+    NonUniformRoundedRectRadii {
+        top_left: resolve(radius.left_top.y),
+        top_right: resolve(radius.right_bottom.x),
+        bottom_right: resolve(radius.right_bottom.y),
+        bottom_left: resolve(radius.left_top.x),
+    }
 }

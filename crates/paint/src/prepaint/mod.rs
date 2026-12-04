@@ -21,16 +21,20 @@ pub mod builder;
 pub mod fragment;
 pub mod tree;
 
+use anyrender::NonUniformRoundedRectRadii;
 #[cfg(doc)]
 use comet_layout::dirty_map::DirtyFlags;
 use comet_layout::{
     fragment::{BoxFragment, BoxFragmentType},
     input::LayoutInputKey,
 };
-use kurbo::{Point, Rect, RoundedRect, RoundedRectRadii};
+use kurbo::{Point, Rect, Vec2};
 use peniko::Color;
 
-use crate::style::{BoxDecorationBreak, Paint};
+use crate::{
+    shape::BoxShape,
+    style::{BoxDecorationBreak, Paint},
+};
 
 /// Paint data of a layout input item, shared by all fragments it generates.
 #[derive(Debug, Clone, PartialEq)]
@@ -122,15 +126,17 @@ impl LayoutInputData {
 pub struct FragmentData {
     /// Corner radii of the fragment's border box, resolved from its item's
     /// [`BorderRadius`](crate::style::BorderRadius) with its font size,
-    /// against the fragment's own size: percentages resolve against its
-    /// smaller side. All four corners are resolved, also for split
+    /// against the fragment's own size: percentages of horizontal radii
+    /// resolve against its width, those of vertical radii against its
+    /// height. Radii are not scaled down to fit yet, see
+    /// [`BoxShape::new`]. All four corners are resolved, also for split
     /// fragments, such as for outlines. Backgrounds, borders, clips and hit
     /// testing square the corners joining a linked fragment, unless its item
     /// clones its decoration, see [`Self::border_radii`].
     ///
     /// `None` for [anonymous](BoxFragmentType::Anonymous) boxes, which paint
     /// nothing, and items setting no radius.
-    pub border_radius: Option<RoundedRectRadii>,
+    pub border_radius: Option<NonUniformRoundedRectRadii>,
 }
 
 impl FragmentData {
@@ -145,28 +151,32 @@ impl FragmentData {
         &self,
         fragment: &BoxFragment,
         decoration_break: BoxDecorationBreak,
-    ) -> RoundedRectRadii {
-        self.border_radius.map_or(
-            RoundedRectRadii::from(0.0),
-            |radii| match decoration_break {
-                BoxDecorationBreak::Break => split_radii(fragment, radii),
-                BoxDecorationBreak::Clone => radii,
-            },
-        )
+    ) -> NonUniformRoundedRectRadii {
+        self.border_radius
+            .map_or_else(
+                NonUniformRoundedRectRadii::default,
+                |radii| match decoration_break {
+                    BoxDecorationBreak::Break => split_radii(fragment, radii),
+                    BoxDecorationBreak::Clone => radii,
+                },
+            )
     }
 
     /// The border box of `fragment`, the box this data was resolved for, in
     /// its local coordinates, rounded with its
-    /// [border radii](Self::border_radii) for `decoration_break`.
+    /// [border radii](Self::border_radii) for `decoration_break`, scaled
+    /// down to fit as [`BoxShape::new`] does.
     pub fn border_rect(
         &self,
         fragment: &BoxFragment,
         decoration_break: BoxDecorationBreak,
-    ) -> RoundedRect {
+    ) -> BoxShape {
         let size = fragment.layout.geometry.size;
 
-        Rect::from_origin_size(Point::ORIGIN, (size.width, size.height))
-            .to_rounded_rect(self.border_radii(fragment, decoration_break))
+        BoxShape::new(
+            Rect::from_origin_size(Point::ORIGIN, (size.width, size.height)),
+            self.border_radii(fragment, decoration_break),
+        )
     }
 }
 
@@ -209,20 +219,23 @@ impl JoinedSides {
 }
 
 /// `radii` of `fragment`, with the corners joining a linked fragment square.
-fn split_radii(fragment: &BoxFragment, mut radii: RoundedRectRadii) -> RoundedRectRadii {
+fn split_radii(
+    fragment: &BoxFragment,
+    mut radii: NonUniformRoundedRectRadii,
+) -> NonUniformRoundedRectRadii {
     let joins = JoinedSides::of(fragment);
 
     if joins.left || joins.top {
-        radii.top_left = 0.0;
+        radii.top_left = Vec2::ZERO;
     }
     if joins.top || joins.right {
-        radii.top_right = 0.0;
+        radii.top_right = Vec2::ZERO;
     }
     if joins.right || joins.bottom {
-        radii.bottom_right = 0.0;
+        radii.bottom_right = Vec2::ZERO;
     }
     if joins.bottom || joins.left {
-        radii.bottom_left = 0.0;
+        radii.bottom_left = Vec2::ZERO;
     }
 
     radii

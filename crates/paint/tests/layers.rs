@@ -643,7 +643,7 @@ fn backdrop_filters_apply_behind_the_owner_border_box() {
         (
             fixed(40.0, 20.0),
             BackdropFilter(blur()),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0).into())),
             Background(Paint::Solid(BLUE)),
         ),
     );
@@ -924,7 +924,7 @@ fn clips_and_rounded_corners_limit_hits() {
         Node::Box,
         (
             fixed(40.0, 40.0),
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(10.0))),
+            BorderRadius(LayoutRect::new_all(StyleUnit::Px(10.0).into())),
         ),
     );
     ui.append(root, clipper);

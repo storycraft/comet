@@ -117,6 +117,14 @@ impl<T> Point<T> {
     }
 }
 
+/// The same value on both axes, such as a circular corner radius.
+impl<T: Copy> From<T> for Point<T> {
+    #[inline]
+    fn from(value: T) -> Self {
+        Self::new(value, value)
+    }
+}
+
 impl Point<StyleUnit> {
     #[inline]
     pub const fn resolve(

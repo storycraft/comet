@@ -78,7 +78,7 @@ pub trait Styled: Sized {
         border_end_cap: bx::BorderEndCap => kurbo::Cap;
         border_dash_pattern: bx::BorderDashPattern => kurbo::Dashes;
         border_dash_offset: bx::BorderDashOffset => StyleUnit;
-        border_radius: paint::BorderRadius => Rect<StyleUnit>;
+        border_radius: paint::BorderRadius => Rect<Point<StyleUnit>>;
         box_decoration_break: paint::BoxDecorationBreak => paint::BoxDecorationBreak;
 
         // Text
