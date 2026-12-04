@@ -20,7 +20,7 @@ use super::{
     classify::{self, ChildKind},
 };
 use crate::{
-    dirty_map::DirtyFlags,
+    dirty::DirtyFlags,
     fragment::{
         BoxFragment, BoxFragmentKey, BoxFragmentLink, BoxFragmentType, ChildLayoutType,
         InlineLayout,

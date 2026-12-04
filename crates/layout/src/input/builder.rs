@@ -6,7 +6,7 @@ use comet_tree::{
 };
 
 use crate::{
-    dirty_map::{DirtyEntry, DirtyFlags, DirtyMap},
+    dirty::{DirtyEntry, DirtyFlags, DirtyMap},
     input::{
         ChildLayout, LayoutInputItem, LayoutInputKey, LayoutInputKind, TextStyle,
         text::{resolve_text_style, root_text_style},

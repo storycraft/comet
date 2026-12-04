@@ -4,7 +4,7 @@ use comet_slotmap_tree::SlotTree;
 use comet_tree::node::NodeKey;
 use rustc_hash::FxHashMap;
 
-use crate::dirty_map::{DirtyFlags, DirtyMap};
+use crate::dirty::{DirtyFlags, DirtyMap};
 use crate::input::{LayoutInputItem, LayoutInputKey, TextStyle, text::TextStyleBits};
 
 pub struct LayoutInputTree {

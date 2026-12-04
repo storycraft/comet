@@ -3,7 +3,7 @@ use comet_content::manager::ContentManager;
 use comet_geometry::Rect as LayoutRect;
 use comet_geometry::{AutoValue, Size, StyleUnit, UnitResolveContext};
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},

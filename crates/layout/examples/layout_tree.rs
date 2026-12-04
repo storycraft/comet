@@ -2,7 +2,7 @@ mod common;
 
 use comet_geometry::{Size, StyleUnit};
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     input::{
         LayoutInputKey, LayoutInputKind, builder::LayoutInputTreeBuilder, tree::LayoutInputTree,
     },

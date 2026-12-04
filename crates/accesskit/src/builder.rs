@@ -1,5 +1,5 @@
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree},
     input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
     style::bx::Overflow,

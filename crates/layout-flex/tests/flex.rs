@@ -3,7 +3,7 @@ use std::ops::Deref;
 
 use comet_geometry::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, FragmentGeometry, builder::FragmentTreeBuilder, tree::FragmentTree,
     },

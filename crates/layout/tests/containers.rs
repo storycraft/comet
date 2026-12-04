@@ -7,7 +7,7 @@ use std::sync::{
 use comet_geometry::{AutoValue, Size, StyleUnit};
 use comet_layout::{
     container::{ContainerContext, ContainerLayout},
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, ChildLayoutType, NodeLayoutBits, builder::FragmentTreeBuilder,
         tree::FragmentTree,

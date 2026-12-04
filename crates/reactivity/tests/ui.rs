@@ -7,7 +7,7 @@ use comet_geometry::{
     unit::{auto, axis, percent, px, vh},
 };
 use comet_layout::{
-    dirty_map::DirtyMap,
+    dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{
@@ -543,7 +543,7 @@ fn position_hints_compare_flow_with_the_default_when_missing() {
 
 #[test]
 fn transform_changes_only_resolve_layers() {
-    use comet_layout::dirty_map::DirtyFlags;
+    use comet_layout::dirty::DirtyFlags;
     use comet_paint::style::Transform;
 
     let mut tree = UiTree::new();

@@ -4,7 +4,7 @@ use comet_geometry::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
 };
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, BoxFragmentType, FragmentRef, builder::FragmentTreeBuilder,
         tree::FragmentTree,

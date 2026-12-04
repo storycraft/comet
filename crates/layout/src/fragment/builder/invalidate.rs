@@ -16,7 +16,7 @@
 
 use super::{Engine, classify};
 use crate::{
-    dirty_map::DirtyFlags,
+    dirty::DirtyFlags,
     fragment::{BoxFragmentKey, BoxFragmentType, NodeLayoutBits},
     input::{LayoutInputKey, LayoutInputKind},
 };

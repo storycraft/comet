@@ -36,7 +36,7 @@ use super::{
     tree::FragmentTree,
 };
 use crate::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::NodeLayoutBits,
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::LayoutConstraint,

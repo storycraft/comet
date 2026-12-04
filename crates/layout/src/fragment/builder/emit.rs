@@ -16,7 +16,7 @@ use taffy::style::CoreStyle;
 
 use super::{Engine, PAINT_CHANGED, Scratch, taffy::node_id};
 use crate::{
-    dirty_map::DirtyMap,
+    dirty::DirtyMap,
     fragment::{
         BoxFragment, BoxFragmentKey, BoxFragmentLink, BoxFragmentType, ChildLayoutType,
         FragmentGeometry,

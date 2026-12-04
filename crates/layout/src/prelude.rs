@@ -1,7 +1,7 @@
 //! Common types for styling nodes and building input and fragment trees.
 
 pub use crate::container::{ContainerContext, ContainerLayout};
-pub use crate::dirty_map::{DirtyEntry, DirtyFlags, DirtyMap};
+pub use crate::dirty::{DirtyEntry, DirtyFlags, DirtyMap};
 pub use crate::fragment::{
     BoxFragment, BoxFragmentKey, BoxFragmentType, ChildLayoutType, FragmentGeometry, FragmentRef,
     NodeLayoutBits, builder::FragmentTreeBuilder, inline::InlineLayout, tree::FragmentTree,

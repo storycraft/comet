@@ -15,7 +15,7 @@ use comet_tree::{
 use super::builder::{Fixture, text};
 use crate::{
     container::{ContainerContext, ContainerLayout},
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},

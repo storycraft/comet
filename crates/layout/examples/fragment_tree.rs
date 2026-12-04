@@ -3,7 +3,7 @@ mod common;
 
 use comet_geometry::Size;
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey,
         builder::FragmentTreeBuilder,

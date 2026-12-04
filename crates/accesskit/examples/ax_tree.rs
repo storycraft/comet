@@ -9,7 +9,7 @@ use accesskit_consumer::{NodeRef, Tree, common_filter};
 use comet_accesskit::{builder::AxTreeBuilder, node_id, style::Role, tree::AxTree};
 use comet_geometry::{Rect, Size, StyleUnit};
 use comet_layout::{
-    dirty_map::DirtyMap,
+    dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{

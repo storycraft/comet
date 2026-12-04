@@ -6,7 +6,7 @@ use comet_tree::{
 };
 
 use crate::{
-    dirty_map::DirtyMap,
+    dirty::DirtyMap,
     fragment::{
         BoxFragmentType,
         inline::{

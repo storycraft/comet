@@ -2,7 +2,7 @@
 
 use bitflags::bitflags;
 use comet_content::style as content;
-use comet_layout::{dirty_map::DirtyFlags, style::bx};
+use comet_layout::{dirty::DirtyFlags, style::bx};
 use comet_layout_flex::style as flex;
 use comet_paint::style as paint;
 use comet_tree::{node::Text, style::StyleProp};

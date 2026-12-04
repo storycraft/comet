@@ -5,7 +5,7 @@ use comet_content::{
 };
 use comet_geometry::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
-    dirty_map::DirtyMap,
+    dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{

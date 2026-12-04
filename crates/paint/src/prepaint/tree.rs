@@ -2,7 +2,7 @@ use std::ops::Index;
 
 use comet_geometry::UnitResolveContext;
 #[cfg(doc)]
-use comet_layout::dirty_map::DirtyFlags;
+use comet_layout::dirty::DirtyFlags;
 use comet_layout::{
     fragment::{BoxFragmentKey, tree::FragmentTree},
     input::LayoutInputKey,

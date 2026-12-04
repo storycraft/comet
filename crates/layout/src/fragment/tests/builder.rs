@@ -8,7 +8,7 @@ use comet_tree::{
 };
 
 use crate::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder,
         tree::FragmentTree,

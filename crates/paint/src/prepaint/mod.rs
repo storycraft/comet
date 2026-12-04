@@ -14,7 +14,7 @@
 //! inherited values resolves its children again too, down to the items whose
 //! values stay the same. To resolve an item again, mark it
 //! [`DirtyFlags::NEED_PRE_PAINT`] with
-//! [`DirtyMap::mark`](comet_layout::dirty_map::DirtyMap::mark)
+//! [`DirtyMap::mark`](comet_layout::dirty::DirtyMap::mark)
 //! and resolve from the root.
 
 pub mod builder;
@@ -23,7 +23,7 @@ pub mod tree;
 
 use anyrender::NonUniformRoundedRectRadii;
 #[cfg(doc)]
-use comet_layout::dirty_map::DirtyFlags;
+use comet_layout::dirty::DirtyFlags;
 use comet_layout::{
     fragment::{BoxFragment, BoxFragmentType},
     input::LayoutInputKey,

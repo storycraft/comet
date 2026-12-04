@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use comet_geometry::{Size, StyleUnit};
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     input::{
         ChildLayout, LayoutInputKey, LayoutInputKind, builder::LayoutInputTreeBuilder,
         text::TextStyleBits, tree::LayoutInputTree,

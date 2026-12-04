@@ -9,7 +9,7 @@ use comet_accesskit::{AxKey, ax_key, builder::AxTreeBuilder, node_id, tree::AxTr
 use comet_content::manager::ContentManager;
 use comet_geometry::{Size, UnitResolveContext};
 use comet_layout::{
-    dirty_map::DirtyMap,
+    dirty::DirtyMap,
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::LayoutConstraint,

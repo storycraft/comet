@@ -12,7 +12,7 @@ use comet_accesskit::{
 use comet_content::manager::ContentManager;
 use comet_geometry::{AutoValue, Point, Rect, Size, StyleUnit};
 use comet_layout::{
-    dirty_map::{DirtyFlags, DirtyMap},
+    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{
