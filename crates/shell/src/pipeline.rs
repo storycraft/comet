@@ -17,13 +17,15 @@ use comet_layout::{
 use comet_paint::{
     hit::PaintHitTester,
     layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
-    painter::CometCompositePainter,
+    painter::{CometCompositePainter, LayerSurfaces, layer_contents_bounds},
     prepaint::{builder::PrepaintTreeBuilder, fragment::BoxRole, tree::PrepaintTree},
     selection::{Selection, rects::SelectionRects},
 };
 use comet_reactivity::{prop::PropHint, tree::UiTree};
 use comet_tree::{node::NodeKey, ui::Ui};
 use kurbo::{Affine, Point, Vec2};
+
+use crate::damage::{DamageSources, LayerDamage};
 
 /// Font size of the root element, used for `rem`.
 pub const ROOT_FONT_SIZE: f64 = 16.0;
@@ -200,6 +202,8 @@ pub struct Pipeline {
     layer_viewport: Option<Size<f64>>,
     /// Text selection painted with the layout.
     selection: Option<Selection>,
+    /// Layers whose contents changed since they were last cleared.
+    damage: LayerDamage,
     a11y: Accessibility,
 }
 
@@ -240,6 +244,48 @@ impl Pipeline {
     /// layout on.
     pub fn set_selection(&mut self, selection: Option<Selection>) {
         self.selection = selection;
+    }
+
+    /// The layers whose contents changed since the
+    /// [last clear](Self::clear_changed_layers), from the root layer down in
+    /// preorder. Empty until a layout succeeds.
+    ///
+    /// The contents of a layer are what a
+    /// [`CometLayerPainter`](comet_paint::painter::CometLayerPainter) draws
+    /// for it, in its owner's local coordinates: its owner and the fragments
+    /// painting in it, scrolled by its scroll offset. A layer changes when
+    /// they paint differently, when it gains, loses or moves a child layer,
+    /// when it scrolls, and when it is new. Moving it, or changing its
+    /// transform, opacity, filters, blend mode or z index, only changes how
+    /// it is composited. Every layer changes when the viewport or the scale
+    /// factor does.
+    ///
+    /// Renderers keeping the contents of layers between frames, such as in
+    /// textures, draw the changed ones again, then clear them.
+    pub fn changed_layers(&self) -> impl Iterator<Item = PaintLayerKey> + '_ {
+        self.layer_root
+            .into_iter()
+            .flat_map(|root| self.trees.layers.layers.descendants(root))
+            .filter(|&layer| self.damage.is_changed(layer))
+    }
+
+    /// Whether the contents of `layer` changed since the
+    /// [last clear](Self::clear_changed_layers): see
+    /// [`changed_layers`](Self::changed_layers).
+    pub fn is_layer_changed(&self, layer: PaintLayerKey) -> bool {
+        self.damage.is_changed(layer)
+    }
+
+    /// Forget the changed layers, once their contents are drawn again.
+    /// Later layouts mark the layers they change.
+    pub fn clear_changed_layers(&mut self) {
+        self.damage.clear();
+    }
+
+    /// Mark the contents of every layer changed, such as when a renderer
+    /// lost what it kept.
+    pub fn mark_all_layers_changed(&mut self) {
+        self.damage.mark_all();
     }
 
     /// Take the changes recorded in `tree`, to be consumed by the next
@@ -348,7 +394,9 @@ impl Pipeline {
         );
 
         // Selection rects follow the inline layouts, so they are built with
-        // every layout.
+        // every layout. The previous ones find the text whose selection
+        // changed.
+        let previous_selection = selection.clone();
         if resolved.is_some() {
             selection
                 .prepare()
@@ -387,7 +435,19 @@ impl Pipeline {
         // Flags were consumed by the fragment build, the pre-paint resolve,
         // the layer build and the accessibility build. On failure they are kept, so the
         // next layout resolves the items laid out by this one again.
-        self.layer_root = Some(layer_root?);
+        let layer_root = layer_root?;
+        self.layer_root = Some(layer_root);
+        self.damage.update(DamageSources {
+            inputs,
+            dirty,
+            fragments,
+            layers,
+            selection: (&previous_selection, selection),
+            root: input_root,
+            root_layer: layer_root,
+            viewport_changed: previous_viewport != Some(viewport)
+                || previous_scale_factor != Some(scale_factor),
+        });
         self.build_accessibility(ui, input_root);
         self.trees.dirty.clear(&self.trees.inputs, input_root);
         self.viewport = Some(viewport);
@@ -425,6 +485,26 @@ impl Pipeline {
             scale_factor,
             scene,
         );
+    }
+
+    /// The last layout of `ui`, ready to paint into a scene covering
+    /// `physical`, on a display of `scale_factor`, with the `contents` its
+    /// nodes display. `None` until a layout succeeds.
+    pub fn paint_frame<'a>(
+        &'a self,
+        ui: &'a Ui,
+        contents: &'a ContentManager,
+        physical: kurbo::Rect,
+        scale_factor: f64,
+    ) -> Option<PaintFrame<'a>> {
+        Some(PaintFrame {
+            ui,
+            contents,
+            trees: &self.trees,
+            layer_root: self.layer_root?,
+            physical,
+            scale_factor,
+        })
     }
 
     /// The node under `point`, in logical units, from the last layout.
@@ -468,6 +548,89 @@ impl Pipeline {
                 position: hit.position,
             });
         }
+    }
+}
+
+/// A layout ready to paint with painters of the caller's own, such as to
+/// keep the contents of layers in surfaces and composite them: see
+/// [`Pipeline::paint_frame`].
+#[derive(Clone, Copy)]
+pub struct PaintFrame<'a> {
+    pub ui: &'a Ui,
+    pub contents: &'a ContentManager,
+    pub trees: &'a UiTrees,
+    /// The root layer, painting the whole layout.
+    pub layer_root: PaintLayerKey,
+    /// The scene's viewport, in physical pixels.
+    pub physical: kurbo::Rect,
+    /// Physical pixels per logical unit.
+    pub scale_factor: f64,
+}
+
+impl PaintFrame<'_> {
+    /// Paint the layout into `scene`, drawing child layers from `surfaces`
+    /// where it has them: see [`CometCompositePainter::draw_with_surfaces`].
+    pub fn paint<S: anyrender::PaintScene>(
+        &self,
+        painter: &mut CometCompositePainter,
+        surfaces: &mut impl LayerSurfaces<S>,
+        scene: &mut S,
+    ) {
+        let trees = self.trees;
+
+        painter.draw_with_surfaces(
+            self.ui,
+            &trees.inputs,
+            &trees.fragments,
+            &trees.prepaint,
+            &trees.selection,
+            self.contents,
+            &trees.layers,
+            self.layer_root,
+            self.physical,
+            self.scale_factor,
+            surfaces,
+            scene,
+        );
+    }
+
+    /// Draw the contents of `layer` on their own, with `transform` mapping
+    /// its owner's local coordinates to `scene`, covering `viewport`: see
+    /// [`CometCompositePainter::draw_layer_contents`].
+    pub fn paint_layer_contents(
+        &self,
+        painter: &mut CometCompositePainter,
+        layer: PaintLayerKey,
+        transform: Affine,
+        viewport: kurbo::Rect,
+        with_owner: bool,
+        scene: &mut impl anyrender::PaintScene,
+    ) {
+        let trees = self.trees;
+
+        painter.draw_layer_contents(
+            self.ui,
+            &trees.inputs,
+            &trees.fragments,
+            &trees.prepaint,
+            &trees.selection,
+            self.contents,
+            &trees.layers,
+            layer,
+            transform,
+            viewport,
+            self.scale_factor,
+            with_owner,
+            scene,
+        );
+    }
+
+    /// Bounds of the contents of `layer`, in its owner's local coordinates:
+    /// see [`layer_contents_bounds`].
+    pub fn layer_contents_bounds(&self, layer: PaintLayerKey) -> Option<kurbo::Rect> {
+        let trees = self.trees;
+
+        layer_contents_bounds(&trees.fragments, &trees.prepaint, &trees.layers, layer)
     }
 }
 

@@ -40,8 +40,12 @@ use self::{
 use comet_paint::selection::Selection;
 
 use crate::{
-    animation::FrameClock, cursor::CursorIcon, listeners::Listeners, measure::Measures,
-    pipeline::Pipeline, runtime::UiRoot,
+    animation::FrameClock,
+    cursor::CursorIcon,
+    listeners::Listeners,
+    measure::Measures,
+    pipeline::{PaintFrame, Pipeline},
+    runtime::UiRoot,
 };
 
 /// A view showing a UI built with [`comet_reactivity`], independent of the
@@ -316,6 +320,21 @@ impl View {
             self.viewport.scale_factor,
             scene,
         );
+    }
+
+    /// Call `f` with the last layout, ready to paint into a scene in
+    /// physical pixels with painters of the caller's own: see
+    /// [`Pipeline::paint_frame`]. `None` until a layout succeeds.
+    pub fn with_paint_frame<R>(&self, f: impl FnOnce(&PaintFrame<'_>) -> R) -> Option<R> {
+        let tree = self.ui.tree().borrow();
+        let frame = self.pipeline.paint_frame(
+            &tree.ui,
+            &tree.contents,
+            self.viewport.physical_rect(),
+            self.viewport.scale_factor,
+        )?;
+
+        Some(f(&frame))
     }
 
     // Accessibility.
