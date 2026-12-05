@@ -439,6 +439,41 @@ fn child_layout_kind_change_keeps_the_box() {
 }
 
 #[test]
+fn atomic_text_style_change_keeps_its_owner_built() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let para = ui.create(Node::Box, ());
+    let before = text(&mut ui, "hello ");
+    let badge = ui.create(
+        Node::Box,
+        (bx::DisplayOuter::Inline, bx::DisplayInner::FlowRoot),
+    );
+    let badge_text = text(&mut ui, "badge");
+    ui.append(root, para);
+    ui.append(para, before);
+    ui.append(para, badge);
+    ui.append(badge, badge_text);
+
+    let mut fx = Fixture::new(ui, root);
+    let (para_box, badge_box) = (fx.box_of(para), fx.box_of(badge));
+
+    // A text style change of the atomic inline shapes its own content
+    // again. Only its size can change for its owner, which is laid out
+    // again without being shaped.
+    fx.next_round();
+    fx.mark(badge, DirtyFlags::SHAPE);
+    fx.build();
+    assert!(fx.built(para));
+    assert!(!fx.built(badge));
+    assert!(!fx.valid(para_box) && !fx.valid(badge_box));
+
+    fx.layout();
+    assert_eq!(fx.box_of(badge), badge_box);
+    assert_eq!(fx.inline_text(para), "hello \u{FFFC}");
+    assert_eq!(fx.inline_text(badge), "badge");
+}
+
+#[test]
 fn flow_change_inside_inline_content_builds_the_owner_again() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());

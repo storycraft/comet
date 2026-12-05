@@ -41,7 +41,9 @@ bitflags! {
         /// The inline content holding the item, or established by its box,
         /// is shaped again: its text or resolved text style changed, or its
         /// box moved in or out of flow. The fragment builder builds that
-        /// inline layout again when it is laid out. Includes
+        /// inline layout again when it is laid out. The inline content
+        /// holding a box is only built again when the box moved in or out of
+        /// flow: other changes only change its size. Includes
         /// [`Self::BOX_LAYOUT`]: whether the shaped content keeps its size
         /// is not known before laying it out, so the box is always laid out
         /// again. Marked by the input builder when a text style resolves

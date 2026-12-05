@@ -30,6 +30,7 @@ use crate::{
         },
     },
     input::LayoutInputKey,
+    style::bx::Position,
     taffy::style,
 };
 
@@ -121,13 +122,14 @@ impl Engine<'_> {
     /// Whether the inline formatting context of `item` needs to be built
     /// again: the item, an inline element or text inside its inline content
     /// had child changes or was marked [`DirtyFlags::SHAPE`], or a box
-    /// inside it was marked [`DirtyFlags::SHAPE`].
+    /// inside it marked [`DirtyFlags::SHAPE`] moved in or out of flow.
     ///
     /// A box moving in or out of flow changes the kind of its Parley inline
     /// box, which can only be set by building the inline layout again. The
     /// caller marks such a change [`DirtyFlags::SHAPE`], and other position
-    /// changes [`DirtyFlags::BOX_LAYOUT`]. Other child changes of a box
-    /// inside are left to that box.
+    /// changes [`DirtyFlags::BOX_LAYOUT`]. Other changes of a box inside,
+    /// such as of its text style, are left to that box: only its size can
+    /// change, which laying it out again finds.
     fn needs_inline_build(&self, item: LayoutInputKey) -> bool {
         let entry = self.dirty.entry(item);
 
@@ -139,17 +141,32 @@ impl Engine<'_> {
             return false;
         }
 
-        InlinePrelayout::new(self.tree(), item).any(|input| {
-            let flags = match input {
-                InputItem::Push(content) | InputItem::Text(content) => {
-                    return has_changes(self.dirty.entry(content).flags);
-                }
-                InputItem::Atomic(child) | InputItem::Block(child) => self.dirty.entry(child).flags,
-                InputItem::Pop => return false,
-            };
-
-            flags.contains(DirtyFlags::SHAPE)
+        InlinePrelayout::new(self.tree(), item).any(|input| match input {
+            InputItem::Push(content) | InputItem::Text(content) => {
+                has_changes(self.dirty.entry(content).flags)
+            }
+            InputItem::Atomic(child) | InputItem::Block(child) => {
+                self.dirty.entry(child).flags.contains(DirtyFlags::SHAPE)
+                    && self.flow_changed(child)
+            }
+            InputItem::Pop => false,
         })
+    }
+
+    /// Whether the box of `item`, inside inline content, moved in or out of
+    /// flow since its box was placed. A box not placed yet counts as moved.
+    fn flow_changed(&self, item: LayoutInputKey) -> bool {
+        let Some(key) = self.fragments.box_fragment(item) else {
+            return true;
+        };
+        let node = self.tree().items[item].node;
+        let out_of_flow = self
+            .cx
+            .ui
+            .prop::<Position>(node)
+            .is_some_and(|position| position.is_out_of_flow());
+
+        (self.fragments.boxes[key].box_type == BoxFragmentType::OutOfFlow) != out_of_flow
     }
 
     /// Mark the inline content of the box `key` to be built again when it is
