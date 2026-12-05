@@ -21,8 +21,8 @@ use crate::{
 /// Layout flags of an item whose node is resolved again:
 /// - [`DirtyFlags::LAYER`]: a paint property of the item changed, such
 ///   as its transform or scroll offset, resolved into its layer.
-/// - [`DirtyFlags::CHILDREN`]: its children changed. It includes
-///   [`DirtyFlags::LAYER`].
+///   The input builder also marks it when the item's display or children
+///   changed.
 /// - [`DirtyFlags::PRE_PAINT`]: its fragments were laid out, moved or
 ///   resized, so its bounds or text runs may have changed.
 const RESOLVE: DirtyFlags = DirtyFlags::LAYER.union(DirtyFlags::PRE_PAINT);
@@ -102,8 +102,7 @@ impl AxTreeBuilder {
     /// container also has its scroll offset and range on both axes.
     ///
     /// The node of an item is resolved:
-    /// - when its flags in `dirty` have [`DirtyFlags::LAYER`], which
-    ///   [`DirtyFlags::CHILDREN`] includes, or
+    /// - when its flags in `dirty` have [`DirtyFlags::LAYER`] or
     ///   [`DirtyFlags::PRE_PAINT`],
     /// - when it is [`AxFlags::DIRTY`] in `tree`,
     /// - when it is new, or has a child item without a node,

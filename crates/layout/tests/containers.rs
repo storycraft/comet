@@ -470,11 +470,7 @@ fn children_gaining_or_losing_boxes_with_their_parents_layout_match_a_fresh_buil
     f.build(&ui, root, 400.0);
 
     let check = |f: &mut Fixture, ui: &Ui| {
-        f.dirty.mark_node(
-            &f.inputs,
-            root,
-            DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
-        );
+        f.dirty.mark_node(&f.inputs, root, DirtyFlags::RESOLVE);
         let fragment = f.build(ui, root, 400.0);
 
         let mut fresh = Fixture::default();

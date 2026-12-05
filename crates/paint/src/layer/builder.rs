@@ -179,9 +179,10 @@ impl PaintLayerBuilder {
                     sources.resolve(item);
                 }
 
-                // `CHILDREN` includes `LAYER`, so the stacking of
-                // the owner is compared with the layer it starts. The root
-                // layer has z index 0, whatever the root's styles.
+                // The input builder marks items whose children changed
+                // `LAYER`, so the stacking of the owner is compared with the
+                // layer it starts. The root layer has z index 0, whatever the
+                // root's styles.
                 let stacking = sources.stacking(owner);
                 let current = current.map(|layer| tree.layers[layer].z_index);
 
@@ -473,12 +474,12 @@ impl PaintLayerBuilder {
     ///
     /// When `tree` already holds the root layer, only the layers affected by
     /// changes marked in `dirty` are updated. Layers whose owner still starts
-    /// one keep their keys. Items with [`DirtyFlags::LAYER`], which
-    /// [`DirtyFlags::CHILDREN`] includes, are checked for boxes gaining,
-    /// losing or reordering a layer, and the layers they own resolve their
-    /// data again. It is marked when a layer style changes, and by the
-    /// fragment builder for the items whose fragments it changed, including
-    /// every item of an inline layout it emitted again.
+    /// one keep their keys. Items with [`DirtyFlags::LAYER`] are checked for
+    /// boxes gaining, losing or reordering a layer, and the layers they own
+    /// resolve their data again. It is marked when a layer style changes, by
+    /// the input builder for the items whose display or children changed,
+    /// and by the fragment builder for the items whose fragments it changed,
+    /// including every item of an inline layout it emitted again.
     ///
     /// `units` resolves transform origins, with the font size of each owner.
     /// With `viewport_changed`, every layer whose owner's transform origin

@@ -14,11 +14,11 @@ bitflags! {
         const LAYER = 1 << 0;
 
         /// The child list of the source node changed: children were
-        /// inserted, removed or moved, its display changed, or the item is
-        /// new. The input builder classifies the item again, marking it
-        /// [`Self::BOX_LAYOUT`] when its kind or child layout changed, and
-        /// reconciles its children with the source children.
-        const CHILDREN = 1 << 1 | Self::LAYER.bits();
+        /// inserted, removed or moved, or the item is new. The input builder
+        /// reconciles the item's children with the source children, marking
+        /// it [`Self::LAYER`] when any changed, as the layers its boxes start
+        /// may have too. Later steps reconcile its boxes.
+        const CHILDREN = 1 << 1;
 
         const PRE_PAINT = 1 << 2;
 
@@ -47,6 +47,12 @@ bitflags! {
         /// again. Marked by the input builder when a text style resolves
         /// differently.
         const SHAPE = 1 << 6 | Self::BOX_LAYOUT.bits();
+
+        /// The display of the source node changed. The input builder
+        /// classifies the item again, and when its kind or child layout
+        /// changed, marks it [`Self::CHILDREN`], [`Self::BOX_LAYOUT`] and
+        /// [`Self::LAYER`].
+        const RESOLVE = 1 << 7;
     }
 }
 
