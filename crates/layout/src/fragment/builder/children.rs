@@ -1,7 +1,7 @@
 //! Step 1 of a build: reflect child changes into the box structure.
 //!
-//! Only subtrees whose items are marked [`DirtyFlags::CHILDREN`], which
-//! [`DirtyFlags::FULL_LAYOUT`] includes, are visited. Nothing is laid
+//! Only subtrees whose items are marked [`DirtyFlags::CHILDREN`] are
+//! visited. Nothing is laid
 //! out, and box keys are kept:
 //! - A box whose content layout kind changed takes the new kind in place.
 //! - A block or container box marked itself reconciles its child boxes.
@@ -122,11 +122,12 @@ impl Engine<'_> {
     /// Whether the inline formatting context of `item` needs to be built
     /// again: the item, an inline element or text inside its inline content
     /// had child changes, or a box inside it was marked
-    /// [`DirtyFlags::FULL_LAYOUT`].
+    /// [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::CHILDREN`].
     ///
     /// A box moving in or out of flow changes the kind of its Parley inline
     /// box, which can only be set by building the inline layout again. The
-    /// caller marks such a change [`DirtyFlags::FULL_LAYOUT`], and other
+    /// caller marks such a change [`DirtyFlags::BOX_LAYOUT`] and
+    /// [`DirtyFlags::CHILDREN`], and other
     /// position changes [`DirtyFlags::BOX_LAYOUT`]. Other child changes
     /// of a box inside are left to that box.
     fn needs_inline_build(&self, item: LayoutInputKey) -> bool {
@@ -146,7 +147,7 @@ impl Engine<'_> {
                     (content, DirtyFlags::CHILDREN)
                 }
                 InputItem::Atomic(child) | InputItem::Block(child) => {
-                    (child, DirtyFlags::FULL_LAYOUT)
+                    (child, DirtyFlags::BOX_LAYOUT | DirtyFlags::CHILDREN)
                 }
                 InputItem::Pop => return false,
             };

@@ -15,7 +15,7 @@ use comet_layout::{
 use comet_tree::{node::Node, ui::Ui};
 
 const VIEWPORT: Size<f64> = Size::new(800.0, 600.0);
-const FULL: DirtyFlags = DirtyFlags::FULL_LAYOUT;
+const FULL: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
 const CHILDREN: DirtyFlags = DirtyFlags::CHILDREN;
 
 fn build(

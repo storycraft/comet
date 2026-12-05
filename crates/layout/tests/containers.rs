@@ -186,8 +186,11 @@ fn custom_layout_runs_again_when_its_box_is_dirty() {
         calls.store(0, Ordering::Relaxed);
 
         if dirty {
-            f.dirty
-                .mark_node(&f.inputs, custom, DirtyFlags::FULL_LAYOUT);
+            f.dirty.mark_node(
+                &f.inputs,
+                custom,
+                DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+            );
         }
 
         let fragment_root = f.build(&ui, root, viewport_width);
@@ -399,8 +402,11 @@ fn size_probes_do_not_leave_probe_geometry_in_cached_final_layouts() {
     // A new probe width misses the wrapper's size cache, while its final
     // layout input is unchanged.
     probe.store(50, Ordering::Relaxed);
-    f.dirty
-        .mark_node(&f.inputs, custom, DirtyFlags::FULL_LAYOUT);
+    f.dirty.mark_node(
+        &f.inputs,
+        custom,
+        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+    );
     f.build(&ui, root, 400.0);
 
     assert_eq!(width(&f, wrapper), 300.0);
@@ -464,8 +470,11 @@ fn children_gaining_or_losing_boxes_with_their_parents_layout_match_a_fresh_buil
     f.build(&ui, root, 400.0);
 
     let check = |f: &mut Fixture, ui: &Ui| {
-        f.dirty
-            .mark_node(&f.inputs, root, DirtyFlags::FULL_LAYOUT);
+        f.dirty.mark_node(
+            &f.inputs,
+            root,
+            DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+        );
         let fragment = f.build(ui, root, 400.0);
 
         let mut fresh = Fixture::default();

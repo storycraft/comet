@@ -67,9 +67,6 @@ impl PropHint {
         if self.contains(Self::CHILDREN) {
             flags = flags.union(DirtyFlags::CHILDREN);
         }
-        if self.contains(Self::FULL_LAYOUT) {
-            flags = flags.union(DirtyFlags::FULL_LAYOUT);
-        }
         flags
     }
 }

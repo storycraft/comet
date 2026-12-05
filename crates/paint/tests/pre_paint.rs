@@ -1837,8 +1837,11 @@ fn font_size_changes_resolve_em_paint_values_again() {
     assert_eq!(f.data(rounded).outline_width, 2.0);
 
     ui.set_props(rounded, (bx::FontSize(StyleUnit::Px(32.0)),));
-    f.dirty
-        .mark_node(&f.inputs, rounded, DirtyFlags::FULL_LAYOUT);
+    f.dirty.mark_node(
+        &f.inputs,
+        rounded,
+        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+    );
     let laid_out = f.layout(&ui, root);
     assert_eq!(laid_out, fragment_root);
     f.resolve(&ui, fragment_root).unwrap();

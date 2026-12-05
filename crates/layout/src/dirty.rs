@@ -14,21 +14,15 @@ bitflags! {
         const LAYER = 1 << 0;
 
         /// The child list of the source node changed: children were
-        /// inserted, removed or moved. The input builder reconciles the
-        /// item's children with the source children.
+        /// inserted, removed or moved, or the item is new. The input builder
+        /// resolves the item again and reconciles its children with the
+        /// source children. It marks the item [`Self::PRE_PAINT`] when its
+        /// font size changed.
         const CHILDREN = 1 << 1 | Self::LAYER.bits();
 
         const PRE_PAINT = 1 << 2;
 
         const BOX_LAYOUT = 1 << 3;
-
-        /// A prop of the source node resolved into the item changed, or the
-        /// item is new. The input builder resolves the item again, reconciles
-        /// its children and marks every child with this flag. It marks the
-        /// item [`Self::PRE_PAINT`] when its font size changed.
-        const FULL_LAYOUT = 1 << 4
-            | Self::BOX_LAYOUT.bits()
-            | Self::CHILDREN.bits();
 
         /// What the item's fragments paint changed: they were added, moved
         /// or resized, their resolved paint data changed, or a paint style

@@ -385,7 +385,7 @@ fn nodes_follow_the_order_of_the_ui() {
     // New text in the span lays out its inline content again, and the
     // nodes stay as a full build resolves them.
     h.ui.set_props(inner, (Text("changed ".into()),));
-    h.mark(inner, DirtyFlags::FULL_LAYOUT);
+    h.mark(inner, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
     h.build(root);
     assert_eq!(h.texts(), "head changed block tail");
     h.assert_consistent();
@@ -617,7 +617,7 @@ fn text_and_children_changes_update_the_tree() {
 
     // New text lays out new glyph runs, whose nodes keep their ids.
     h.ui.set_props(text, (Text("Bye".into()),));
-    h.mark(text, DirtyFlags::FULL_LAYOUT);
+    h.mark(text, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
     let update = h.build(root);
     assert!(!update.is_empty());
     assert_eq!(h.texts(), "Bye");

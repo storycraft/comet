@@ -422,12 +422,16 @@ fn nested_flex_and_incremental_style_changes_match_fresh_layout() {
             );
             ui.set_props(b, (flex::FlexGrow(2.0),));
             let (nested, b) = (retained.item(nested), retained.item(b));
-            retained
-                .dirty
-                .mark(&retained.inputs, nested, DirtyFlags::FULL_LAYOUT);
-            retained
-                .dirty
-                .mark(&retained.inputs, b, DirtyFlags::FULL_LAYOUT);
+            retained.dirty.mark(
+                &retained.inputs,
+                nested,
+                DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+            );
+            retained.dirty.mark(
+                &retained.inputs,
+                b,
+                DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+            );
         } else if step == 2 {
             ui.prepend(nested, b);
             let nested = retained.item(nested);

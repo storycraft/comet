@@ -595,7 +595,7 @@ fn inserting_a_block_splits_a_run_keeping_keys() {
     fx.next_round();
     fx.ui
         .set_props(after, (comet_tree::node::Text(" later".into()),));
-    fx.mark(after, DirtyFlags::FULL_LAYOUT);
+    fx.mark(after, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
     fx.layout();
     assert_eq!(fx.run_texts(root), ["before ", "\u{FFFC} later"]);
     assert_eq!(fx.fragments.runs(root_box).next(), Some(first_run));
@@ -782,7 +782,7 @@ fn piece_boxes_are_linked_across_runs() {
     let after = fx.ui.next_sibling(block).unwrap();
     fx.ui
         .set_props(after, (comet_tree::node::Text("changed".into()),));
-    fx.mark(after, DirtyFlags::FULL_LAYOUT);
+    fx.mark(after, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
     fx.layout();
 
     let relinked: Vec<_> = fx.fragments.inline_boxes(&fx.tree, span_item).collect();

@@ -11,7 +11,8 @@
 //!
 //! Boxes created by the child sync are resolved already. Moving a box inside
 //! inline content in or out of flow is marked
-//! [`DirtyFlags::FULL_LAYOUT`] by the caller, so the child sync built
+//! [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::CHILDREN`] by the caller,
+//! so the child sync built
 //! that inline layout again.
 
 use super::{Engine, classify};

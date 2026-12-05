@@ -43,7 +43,7 @@ impl LayoutInputTree {
     }
 
     /// Mark the items under `root`, including itself, whose text styles are
-    /// [`TextStyleBits::DEPENDS_VIEWPORT`] [`DirtyFlags::FULL_LAYOUT`] in
+    /// [`TextStyleBits::DEPENDS_VIEWPORT`] [`DirtyFlags::CHILDREN`] in
     /// `dirty`, so they resolve again with a changed viewport. Call it before
     /// building after the viewport changed. Returns at once without viewport
     /// dependents. Stale keys are ignored.
@@ -54,7 +54,7 @@ impl LayoutInputTree {
 
         for key in self.items.descendants(root) {
             if depends_viewport(&self.items[key].text_style) {
-                dirty.mark(self, key, DirtyFlags::FULL_LAYOUT);
+                dirty.mark(self, key, DirtyFlags::BOX_LAYOUT | DirtyFlags::CHILDREN);
             }
         }
     }
