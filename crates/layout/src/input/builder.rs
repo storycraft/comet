@@ -17,8 +17,7 @@ use crate::{
 use comet_geom::{Size, UnitResolveContext};
 
 /// Flags of an item to classify again and lay out again: its display
-/// changed, its child list changed, its text style resolved differently, or
-/// it is new.
+/// changed, its child list changed, or it is new.
 const RESOLVE: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
 
 /// Builds a [`LayoutInputTree`] that mirrors the source UI 1:1.
@@ -82,8 +81,6 @@ impl LayoutInputTreeBuilder {
             let text_style = resolve_text_style(props, cx, &parent_style);
 
             let item = &tree.items[key];
-            // Pre-paint resolves `em` lengths with the font size; the rest
-            // of what it reads comes from props or fragments.
             let font_size_changed = item.text_style.span.font_size != text_style.span.font_size;
             let changed =
                 !(Arc::ptr_eq(&item.text_style, &text_style) || item.text_style == text_style);
@@ -92,9 +89,11 @@ impl LayoutInputTreeBuilder {
 
             if changed {
                 cascade |= DirtyFlags::TEXT_STYLE;
-                dirty.mark(tree, key, RESOLVE);
+                dirty.mark(tree, key, DirtyFlags::SHAPE);
             }
 
+            // Pre-paint resolves `em` lengths with the font size. Box styles
+            // do too, which `SHAPE` lays out again.
             if font_size_changed {
                 dirty.mark(tree, key, DirtyFlags::PRE_PAINT);
             }
@@ -283,11 +282,10 @@ impl LayoutInputTreeBuilder {
     /// [`DirtyEntry::flags`]:
     ///
     /// - [`DirtyFlags::TEXT_STYLE`] resolves its text style again. When it
-    ///   changed, the item is marked [`DirtyFlags::CHILDREN`] and
-    ///   [`DirtyFlags::BOX_LAYOUT`] for later steps, and every child with
-    ///   [`DirtyFlags::TEXT_STYLE`], so the style propagates down until items
-    ///   resolve as before. A changed font size also marks the item
-    ///   [`DirtyFlags::PRE_PAINT`],
+    ///   changed, the item is marked [`DirtyFlags::SHAPE`] for later steps,
+    ///   and every child with [`DirtyFlags::TEXT_STYLE`], so the style
+    ///   propagates down until items resolve as before. A changed font size
+    ///   also marks the item [`DirtyFlags::PRE_PAINT`],
     /// - [`DirtyFlags::CHILDREN`] classifies the item again. When its child
     ///   layout changed, every child is marked [`DirtyFlags::CHILDREN`] and
     ///   [`DirtyFlags::BOX_LAYOUT`]. It also reconciles its children with the

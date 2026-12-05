@@ -25,8 +25,8 @@ bitflags! {
 
         /// An inherited text style of the source node changed. The input
         /// builder resolves the item's text style again, and when it changed,
-        /// marks every child with this flag. It marks the item
-        /// [`Self::PRE_PAINT`] when its font size changed.
+        /// marks the item [`Self::SHAPE`] and every child with this flag. It
+        /// marks the item [`Self::PRE_PAINT`] when its font size changed.
         const TEXT_STYLE = 1 << 4;
 
         /// What the item's fragments paint changed: they were added, moved
@@ -36,6 +36,16 @@ bitflags! {
         /// Marked by the fragment builder and the pre-paint builder, and on
         /// paint style changes.
         const PAINT = 1 << 5;
+
+        /// The inline content holding the item, or established by its box,
+        /// is shaped again: its text or resolved text style changed, or its
+        /// box moved in or out of flow. The fragment builder builds that
+        /// inline layout again when it is laid out. Includes
+        /// [`Self::BOX_LAYOUT`]: whether the shaped content keeps its size
+        /// is not known before laying it out, so the box is always laid out
+        /// again. Marked by the input builder when a text style resolves
+        /// differently.
+        const SHAPE = 1 << 6 | Self::BOX_LAYOUT.bits();
     }
 }
 

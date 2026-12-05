@@ -4,8 +4,8 @@
 //! A build runs in steps:
 //! 1. [`children`]: boxes are added, removed, moved and changed where
 //!    [`DirtyFlags::CHILDREN`] is marked, without laying anything out.
-//!    Inline formatting contexts whose content changed are marked to be
-//!    built again. Box keys are kept.
+//!    Inline formatting contexts whose content changed, or marked
+//!    [`DirtyFlags::SHAPE`], are marked to be built again. Box keys are kept.
 //! 2. [`invalidate`]: boxes marked [`DirtyFlags::BOX_LAYOUT`], or
 //!    depending on a changed viewport, resolve their styles again and drop
 //!    their cached layouts and those of their ancestors.

@@ -43,14 +43,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Keys are kept.
 
     // Text content is read by the fragment builder, not resolved into the
-    // item, so only the layout flag is set and the input build skips it.
+    // item, so only the shape flag is set and the input build skips it.
     ui.set_props(greeting, (Text("Updated greeting! ".into()),));
     dirty.clear(&tree, layout_root);
-    dirty.mark_node(
-        &tree,
-        greeting,
-        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
-    );
+    dirty.mark_node(&tree, greeting, DirtyFlags::SHAPE);
     build(
         &mut builder,
         &ui,

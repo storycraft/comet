@@ -308,7 +308,7 @@ fn text_change_builds_its_inline_formatting_context_again() {
 
     fx.next_round();
     fx.ui.set_props(before, (Text("goodbye ".into()),));
-    fx.mark(before, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
+    fx.mark(before, DirtyFlags::SHAPE);
     fx.build();
 
     assert_eq!(fx.box_of(para), para_box, "the box is kept");
@@ -344,10 +344,7 @@ fn atomic_content_change_keeps_its_owner() {
 
     fx.next_round();
     fx.ui.set_props(badge_text, (Text("changed".into()),));
-    fx.mark(
-        badge_text,
-        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
-    );
+    fx.mark(badge_text, DirtyFlags::SHAPE);
 
     assert_eq!(fx.build(), root_box);
     assert!(fx.built(root), "the owner is not built again");
@@ -376,7 +373,7 @@ fn root_inline_build_keeps_the_root_box() {
 
     fx.next_round();
     fx.ui.set_props(leaf, (Text("two".into()),));
-    fx.mark(leaf, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
+    fx.mark(leaf, DirtyFlags::SHAPE);
 
     assert_eq!(fx.layout(), root_box);
     assert_eq!(fx.inline_text(root), "two");
@@ -467,11 +464,11 @@ fn flow_change_inside_inline_content_builds_the_owner_again() {
     assert!(fx.built(para));
 
     // Leaving the flow changes the inline box kind, which the caller marks
-    // as a full change.
+    // as a shape change.
     fx.next_round();
     fx.ui
         .set_props(badge, (bx::Position(taffy::Position::Absolute),));
-    fx.mark(badge, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
+    fx.mark(badge, DirtyFlags::SHAPE);
     fx.build();
     assert!(!fx.built(para));
 
@@ -635,7 +632,7 @@ fn box_type_follows_style_under_block_parents() {
     fx.next_round();
     fx.ui
         .set_props(a, (bx::Position(taffy::Position::Absolute),));
-    fx.mark(a, DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN));
+    fx.mark(a, DirtyFlags::SHAPE);
     fx.build();
     assert_eq!(
         fx.fragments.boxes[fx.box_of(a)].box_type,

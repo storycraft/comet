@@ -18,7 +18,9 @@ const VIEWPORT: Size<f64> = Size::new(800.0, 600.0);
 const FULL: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
 const TEXT: DirtyFlags = DirtyFlags::TEXT_STYLE;
 /// Flags of an item whose text style resolved differently.
-const RESTYLED: DirtyFlags = TEXT.union(FULL);
+const RESTYLED: DirtyFlags = TEXT.union(DirtyFlags::SHAPE);
+/// Flags of an item whose font size resolved differently.
+const RESIZED: DirtyFlags = RESTYLED.union(DirtyFlags::PRE_PAINT);
 const CHILDREN: DirtyFlags = DirtyFlags::CHILDREN;
 
 fn build(
@@ -598,7 +600,7 @@ fn full_layout_resolves_and_marks_the_subtree() {
 
     // Every item under the marked one is marked, those whose styles changed
     // are laid out again, and those whose font size changed need pre-paint.
-    let prepaint = RESTYLED | DirtyFlags::PRE_PAINT;
+    let prepaint = RESIZED;
     assert_eq!(dirty.entry(key_of(child)).flags, prepaint);
     assert_eq!(dirty.entry(key_of(text)).flags, prepaint);
     assert_eq!(dirty.entry(key_of(fixed)).flags, TEXT);
@@ -659,10 +661,7 @@ fn full_layout_stops_cascading_where_styles_resolve_as_before() {
     assert_eq!(dirty.entry(key_of(inner)).flags, TEXT);
     assert_eq!(item(inner).text_style.span.font_size, 10.0);
     assert!(dirty.entry(key_of(text)).flags.is_empty());
-    assert_eq!(
-        dirty.entry(key_of(marked)).flags,
-        RESTYLED | DirtyFlags::PRE_PAINT
-    );
+    assert_eq!(dirty.entry(key_of(marked)).flags, RESIZED);
     assert_eq!(item(marked).text_style.span.font_size, 12.0);
     assert_fresh(&ui, root, &tree, key);
 }

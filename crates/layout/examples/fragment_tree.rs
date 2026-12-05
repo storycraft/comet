@@ -66,11 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "Updated greeting with enough text to wrap over several lines. ".into(),
         ),),
     );
-    dirty.mark_node(
-        &inputs,
-        greeting,
-        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
-    );
+    dirty.mark_node(&inputs, greeting, DirtyFlags::SHAPE);
 
     let updated = fragment_builder
         .prepare(&mut fragments, &mut dirty)

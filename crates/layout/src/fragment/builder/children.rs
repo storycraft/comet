@@ -1,7 +1,7 @@
 //! Step 1 of a build: reflect child changes into the box structure.
 //!
-//! Only subtrees whose items are marked [`DirtyFlags::CHILDREN`] are
-//! visited. Nothing is laid
+//! Only subtrees whose items are marked [`DirtyFlags::CHILDREN`] or
+//! [`DirtyFlags::SHAPE`] are visited. Nothing is laid
 //! out, and box keys are kept:
 //! - A box whose content layout kind changed takes the new kind in place.
 //! - A block or container box marked itself reconciles its child boxes.
@@ -64,12 +64,11 @@ impl Engine<'_> {
         }
     }
 
-    /// Whether the item or its subtree has child changes.
+    /// Whether the item or its subtree has child or shape changes.
     fn needs_visit(&self, item: LayoutInputKey) -> bool {
         let entry = self.dirty.entry(item);
 
-        entry.flags.contains(DirtyFlags::CHILDREN)
-            || entry.child_bits.contains(DirtyFlags::CHILDREN)
+        has_changes(entry.flags) || has_changes(entry.child_bits)
     }
 
     /// Sync the attached box `key` of `item`.
@@ -97,21 +96,21 @@ impl Engine<'_> {
                     self.mark_inline_unbuilt(key);
                 }
 
-                if entry.child_bits.contains(DirtyFlags::CHILDREN) {
+                if has_changes(entry.child_bits) {
                     self.sync_atomics(key);
                 }
             }
             ChildKind::MixedInline => {
                 if self.needs_inline_build(item) {
                     self.reconcile_mixed(item, key);
-                } else if entry.child_bits.contains(DirtyFlags::CHILDREN) {
+                } else if has_changes(entry.child_bits) {
                     self.sync_mixed_children(key);
                 }
             }
             ChildKind::Block | ChildKind::Container => {
                 if entry.flags.contains(DirtyFlags::CHILDREN) {
                     self.reconcile(item, key);
-                } else if entry.child_bits.contains(DirtyFlags::CHILDREN) {
+                } else if has_changes(entry.child_bits) {
                     self.sync_child_boxes(key);
                 }
             }
@@ -121,38 +120,35 @@ impl Engine<'_> {
 
     /// Whether the inline formatting context of `item` needs to be built
     /// again: the item, an inline element or text inside its inline content
-    /// had child changes, or a box inside it was marked
-    /// [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::CHILDREN`].
+    /// had child changes or was marked [`DirtyFlags::SHAPE`], or a box
+    /// inside it was marked [`DirtyFlags::SHAPE`].
     ///
     /// A box moving in or out of flow changes the kind of its Parley inline
     /// box, which can only be set by building the inline layout again. The
-    /// caller marks such a change [`DirtyFlags::BOX_LAYOUT`] and
-    /// [`DirtyFlags::CHILDREN`], and other
-    /// position changes [`DirtyFlags::BOX_LAYOUT`]. Other child changes
-    /// of a box inside are left to that box.
+    /// caller marks such a change [`DirtyFlags::SHAPE`], and other position
+    /// changes [`DirtyFlags::BOX_LAYOUT`]. Other child changes of a box
+    /// inside are left to that box.
     fn needs_inline_build(&self, item: LayoutInputKey) -> bool {
         let entry = self.dirty.entry(item);
 
-        if entry.flags.contains(DirtyFlags::CHILDREN) {
+        if has_changes(entry.flags) {
             return true;
         }
 
-        if !entry.child_bits.contains(DirtyFlags::CHILDREN) {
+        if !has_changes(entry.child_bits) {
             return false;
         }
 
         InlinePrelayout::new(self.tree(), item).any(|input| {
-            let (content, flags) = match input {
+            let flags = match input {
                 InputItem::Push(content) | InputItem::Text(content) => {
-                    (content, DirtyFlags::CHILDREN)
+                    return has_changes(self.dirty.entry(content).flags);
                 }
-                InputItem::Atomic(child) | InputItem::Block(child) => {
-                    (child, DirtyFlags::BOX_LAYOUT | DirtyFlags::CHILDREN)
-                }
+                InputItem::Atomic(child) | InputItem::Block(child) => self.dirty.entry(child).flags,
                 InputItem::Pop => return false,
             };
 
-            self.dirty.entry(content).flags.contains(flags)
+            flags.contains(DirtyFlags::SHAPE)
         })
     }
 
@@ -658,4 +654,10 @@ impl Engine<'_> {
             }
         }
     }
+}
+
+/// Whether `flags` have child or shape changes, which the child sync
+/// reflects.
+fn has_changes(flags: DirtyFlags) -> bool {
+    flags.contains(DirtyFlags::CHILDREN) || flags.contains(DirtyFlags::SHAPE)
 }

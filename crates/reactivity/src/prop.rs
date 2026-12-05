@@ -17,7 +17,7 @@ bitflags! {
     /// follows the layout's own flags, so it is only for changes the layout
     /// does not see. [`Self::FRAME`] invalidates nothing.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-    pub struct PropHint: u8 {
+    pub struct PropHint: u16 {
         /// What its fragments paint changed, such as its background: they
         /// are painted again, with the layers they paint in.
         const PAINT = 1 << 0;
@@ -39,6 +39,9 @@ bitflags! {
         /// it animates: nothing is laid out, painted or composited again
         /// for it.
         const FRAME = 1 << 7;
+        /// The inline content holding it, or established by it, is shaped
+        /// again, and its box laid out again.
+        const SHAPE = 1 << 8 | Self::BOX_LAYOUT.bits();
     }
 }
 
@@ -70,6 +73,9 @@ impl PropHint {
         }
         if self.contains(Self::TEXT_STYLE) {
             flags = flags.union(DirtyFlags::TEXT_STYLE);
+        }
+        if self.contains(Self::SHAPE) {
+            flags = flags.union(DirtyFlags::SHAPE);
         }
         flags
     }
@@ -106,8 +112,9 @@ pub trait MergeProp: ReactiveProp {
 }
 
 const TEXT_STYLE: PropHint = PropHint::TEXT_STYLE;
-/// Its item is classified again, or its inline content built again.
+/// Its item is classified again.
 const STRUCTURE: PropHint = PropHint::BOX_LAYOUT.union(PropHint::CHILDREN);
+const SHAPE: PropHint = PropHint::SHAPE;
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
 const REPAINT: PropHint = PropHint::PAINT;
@@ -123,10 +130,11 @@ macro_rules! reactive_props {
     };
 }
 
-// Classified by the input builder. Text content is a content change, which
-// builds the inline flow again.
+// Read by the fragment builder when it builds the inline content holding it.
+reactive_props!(SHAPE => Text);
+
+// Classified by the input builder.
 reactive_props!(STRUCTURE =>
-    Text,
     bx::DisplayOuter,
     bx::DisplayInner,
 );
@@ -216,8 +224,7 @@ reactive_props!(PRE_PAINT =>
 );
 
 // Read by the fragment builder. Moving a box in or out of flow changes the
-// flow it is laid out in: the child sync builds the inline layout holding it
-// again, which can only be done by a full layout of the box.
+// flow it is laid out in: the inline layout holding it is shaped again.
 impl ReactiveProp for bx::Position {
     fn hint(&self, other: Option<&Self>) -> PropHint {
         // A node without the prop has the default position.
@@ -226,7 +233,7 @@ impl ReactiveProp for bx::Position {
         if self.is_out_of_flow() == other.is_out_of_flow() {
             BOX
         } else {
-            STRUCTURE
+            SHAPE
         }
     }
 }

@@ -11,8 +11,7 @@
 //!
 //! Boxes created by the child sync are resolved already. Moving a box inside
 //! inline content in or out of flow is marked
-//! [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::CHILDREN`] by the caller,
-//! so the child sync built
+//! [`DirtyFlags::SHAPE`] by the caller, so the child sync built
 //! that inline layout again.
 
 use super::{Engine, classify};
@@ -134,7 +133,7 @@ impl Engine<'_> {
                 !owner_built
                     || (fragment.box_type == BoxFragmentType::OutOfFlow)
                         == classify::is_out_of_flow(&style),
-                "moving a box inside inline content in or out of flow needs a full layout"
+                "moving a box inside inline content in or out of flow needs a shape change"
             );
         } else if !is_root {
             fragment.box_type = classify::block_box_type(&self.cx, item, &style, None);
