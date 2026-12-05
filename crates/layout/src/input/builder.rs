@@ -16,8 +16,9 @@ use crate::{
 };
 use comet_geom::{Size, UnitResolveContext};
 
-/// Flags of an item to resolve again and lay out again: a prop resolved into
-/// it changed, its child list changed, or it is new.
+/// Flags of an item to classify again and lay out again: its display
+/// changed, its child list changed, its text style resolved differently, or
+/// it is new.
 const RESOLVE: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
 
 /// Builds a [`LayoutInputTree`] that mirrors the source UI 1:1.
@@ -52,33 +53,46 @@ impl LayoutInputTreeBuilder {
             return;
         };
         let flags = dirty.entry(key).flags;
-        let full = flags.contains(DirtyFlags::CHILDREN);
-        // Whether every child is marked [`RESOLVE`]: children inherit
-        // the resolved style, and whether they generate boxes depends on the
-        // child layout. Children of an item resolving as before keep theirs.
-        let mut cascade = false;
+        // Flags marked on every child: children inherit the resolved text
+        // style, and whether they generate boxes depends on the child layout.
+        // Children of an item resolving as before keep theirs.
+        let mut cascade = DirtyFlags::empty();
 
-        if full {
+        if flags.contains(DirtyFlags::CHILDREN) {
+            let (kind, child_layout) = classify(props.kind(), props);
+
+            let item = &mut tree.items[key];
+            let kind_changed = item.kind != kind;
+            if item.child_layout != child_layout {
+                cascade |= RESOLVE;
+            }
+            item.kind = kind;
+            item.child_layout = child_layout;
+
+            if kind_changed {
+                mark_content_owner(tree, dirty, key);
+            }
+        }
+
+        if flags.contains(DirtyFlags::TEXT_STYLE) {
             let parent_style = match tree.items.parent(key) {
                 Some(parent) => tree.items[parent].text_style.clone(),
                 None => Arc::new(root_text_style(cx.root_font_size)),
             };
-            let (kind, child_layout, text_style) = resolve(props, &parent_style, cx);
+            let text_style = resolve_text_style(props, cx, &parent_style);
 
-            let item = &mut tree.items[key];
-            let kind_changed = item.kind != kind;
+            let item = &tree.items[key];
             // Pre-paint resolves `em` lengths with the font size; the rest
             // of what it reads comes from props or fragments.
             let font_size_changed = item.text_style.span.font_size != text_style.span.font_size;
-            cascade = item.child_layout != child_layout
-                || !(Arc::ptr_eq(&item.text_style, &text_style) || item.text_style == text_style);
-            item.kind = kind;
-            item.child_layout = child_layout;
+            let changed =
+                !(Arc::ptr_eq(&item.text_style, &text_style) || item.text_style == text_style);
             // Always take the new allocation so equal styles keep sharing it.
             tree.set_text_style(key, text_style);
 
-            if kind_changed {
-                mark_content_owner(tree, dirty, key);
+            if changed {
+                cascade |= DirtyFlags::TEXT_STYLE;
+                dirty.mark(tree, key, RESOLVE);
             }
 
             if font_size_changed {
@@ -88,7 +102,7 @@ impl LayoutInputTreeBuilder {
 
         // Subtrees are visited only for descendants needing it, or to
         // cascade a changed style to every child.
-        let descend = cascade || dirty.entry(key).child_bits.contains(DirtyFlags::CHILDREN);
+        let descend = !cascade.is_empty() || needs_visit_children(dirty.entry(key));
 
         // Children are checked against the source children only when the
         // child list is marked.
@@ -111,15 +125,15 @@ impl LayoutInputTreeBuilder {
 
         while let Some(child) = next {
             next = tree.items.next_sibling(child);
-            self.queue(tree, dirty, child, false);
+            self.queue(tree, dirty, child, cascade);
         }
     }
 
     /// Match the item's children to the source children, in order. Stale
     /// children are deleted, and the subtrees of new ones are built and
-    /// attached. With `full`, kept children are marked
-    /// [`RESOLVE`] to inherit the changed style; with
-    /// `descend`, those needing a visit are queued.
+    /// attached. Kept children are marked `cascade`, to inherit the changed
+    /// style or child layout; with `descend`, those needing a visit are
+    /// queued.
     #[allow(clippy::too_many_arguments)]
     fn reconcile_children(
         &mut self,
@@ -128,7 +142,7 @@ impl LayoutInputTreeBuilder {
         dirty: &mut DirtyMap,
         key: LayoutInputKey,
         node: NodeKey,
-        full: bool,
+        cascade: DirtyFlags,
         descend: bool,
         cx: &UnitResolveContext,
     ) {
@@ -176,7 +190,7 @@ impl LayoutInputTreeBuilder {
                 }
 
                 match existing {
-                    Some(item) if descend => self.queue(tree, dirty, item, full),
+                    Some(item) if descend => self.queue(tree, dirty, item, cascade),
                     Some(_) => {}
                     // Its descendants are marked already. Marking the
                     // attached root marks its new ancestors too.
@@ -191,17 +205,17 @@ impl LayoutInputTreeBuilder {
         }
     }
 
-    /// Mark an existing child [`RESOLVE`] with `full`,
-    /// and queue it if its subtree has something to build.
+    /// Mark an existing child `cascade`, and queue it if its subtree has
+    /// something to build.
     fn queue(
         &mut self,
         tree: &LayoutInputTree,
         dirty: &mut DirtyMap,
         key: LayoutInputKey,
-        full: bool,
+        cascade: DirtyFlags,
     ) {
-        if full {
-            dirty.mark(tree, key, RESOLVE);
+        if !cascade.is_empty() {
+            dirty.mark(tree, key, cascade);
         }
 
         if needs_visit(dirty.entry(key)) {
@@ -264,19 +278,24 @@ impl LayoutInputTreeBuilder {
     /// Build a new tree for `source` when the node has no item, or
     /// update its existing item with the source changes marked in `dirty`
     /// with [`DirtyMap::mark`]. Only subtrees whose
-    /// [`DirtyEntry::child_bits`] have [`DirtyFlags::CHILDREN`]
-    /// are visited. For each visited item, by its [`DirtyEntry::flags`]:
+    /// [`DirtyEntry::child_bits`] have [`DirtyFlags::CHILDREN`] or
+    /// [`DirtyFlags::TEXT_STYLE`] are visited. For each visited item, by its
+    /// [`DirtyEntry::flags`]:
     ///
-    /// - [`DirtyFlags::CHILDREN`] resolves the item again, including its
-    ///   text style. When its text style or child layout changed, every
-    ///   child is marked with it and [`DirtyFlags::BOX_LAYOUT`], so the style
-    ///   propagates down until items resolve as before. It also reconciles
-    ///   its children with the source children, deleting the stale ones and
-    ///   marking the item [`DirtyFlags::CHILDREN`] and
-    ///   [`DirtyFlags::BOX_LAYOUT`] when any is gone. The whole subtree of
-    ///   each new child is built at once, every item marked with both, and
-    ///   attached. [`Node::Marker`] children, and their subtrees, get no
-    ///   items.
+    /// - [`DirtyFlags::TEXT_STYLE`] resolves its text style again. When it
+    ///   changed, the item is marked [`DirtyFlags::CHILDREN`] and
+    ///   [`DirtyFlags::BOX_LAYOUT`] for later steps, and every child with
+    ///   [`DirtyFlags::TEXT_STYLE`], so the style propagates down until items
+    ///   resolve as before. A changed font size also marks the item
+    ///   [`DirtyFlags::PRE_PAINT`],
+    /// - [`DirtyFlags::CHILDREN`] classifies the item again. When its child
+    ///   layout changed, every child is marked [`DirtyFlags::CHILDREN`] and
+    ///   [`DirtyFlags::BOX_LAYOUT`]. It also reconciles its children with the
+    ///   source children, deleting the stale ones and marking the item
+    ///   [`DirtyFlags::CHILDREN`] and [`DirtyFlags::BOX_LAYOUT`] when any is
+    ///   gone. The whole subtree of each new child is built at once, every
+    ///   item marked with both, and attached. [`Node::Marker`] children, and
+    ///   their subtrees, get no items.
     ///
     /// Items whose text styles depend on the viewport are not resolved again
     /// when it changes; invalidate them with
@@ -399,7 +418,16 @@ fn mark_content_owner(tree: &LayoutInputTree, dirty: &mut DirtyMap, key: LayoutI
 
 /// Whether the item or its subtree has something to build.
 fn needs_visit(entry: DirtyEntry) -> bool {
-    entry.flags.contains(DirtyFlags::CHILDREN) || entry.child_bits.contains(DirtyFlags::CHILDREN)
+    entry.flags.contains(DirtyFlags::CHILDREN)
+        || entry.flags.contains(DirtyFlags::TEXT_STYLE)
+        || needs_visit_children(entry)
+}
+
+/// Whether the subtree of the item, excluding itself, has something to
+/// build.
+fn needs_visit_children(entry: DirtyEntry) -> bool {
+    entry.child_bits.contains(DirtyFlags::CHILDREN)
+        || entry.child_bits.contains(DirtyFlags::TEXT_STYLE)
 }
 
 /// Resolve the source props of an item: its kind, child layout and the text

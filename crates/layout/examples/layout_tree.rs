@@ -98,7 +98,9 @@ After changing the interruption to inline-block:"
     dirty.mark_node(
         &tree,
         interruption,
-        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
+        DirtyFlags::BOX_LAYOUT
+            .union(DirtyFlags::CHILDREN)
+            .union(DirtyFlags::TEXT_STYLE),
     );
     build(
         &mut builder,

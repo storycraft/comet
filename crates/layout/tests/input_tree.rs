@@ -16,6 +16,9 @@ use comet_tree::{node::Node, ui::Ui};
 
 const VIEWPORT: Size<f64> = Size::new(800.0, 600.0);
 const FULL: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
+const TEXT: DirtyFlags = DirtyFlags::TEXT_STYLE;
+/// Flags of an item whose text style resolved differently.
+const RESTYLED: DirtyFlags = TEXT.union(FULL);
 const CHILDREN: DirtyFlags = DirtyFlags::CHILDREN;
 
 fn build(
@@ -310,13 +313,13 @@ fn invalidate_viewport_marks_viewport_dependent_items() {
     dirty.clear(&tree, key);
 
     tree.invalidate_viewport(&mut dirty, key);
-    assert_eq!(flags2(&tree, &dirty, spaced), FULL);
-    assert_eq!(flags2(&tree, &dirty, inherited), FULL);
-    assert_eq!(flags2(&tree, &dirty, tall), FULL);
+    assert_eq!(flags2(&tree, &dirty, spaced), TEXT);
+    assert_eq!(flags2(&tree, &dirty, inherited), TEXT);
+    assert_eq!(flags2(&tree, &dirty, tall), TEXT);
     assert!(flags2(&tree, &dirty, independent).is_empty());
     assert!(flags2(&tree, &dirty, plain).is_empty());
-    assert_eq!(child_flags(&tree, &dirty, plain), FULL);
-    assert_eq!(child_flags(&tree, &dirty, root), FULL);
+    assert_eq!(child_flags(&tree, &dirty, plain), TEXT);
+    assert_eq!(child_flags(&tree, &dirty, root), TEXT);
 
     // An unmarked edit outside the viewport dependent subtrees is not seen.
     ui.set_props(independent, (bx::FontSize(StyleUnit::Px(30.0)),));
@@ -373,7 +376,7 @@ fn viewport_dependents_are_counted() {
     // A style that stops depending on the viewport stops its children too.
     dirty.clear(&tree, key);
     ui.set_props(spaced, (bx::LetterSpacing(StyleUnit::Px(1.0)),));
-    dirty.mark_node(&tree, spaced, FULL);
+    dirty.mark_node(&tree, spaced, TEXT);
     build(&mut builder, &ui, root, &mut tree, &mut dirty);
     assert!(bits(&tree, spaced).is_empty());
     assert!(bits(&tree, inherited).is_empty());
@@ -582,7 +585,7 @@ fn full_layout_resolves_and_marks_the_subtree() {
     dirty.clear(&tree, key);
 
     ui.set_props(child, (bx::FontSize(StyleUnit::Px(24.0)),));
-    dirty.mark_node(&tree, child, FULL);
+    dirty.mark_node(&tree, child, TEXT);
     build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
 
     let item = |node| &tree.items[tree.item_for_node(node).unwrap()];
@@ -593,12 +596,12 @@ fn full_layout_resolves_and_marks_the_subtree() {
     // Its own font size wins.
     assert_eq!(item(fixed).text_style.span.font_size, 10.0);
 
-    // Every item under the marked one is marked, and those whose font size
-    // changed need pre-paint.
-    let prepaint = FULL | DirtyFlags::PRE_PAINT;
+    // Every item under the marked one is marked, those whose styles changed
+    // are laid out again, and those whose font size changed need pre-paint.
+    let prepaint = RESTYLED | DirtyFlags::PRE_PAINT;
     assert_eq!(dirty.entry(key_of(child)).flags, prepaint);
     assert_eq!(dirty.entry(key_of(text)).flags, prepaint);
-    assert_eq!(dirty.entry(key_of(fixed)).flags, FULL);
+    assert_eq!(dirty.entry(key_of(fixed)).flags, TEXT);
     assert!(dirty.entry(key_of(root)).flags.is_empty());
     assert_eq!(dirty.entry(key_of(root)).child_bits, prepaint);
     // The unmarked sibling was skipped.
@@ -645,20 +648,20 @@ fn full_layout_stops_cascading_where_styles_resolve_as_before() {
     // child under it is still resolved.
     ui.set_props(outer, (bx::FontSize(StyleUnit::Px(24.0)),));
     ui.set_props(marked, (bx::FontSize(StyleUnit::Px(12.0)),));
-    dirty.mark_node(&tree, outer, FULL);
-    dirty.mark_node(&tree, marked, FULL);
+    dirty.mark_node(&tree, outer, TEXT);
+    dirty.mark_node(&tree, marked, TEXT);
     build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
 
     let item = |node| &tree.items[tree.item_for_node(node).unwrap()];
     let key_of = |node| tree.item_for_node(node).unwrap();
 
     assert_eq!(item(outer).text_style.span.font_size, 24.0);
-    assert_eq!(dirty.entry(key_of(inner)).flags, FULL);
+    assert_eq!(dirty.entry(key_of(inner)).flags, TEXT);
     assert_eq!(item(inner).text_style.span.font_size, 10.0);
     assert!(dirty.entry(key_of(text)).flags.is_empty());
     assert_eq!(
         dirty.entry(key_of(marked)).flags,
-        FULL | DirtyFlags::PRE_PAINT
+        RESTYLED | DirtyFlags::PRE_PAINT
     );
     assert_eq!(item(marked).text_style.span.font_size, 12.0);
     assert_fresh(&ui, root, &tree, key);
@@ -679,7 +682,7 @@ fn partial_update_of_descendant_uses_parent_style() {
 
     let child_key = tree.item_for_node(child).unwrap();
     ui.set_props(child, (bx::FontSize(StyleUnit::Em(2.0)),));
-    dirty.mark(&tree, child_key, FULL);
+    dirty.mark(&tree, child_key, TEXT);
 
     assert_eq!(
         build(&mut builder, &ui, child, &mut tree, &mut dirty),
@@ -806,7 +809,7 @@ fn build_resolves_only_marked_items_of_an_existing_tree() {
     assert_clean(&tree, &dirty, key);
 
     // Marked items resolve with the request.
-    dirty.mark(&tree, text_key, FULL);
+    dirty.mark(&tree, text_key, TEXT);
     builder
         .prepare(&mut tree, &mut dirty)
         .ui(&ui)
@@ -815,8 +818,8 @@ fn build_resolves_only_marked_items_of_an_existing_tree() {
         .viewport(viewport)
         .build();
     assert_eq!(tree.items[text_key].text_style.span.letter_spacing, 10.0);
-    assert_eq!(dirty.entry(text_key).flags, FULL);
-    assert_eq!(dirty.entry(child_key).child_bits, FULL);
+    assert_eq!(dirty.entry(text_key).flags, RESTYLED);
+    assert_eq!(dirty.entry(child_key).child_bits, RESTYLED);
 
     // Flags the builder does not consume are kept.
     dirty.clear(&tree, key);
@@ -1019,7 +1022,7 @@ fn only_font_size_changes_mark_prepaint() {
 
     // A text style change keeping the font size marks no pre-paint.
     ui.set_props(parent, (bx::LetterSpacing(StyleUnit::Px(2.0)),));
-    dirty.mark_node(&tree, parent, FULL);
+    dirty.mark_node(&tree, parent, TEXT);
     build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
     for node in [parent, child, sized] {
         assert!(!flags2(&tree, &dirty, node).contains(PRE_PAINT), "{node:?}");
@@ -1029,7 +1032,7 @@ fn only_font_size_changes_mark_prepaint() {
     // A font size change marks the item and the descendants inheriting it,
     // not those setting their own.
     ui.set_props(parent, (bx::FontSize(StyleUnit::Px(24.0)),));
-    dirty.mark_node(&tree, parent, FULL);
+    dirty.mark_node(&tree, parent, TEXT);
     build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
     assert!(flags2(&tree, &dirty, parent).contains(PRE_PAINT));
     assert!(flags2(&tree, &dirty, child).contains(PRE_PAINT));

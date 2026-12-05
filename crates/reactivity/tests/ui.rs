@@ -206,7 +206,7 @@ async fn bindings_write_changes_and_mark_flags() {
         settle().await;
         assert_eq!(
             flags(&tree.borrow(), root),
-            PropHint::FULL_LAYOUT | PropHint::BOX_LAYOUT
+            PropHint::TEXT_STYLE | PropHint::BOX_LAYOUT
         );
         assert_eq!(flags(&tree.borrow(), text), PropHint::PAINT);
         assert_eq!(tree.borrow_mut().take_changes().count(), 2);
@@ -507,7 +507,7 @@ async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
         );
         assert_eq!(
             tree.borrow_mut().take_changes().collect::<Vec<_>>(),
-            [(node, PropHint::FULL_LAYOUT)]
+            [(node, PropHint::BOX_LAYOUT | PropHint::CHILDREN)]
         );
 
         // Moving it inside its containing block keeps it out of flow.
@@ -523,7 +523,7 @@ async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
         settle().await;
         assert_eq!(
             tree.borrow_mut().take_changes().collect::<Vec<_>>(),
-            [(node, PropHint::FULL_LAYOUT)]
+            [(node, PropHint::BOX_LAYOUT | PropHint::CHILDREN)]
         );
     })
     .await;
@@ -541,7 +541,10 @@ fn position_hints_compare_flow_with_the_default_when_missing() {
     assert!(tree.set_prop(relative, Position(taffy::Position::Relative)));
     assert_eq!(flags(&tree, relative), PropHint::BOX_LAYOUT);
     assert!(tree.set_prop(absolute, Position(taffy::Position::Absolute)));
-    assert_eq!(flags(&tree, absolute), PropHint::FULL_LAYOUT);
+    assert_eq!(
+        flags(&tree, absolute),
+        PropHint::BOX_LAYOUT | PropHint::CHILDREN
+    );
 }
 
 #[test]
@@ -579,7 +582,7 @@ fn hints_are_symmetric() {
     }
     assert_eq!(
         positions[0].hint(Some(&positions[1])),
-        PropHint::FULL_LAYOUT
+        PropHint::BOX_LAYOUT | PropHint::CHILDREN
     );
 
     let a = Transform(kurbo::Affine::IDENTITY);

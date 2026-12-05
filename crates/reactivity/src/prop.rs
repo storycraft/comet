@@ -27,8 +27,9 @@ bitflags! {
         const BOX_LAYOUT = 1 << 2 | Self::PAINT.bits();
         /// Its children changed: they are built and laid out again.
         const CHILDREN = 1 << 3 | Self::PAINT.bits();
-        /// Its layout input is resolved and laid out again.
-        const FULL_LAYOUT = 1 << 4 | Self::BOX_LAYOUT.bits() | Self::CHILDREN.bits();
+        /// Its inherited text style is resolved again. Items whose text
+        /// styles change are laid out again.
+        const TEXT_STYLE = 1 << 4 | Self::PAINT.bits();
         /// Its accessibility nodes are resolved again.
         const A11Y = 1 << 5;
         /// The layers its fragments start are checked and resolved again,
@@ -67,6 +68,9 @@ impl PropHint {
         if self.contains(Self::CHILDREN) {
             flags = flags.union(DirtyFlags::CHILDREN);
         }
+        if self.contains(Self::TEXT_STYLE) {
+            flags = flags.union(DirtyFlags::TEXT_STYLE);
+        }
         flags
     }
 }
@@ -101,7 +105,9 @@ pub trait MergeProp: ReactiveProp {
     fn merge(&mut self, other: Self);
 }
 
-const FULL: PropHint = PropHint::FULL_LAYOUT;
+const TEXT_STYLE: PropHint = PropHint::TEXT_STYLE;
+/// Its item is classified again, or its inline content built again.
+const STRUCTURE: PropHint = PropHint::BOX_LAYOUT.union(PropHint::CHILDREN);
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
 const REPAINT: PropHint = PropHint::PAINT;
@@ -117,12 +123,16 @@ macro_rules! reactive_props {
     };
 }
 
-// Resolved by the input builder: display and inherited text styles. Text
-// content is a content change, which shapes the inline flow again.
-reactive_props!(FULL =>
+// Classified by the input builder. Text content is a content change, which
+// builds the inline flow again.
+reactive_props!(STRUCTURE =>
     Text,
     bx::DisplayOuter,
     bx::DisplayInner,
+);
+
+// Resolved by the input builder: inherited text styles.
+reactive_props!(TEXT_STYLE =>
     bx::Font,
     bx::FontSize,
     bx::FontVariations,
@@ -216,7 +226,7 @@ impl ReactiveProp for bx::Position {
         if self.is_out_of_flow() == other.is_out_of_flow() {
             BOX
         } else {
-            FULL
+            STRUCTURE
         }
     }
 }
