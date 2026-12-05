@@ -52,7 +52,7 @@ bitflags! {
         /// classifies the item again, and when its kind or child layout
         /// changed, marks it [`Self::CHILDREN`], [`Self::BOX_LAYOUT`] and
         /// [`Self::LAYER`].
-        const RESOLVE = 1 << 7;
+        const DISPLAY = 1 << 7;
     }
 }
 

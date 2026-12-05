@@ -69,7 +69,7 @@ impl LayoutInputTreeBuilder {
         // child list is marked, or which children get items changed.
         let mut reconcile = flags.contains(DirtyFlags::CHILDREN);
 
-        if flags.contains(DirtyFlags::RESOLVE) {
+        if flags.contains(DirtyFlags::DISPLAY) {
             let (kind, child_layout) = classify(props.kind(), props);
 
             let item = &mut tree.items[key];
@@ -307,7 +307,7 @@ impl LayoutInputTreeBuilder {
     /// Build a new tree for `source` when the node has no item, or
     /// update its existing item with the source changes marked in `dirty`
     /// with [`DirtyMap::mark`]. Only subtrees whose
-    /// [`DirtyEntry::child_bits`] have [`DirtyFlags::RESOLVE`],
+    /// [`DirtyEntry::child_bits`] have [`DirtyFlags::DISPLAY`],
     /// [`DirtyFlags::CHILDREN`] or [`DirtyFlags::TEXT_STYLE`] are visited.
     /// For each visited item, by its [`DirtyEntry::flags`]:
     ///
@@ -316,7 +316,7 @@ impl LayoutInputTreeBuilder {
     ///   and every child with [`DirtyFlags::TEXT_STYLE`], so the style
     ///   propagates down until items resolve as before. A changed font size
     ///   also marks the item [`DirtyFlags::PRE_PAINT`],
-    /// - [`DirtyFlags::RESOLVE`] classifies the item again. When its kind or
+    /// - [`DirtyFlags::DISPLAY`] classifies the item again. When its kind or
     ///   child layout changed, it is marked [`DirtyFlags::CHILDREN`],
     ///   [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::LAYER`] for later
     ///   steps, and with a changed child layout, its children are reconciled,
@@ -461,7 +461,7 @@ fn needs_visit_children(entry: DirtyEntry) -> bool {
 }
 
 /// Flags of the items the builder visits.
-const VISIT: DirtyFlags = DirtyFlags::RESOLVE
+const VISIT: DirtyFlags = DirtyFlags::DISPLAY
     .union(DirtyFlags::CHILDREN)
     .union(DirtyFlags::TEXT_STYLE);
 

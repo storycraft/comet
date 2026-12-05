@@ -44,7 +44,7 @@ bitflags! {
         const SHAPE = 1 << 8 | Self::BOX_LAYOUT.bits();
         /// Its display is resolved again. Items resolving differently are
         /// laid out again.
-        const RESOLVE = 1 << 9 | Self::PAINT.bits();
+        const DISPLAY = 1 << 9 | Self::PAINT.bits();
     }
 }
 
@@ -80,8 +80,8 @@ impl PropHint {
         if self.contains(Self::SHAPE) {
             flags = flags.union(DirtyFlags::SHAPE);
         }
-        if self.contains(Self::RESOLVE) {
-            flags = flags.union(DirtyFlags::RESOLVE);
+        if self.contains(Self::DISPLAY) {
+            flags = flags.union(DirtyFlags::DISPLAY);
         }
         flags
     }
@@ -139,7 +139,7 @@ reactive_props!(SHAPE => Text);
 
 // Classified by the input builder, which lays the box out again when it
 // classifies differently.
-reactive_props!(PropHint::RESOLVE =>
+reactive_props!(PropHint::DISPLAY =>
     bx::DisplayOuter,
     bx::DisplayInner,
 );

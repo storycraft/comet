@@ -21,7 +21,7 @@ const FULL: DirtyFlags = DirtyFlags::BOX_LAYOUT
     .union(DirtyFlags::LAYER);
 /// Flags of an item whose child list changed.
 const CHANGED: DirtyFlags = CHILDREN.union(DirtyFlags::LAYER);
-const RESOLVE: DirtyFlags = DirtyFlags::RESOLVE;
+const DISPLAY: DirtyFlags = DirtyFlags::DISPLAY;
 const TEXT: DirtyFlags = DirtyFlags::TEXT_STYLE;
 /// Flags of an item whose text style resolved differently.
 const RESTYLED: DirtyFlags = TEXT.union(DirtyFlags::SHAPE);
@@ -641,11 +641,11 @@ fn full_layout_stops_cascading_where_styles_resolve_as_before() {
     // A display change resolving to the same style and child layout marks
     // no child.
     ui.set_props(outer, (DisplayOuter::Block,));
-    dirty.mark_node(&tree, outer, RESOLVE);
+    dirty.mark_node(&tree, outer, DISPLAY);
     build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
 
     // Classifying as before does not lay the box out again.
-    assert_eq!(flags2(&tree, &dirty, outer), RESOLVE);
+    assert_eq!(flags2(&tree, &dirty, outer), DISPLAY);
     assert!(flags2(&tree, &dirty, inner).is_empty());
     assert!(flags2(&tree, &dirty, text).is_empty());
     assert!(child_flags(&tree, &dirty, outer).is_empty());
@@ -750,13 +750,13 @@ fn rebuilding_a_node_updates_its_kind_and_deleting_marks_its_parent() {
     dirty.clear(&tree, key);
 
     ui.set_props(interruption, (DisplayOuter::Inline, DisplayInner::FlowRoot));
-    dirty.mark_node(&tree, interruption, RESOLVE);
+    dirty.mark_node(&tree, interruption, DISPLAY);
     assert_eq!(
         build(&mut builder, &ui, interruption, &mut tree, &mut dirty),
         Some(interruption_key)
     );
     // Its kind changed, so its boxes are built and laid out again.
-    assert_eq!(dirty.entry(interruption_key).flags, FULL | RESOLVE);
+    assert_eq!(dirty.entry(interruption_key).flags, FULL | DISPLAY);
 
     assert_eq!(
         tree.items[interruption_key].kind,
@@ -948,20 +948,20 @@ fn update_reconciles_children_when_child_layout_changes() {
         parent,
         (DisplayInner::Content(ContentId::from_ffi(NonZeroU64::MIN)),),
     );
-    dirty.mark_node(&tree, parent, RESOLVE);
+    dirty.mark_node(&tree, parent, DISPLAY);
     build(&mut builder, &ui, root, &mut tree, &mut dirty);
     assert_eq!(tree.item_for_node(text), None);
-    assert_eq!(flags2(&tree, &dirty, parent), FULL | RESOLVE);
+    assert_eq!(flags2(&tree, &dirty, parent), FULL | DISPLAY);
     assert_fresh(&ui, root, &tree, key);
 
     // Back to flow, the child is built again.
     dirty.clear(&tree, key);
     ui.remove_prop::<DisplayInner>(parent);
-    dirty.mark_node(&tree, parent, RESOLVE);
+    dirty.mark_node(&tree, parent, DISPLAY);
     build(&mut builder, &ui, root, &mut tree, &mut dirty);
     let text_key = tree.item_for_node(text).unwrap();
     assert_eq!(dirty.entry(text_key).flags, FULL);
-    assert_eq!(flags2(&tree, &dirty, parent), FULL | RESOLVE);
+    assert_eq!(flags2(&tree, &dirty, parent), FULL | DISPLAY);
     assert_fresh(&ui, root, &tree, key);
 }
 

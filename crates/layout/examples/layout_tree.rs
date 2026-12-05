@@ -66,7 +66,7 @@ After changing the greeting text:"
     // only describe their own node, so marking the changed node is enough.
     ui.set_props(interruption, (DisplayOuter::Inline, DisplayInner::FlowRoot));
     dirty.clear(&tree, layout_root);
-    dirty.mark_node(&tree, interruption, DirtyFlags::RESOLVE);
+    dirty.mark_node(&tree, interruption, DirtyFlags::DISPLAY);
     build(
         &mut builder,
         &ui,
@@ -90,7 +90,7 @@ After changing the interruption to inline-block:"
     dirty.mark_node(
         &tree,
         interruption,
-        DirtyFlags::RESOLVE | DirtyFlags::TEXT_STYLE,
+        DirtyFlags::DISPLAY | DirtyFlags::TEXT_STYLE,
     );
     build(
         &mut builder,
