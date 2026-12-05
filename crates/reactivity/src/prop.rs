@@ -112,8 +112,6 @@ pub trait MergeProp: ReactiveProp {
 }
 
 const TEXT_STYLE: PropHint = PropHint::TEXT_STYLE;
-/// Its item is classified again.
-const STRUCTURE: PropHint = PropHint::BOX_LAYOUT.union(PropHint::CHILDREN);
 const SHAPE: PropHint = PropHint::SHAPE;
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
@@ -133,8 +131,9 @@ macro_rules! reactive_props {
 // Read by the fragment builder when it builds the inline content holding it.
 reactive_props!(SHAPE => Text);
 
-// Classified by the input builder.
-reactive_props!(STRUCTURE =>
+// Classified by the input builder, which lays the box out again when it
+// classifies differently.
+reactive_props!(PropHint::CHILDREN =>
     bx::DisplayOuter,
     bx::DisplayInner,
 );

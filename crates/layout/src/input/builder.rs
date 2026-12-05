@@ -16,9 +16,8 @@ use crate::{
 };
 use comet_geom::{Size, UnitResolveContext};
 
-/// Flags of an item to classify again and lay out again: its display
-/// changed, its child list changed, or it is new.
-const RESOLVE: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
+/// Flags of a new item, for later steps to build its boxes and lay it out.
+const NEW: DirtyFlags = DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN);
 
 /// Builds a [`LayoutInputTree`] that mirrors the source UI 1:1.
 #[derive(Default)]
@@ -53,7 +52,7 @@ impl LayoutInputTreeBuilder {
         };
         let flags = dirty.entry(key).flags;
         // Flags marked on every child: children inherit the resolved text
-        // style, and whether they generate boxes depends on the child layout.
+        // style, and are classified again with a changed child layout.
         // Children of an item resolving as before keep theirs.
         let mut cascade = DirtyFlags::empty();
 
@@ -62,11 +61,19 @@ impl LayoutInputTreeBuilder {
 
             let item = &mut tree.items[key];
             let kind_changed = item.kind != kind;
-            if item.child_layout != child_layout {
-                cascade |= RESOLVE;
-            }
+            let child_layout_changed = item.child_layout != child_layout;
             item.kind = kind;
             item.child_layout = child_layout;
+
+            // Its box is laid out again only when its display resolves
+            // differently.
+            if kind_changed || child_layout_changed {
+                dirty.mark(tree, key, DirtyFlags::BOX_LAYOUT);
+            }
+
+            if child_layout_changed {
+                cascade |= DirtyFlags::CHILDREN;
+            }
 
             if kind_changed {
                 mark_content_owner(tree, dirty, key);
@@ -193,7 +200,7 @@ impl LayoutInputTreeBuilder {
                     Some(_) => {}
                     // Its descendants are marked already. Marking the
                     // attached root marks its new ancestors too.
-                    None => dirty.mark(tree, item, RESOLVE),
+                    None => dirty.mark(tree, item, NEW),
                 }
             }
         }
@@ -224,7 +231,8 @@ impl LayoutInputTreeBuilder {
 
     /// Build the whole subtree of `node` as a detached tree, its root
     /// inheriting `parent_style`. Every descendant is marked
-    /// [`RESOLVE`]; the root is left for the caller to
+    /// [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::CHILDREN`]; the root is
+    /// left for the caller to
     /// mark once attached, so the mark reaches its ancestors. Returns its
     /// root, or `None` if `node` is not in the UI or is a [`Node::Marker`],
     /// which generates no item.
@@ -263,7 +271,7 @@ impl LayoutInputTreeBuilder {
                 let item = tree.add_item(new_item(child, props, &style, cx));
 
                 tree.items.append(key, item);
-                dirty.mark(tree, item, RESOLVE);
+                dirty.mark(tree, item, NEW);
                 self.subtree.push((item, child));
             }
         }
@@ -286,14 +294,15 @@ impl LayoutInputTreeBuilder {
     ///   and every child with [`DirtyFlags::TEXT_STYLE`], so the style
     ///   propagates down until items resolve as before. A changed font size
     ///   also marks the item [`DirtyFlags::PRE_PAINT`],
-    /// - [`DirtyFlags::CHILDREN`] classifies the item again. When its child
-    ///   layout changed, every child is marked [`DirtyFlags::CHILDREN`] and
-    ///   [`DirtyFlags::BOX_LAYOUT`]. It also reconciles its children with the
-    ///   source children, deleting the stale ones and marking the item
-    ///   [`DirtyFlags::CHILDREN`] and [`DirtyFlags::BOX_LAYOUT`] when any is
-    ///   gone. The whole subtree of each new child is built at once, every
-    ///   item marked with both, and attached. [`Node::Marker`] children, and
-    ///   their subtrees, get no items.
+    /// - [`DirtyFlags::CHILDREN`] classifies the item again. When its kind or
+    ///   child layout changed, it is marked [`DirtyFlags::BOX_LAYOUT`], and
+    ///   with a changed child layout, every child [`DirtyFlags::CHILDREN`].
+    ///   It also reconciles its children with the source children, deleting
+    ///   the stale ones and marking the item [`DirtyFlags::CHILDREN`] when
+    ///   any is gone. The whole subtree of each new child is built at once,
+    ///   every item marked [`DirtyFlags::CHILDREN`] and
+    ///   [`DirtyFlags::BOX_LAYOUT`], and attached. [`Node::Marker`]
+    ///   children, and their subtrees, get no items.
     ///
     /// Items whose text styles depend on the viewport are not resolved again
     /// when it changes; invalidate them with
@@ -307,7 +316,7 @@ impl LayoutInputTreeBuilder {
     ///
     /// Returns the item generated for `source`. Returns `None` and deletes its item
     /// if `source` is not in the UI, marking its parent
-    /// [`DirtyFlags::CHILDREN`] and [`DirtyFlags::BOX_LAYOUT`]. Also returns `None` without changes when
+    /// [`DirtyFlags::CHILDREN`]. Also returns `None` without changes when
     /// `source` has a UI parent but its item has no parent item, since the tree
     /// no longer mirrors the UI. Build from the UI root first.
     ///
@@ -359,7 +368,7 @@ impl LayoutInputTreeBuilder {
             let style = Arc::new(root_text_style(root_font_size));
 
             let key = self.build_subtree(ui, tree, dirty, source, &style, &cx)?;
-            dirty.mark(tree, key, RESOLVE);
+            dirty.mark(tree, key, NEW);
 
             return Some(key);
         };
@@ -381,16 +390,17 @@ impl LayoutInputTreeBuilder {
 }
 
 /// Delete an item and its subtree, and mark its parent
-/// [`RESOLVE`]: its child list changed, so later steps
-/// lay it out again. The builder resolved the parent already, so the mark
-/// does not restyle its children in this build.
+/// [`DirtyFlags::CHILDREN`]: its child list changed, so later steps
+/// reconcile its boxes, laying out again those whose children changed. The
+/// builder resolved the parent already, so the mark does not classify it
+/// again in this build.
 fn delete_child(tree: &mut LayoutInputTree, dirty: &mut DirtyMap, key: LayoutInputKey) {
     let parent = tree.items.parent(key);
 
     tree.delete_item(key);
 
     if let Some(parent) = parent {
-        dirty.mark(tree, parent, RESOLVE);
+        dirty.mark(tree, parent, DirtyFlags::CHILDREN);
     }
 }
 

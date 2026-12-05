@@ -116,11 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Display is resolved into the input item, so the input builder resolves
     // the marked item again and flags its new kind for the fragment builder.
     ui.set_props(interruption, (DisplayOuter::Inline, DisplayInner::FlowRoot));
-    dirty.mark_node(
-        &inputs,
-        interruption,
-        DirtyFlags::BOX_LAYOUT.union(DirtyFlags::CHILDREN),
-    );
+    dirty.mark_node(&inputs, interruption, DirtyFlags::CHILDREN);
     constraint = LayoutConstraint::new_root(viewport, ROOT_FONT_SIZE, 1.0);
 
     input_builder

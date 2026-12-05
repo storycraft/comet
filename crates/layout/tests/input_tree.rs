@@ -560,8 +560,8 @@ fn update_reconciles_children_and_keeps_keys() {
     assert!(dirty.entry(a_key).flags.is_empty());
     assert!(dirty.entry(b_key).flags.is_empty());
     assert!(dirty.entry(inner_key).flags.is_empty());
-    // A child is gone, so the parent is dirty.
-    assert_eq!(dirty.entry(key).flags, FULL);
+    // A child is gone, so the parent's child list is dirty.
+    assert_eq!(dirty.entry(key).flags, CHILDREN);
     assert_eq!(dirty.entry(key).child_bits, FULL);
     assert_fresh(&ui, root, &tree, key);
 }
@@ -635,10 +635,11 @@ fn full_layout_stops_cascading_where_styles_resolve_as_before() {
     // A display change resolving to the same style and child layout marks
     // no child.
     ui.set_props(outer, (DisplayOuter::Block,));
-    dirty.mark_node(&tree, outer, FULL);
+    dirty.mark_node(&tree, outer, CHILDREN);
     build(&mut builder, &ui, root, &mut tree, &mut dirty).unwrap();
 
-    assert_eq!(flags2(&tree, &dirty, outer), FULL);
+    // Classifying as before does not lay the box out again.
+    assert_eq!(flags2(&tree, &dirty, outer), CHILDREN);
     assert!(flags2(&tree, &dirty, inner).is_empty());
     assert!(flags2(&tree, &dirty, text).is_empty());
     assert!(child_flags(&tree, &dirty, outer).is_empty());
@@ -743,11 +744,13 @@ fn rebuilding_a_node_updates_its_kind_and_deleting_marks_its_parent() {
     dirty.clear(&tree, key);
 
     ui.set_props(interruption, (DisplayOuter::Inline, DisplayInner::FlowRoot));
-    dirty.mark_node(&tree, interruption, FULL);
+    dirty.mark_node(&tree, interruption, CHILDREN);
     assert_eq!(
         build(&mut builder, &ui, interruption, &mut tree, &mut dirty),
         Some(interruption_key)
     );
+    // Its kind changed, so its box is laid out again.
+    assert_eq!(dirty.entry(interruption_key).flags, FULL);
 
     assert_eq!(
         tree.items[interruption_key].kind,
@@ -767,9 +770,9 @@ fn rebuilding_a_node_updates_its_kind_and_deleting_marks_its_parent() {
         None
     );
     assert_eq!(tree.item_for_node(interruption), None);
-    assert_eq!(dirty.entry(span_key).flags, FULL);
-    assert_eq!(dirty.entry(paragraph_key).child_bits, FULL);
-    assert_eq!(dirty.entry(key).child_bits, FULL);
+    assert_eq!(dirty.entry(span_key).flags, CHILDREN);
+    assert_eq!(dirty.entry(paragraph_key).child_bits, CHILDREN);
+    assert_eq!(dirty.entry(key).child_bits, CHILDREN);
     assert_fresh(&ui, root, &tree, key);
 }
 
@@ -939,18 +942,20 @@ fn update_reconciles_children_when_child_layout_changes() {
         parent,
         (DisplayInner::Content(ContentId::from_ffi(NonZeroU64::MIN)),),
     );
-    dirty.mark_node(&tree, parent, FULL);
+    dirty.mark_node(&tree, parent, CHILDREN);
     build(&mut builder, &ui, root, &mut tree, &mut dirty);
     assert_eq!(tree.item_for_node(text), None);
+    assert_eq!(flags2(&tree, &dirty, parent), FULL);
     assert_fresh(&ui, root, &tree, key);
 
     // Back to flow, the child is built again.
     dirty.clear(&tree, key);
     ui.remove_prop::<DisplayInner>(parent);
-    dirty.mark_node(&tree, parent, FULL);
+    dirty.mark_node(&tree, parent, CHILDREN);
     build(&mut builder, &ui, root, &mut tree, &mut dirty);
     let text_key = tree.item_for_node(text).unwrap();
     assert_eq!(dirty.entry(text_key).flags, FULL);
+    assert_eq!(flags2(&tree, &dirty, parent), FULL);
     assert_fresh(&ui, root, &tree, key);
 }
 
@@ -984,7 +989,7 @@ fn deleting_and_moving_children_keeps_the_others_unflagged() {
     for &item in &keys[1..] {
         assert!(dirty.entry(item).flags.is_empty());
     }
-    assert_eq!(dirty.entry(key).flags, FULL);
+    assert_eq!(dirty.entry(key).flags, CHILDREN);
 
     dirty.clear(&tree, key);
     ui.prepend(root, nodes[3]);

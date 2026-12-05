@@ -15,8 +15,9 @@ bitflags! {
 
         /// The child list of the source node changed: children were
         /// inserted, removed or moved, its display changed, or the item is
-        /// new. The input builder classifies the item again and reconciles
-        /// its children with the source children.
+        /// new. The input builder classifies the item again, marking it
+        /// [`Self::BOX_LAYOUT`] when its kind or child layout changed, and
+        /// reconciles its children with the source children.
         const CHILDREN = 1 << 1 | Self::LAYER.bits();
 
         const PRE_PAINT = 1 << 2;
