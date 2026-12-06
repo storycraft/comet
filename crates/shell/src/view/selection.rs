@@ -14,7 +14,11 @@ use parley::Affinity::{Downstream, Upstream};
 use reactive_graph::traits::GetUntracked;
 use taffy::Overflow as OverflowKind;
 
-use super::{View, focus::rect_reveal_scrolls, state::update_rw};
+use super::{
+    View,
+    focus::rect_reveal_scrolls,
+    state::{SelectionPositions, update, update_rw},
+};
 
 /// The text selection.
 #[derive(Default)]
@@ -32,6 +36,33 @@ pub(super) struct SelectionState {
 }
 
 impl View {
+    /// Follow the last layout with
+    /// [`ViewState::selection_positions`](super::ViewState::selection_positions).
+    pub(super) fn update_selection_positions(&mut self) {
+        let positions = self.selection.current.and_then(|selection| {
+            let trees = &self.pipeline.trees;
+            let tree = self.ui.tree().borrow();
+            let caret = |position: TextPosition| {
+                let (owner, rect) =
+                    caret_rect(&tree.ui, &trees.inputs, &trees.fragments, position)?;
+
+                Some(trees.inline_to_scene(owner)?.transform_rect_bbox(rect))
+            };
+
+            Some(SelectionPositions {
+                anchor: caret(selection.anchor)?,
+                extent: caret(selection.extent)?,
+            })
+        });
+
+        let (state, writers) = (&self.state, &self.writers);
+        update(
+            state.selection_positions,
+            writers.selection_positions,
+            positions,
+        );
+    }
+
     /// Set the selection, following it with
     /// [`ViewState::selection`](super::ViewState::selection).
     pub(super) fn set_selection(&mut self, selection: Option<Selection>) {

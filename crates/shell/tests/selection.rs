@@ -1396,3 +1396,40 @@ fn dragging_a_selection_past_a_scroll_container_scrolls_it() {
         "moving without selecting does not scroll"
     );
 }
+
+#[test]
+fn selection_positions_follow_the_layout() {
+    let (mut window, nodes) = window();
+    open(&mut window);
+    let first = nodes.borrow().first.unwrap();
+    let positions = window.state().selection_positions;
+    let at = |index| TextPosition::new(first, index, Affinity::Downstream);
+    let select = |window: &mut View, anchor, extent| {
+        window
+            .state()
+            .selection
+            .set(Some(Selection::new(at(anchor), at(extent))));
+        window.poll();
+        assert!(window.layout(), "lays out");
+        positions.get_untracked()
+    };
+
+    assert_eq!(positions.get_untracked(), None, "without a selection");
+
+    // A caret has both ends at it, a line tall, in the window.
+    let caret = select(&mut window, 3, 3).expect("laid out");
+    assert_eq!(caret.anchor, caret.extent);
+    assert!(caret.extent.x0 > 0.0 && caret.extent.height() > 10.0);
+
+    // A range has its ends apart, on the same line.
+    let range = select(&mut window, 0, FIRST.len()).expect("laid out");
+    assert!(range.anchor.x0 < caret.extent.x0);
+    assert!(range.extent.x0 > caret.extent.x0);
+    assert_eq!(range.anchor.y0, range.extent.y0);
+
+    // Cleared with the selection.
+    window.state().selection.set(None);
+    window.poll();
+    assert!(window.layout(), "lays out");
+    assert_eq!(positions.get_untracked(), None, "cleared");
+}

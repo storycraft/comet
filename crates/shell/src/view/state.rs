@@ -2,7 +2,7 @@
 
 use comet_tree::node::NodeKey;
 use dpi::PhysicalSize;
-use kurbo::Size;
+use kurbo::{Rect, Size};
 use reactive_graph::{
     owner::use_context,
     signal::{ReadSignal, RwSignal, Trigger, WriteSignal, signal},
@@ -40,6 +40,10 @@ pub struct ViewState {
     pub focused_node: RwSignal<Option<NodeKey>>,
     /// The text selection. Set it to change the selection.
     pub selection: RwSignal<Option<Selection>>,
+    /// Where the ends of the [selection](Self::selection) are, as of the
+    /// last layout. `None` without a selection, or while an end is not laid
+    /// out.
+    pub selection_positions: ReadSignal<Option<SelectionPositions>>,
     /// A node to scroll into view after the next layout, scrolling the
     /// scroll containers holding it as little as possible. Taken by the
     /// window on the next [`View::poll`](super::View::poll).
@@ -62,6 +66,20 @@ pub(super) struct StateWriters {
     pub occluded: WriteSignal<bool>,
     pub pointer_inside: WriteSignal<bool>,
     pub cursor: WriteSignal<Option<CursorIcon>>,
+    pub selection_positions: WriteSignal<Option<SelectionPositions>>,
+}
+
+/// Where the ends of a selection are, as the carets drawn there: each
+/// [`CARET_WIDTH`](comet_prepaint::selection::caret::CARET_WIDTH) wide and
+/// as tall as its line, in logical viewport coordinates, moved by the
+/// scroll and transforms of the boxes holding them. A collapsed selection
+/// has both at its caret.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SelectionPositions {
+    /// The caret at the anchor, where the selection started.
+    pub anchor: Rect,
+    /// The caret at the extent, where the selection ends.
+    pub extent: Rect,
 }
 
 impl ViewState {
@@ -73,6 +91,7 @@ impl ViewState {
         let (occluded, set_occluded) = signal(false);
         let (pointer_inside, set_pointer_inside) = signal(false);
         let (cursor, set_cursor) = signal(Some(CursorIcon::Default));
+        let (selection_positions, set_selection_positions) = signal(None);
 
         (
             Self {
@@ -87,6 +106,7 @@ impl ViewState {
                 prevent_close: RwSignal::new(false),
                 focused_node: RwSignal::new(None),
                 selection: RwSignal::new(None),
+                selection_positions,
                 reveal: RwSignal::new(None),
                 reveal_caret: RwSignal::new(false),
             },
@@ -98,6 +118,7 @@ impl ViewState {
                 occluded: set_occluded,
                 pointer_inside: set_pointer_inside,
                 cursor: set_cursor,
+                selection_positions: set_selection_positions,
             },
         )
     }

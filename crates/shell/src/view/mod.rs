@@ -316,6 +316,7 @@ impl View {
             // Followers run with the next poll, and lay out again if they
             // change the tree.
             self.measures.update(&self.pipeline.trees);
+            self.update_selection_positions();
         }
 
         laid_out
