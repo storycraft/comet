@@ -3,6 +3,10 @@ use comet_content::manager::ContentManager;
 use comet_geom::Rect as LayoutRect;
 use comet_geom::{AutoValue, Size, StyleUnit, UnitResolveContext};
 use comet_layer::hit::{HitTestResult, PaintHitTester};
+use comet_layer::style::ScrollTop;
+use comet_layer::style::{
+    BackdropFilter, Filter, Layer, MixBlend, Opacity, Transform, TransformOrigin, ZIndex,
+};
 use comet_layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
@@ -14,14 +18,10 @@ use comet_paint::painter::CometCompositePainter;
 use comet_prepaint::style;
 use comet_prepaint::style::BorderRadius;
 use comet_prepaint::style::Paint;
-use comet_prepaint::style::ScrollTop;
 use comet_prepaint::{
     builder::PrepaintTreeBuilder,
     selection::rects::SelectionRects,
-    style::{
-        BackdropFilter, Background, Filter, Layer, MixBlend, Opacity, OutlineOffset, OutlineWidth,
-        Transform, TransformOrigin, ZIndex,
-    },
+    style::{Background, OutlineOffset, OutlineWidth},
     tree::PrepaintTree,
 };
 use comet_tree::{

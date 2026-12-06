@@ -3,6 +3,8 @@ use comet_content::manager::ContentManager;
 use comet_geom::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
 };
+use comet_layer::style::Opacity;
+use comet_layer::style::{ScrollLeft, ScrollTop, Transform, TransformOrigin};
 use comet_layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
@@ -18,16 +20,13 @@ use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::Select
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;
 use comet_prepaint::style::{
-    BoxDecorationBreak, Opacity, OutlineFill, Selectable, SelectionColor, SelectionFill, UserSelect,
+    BoxDecorationBreak, OutlineFill, Selectable, SelectionColor, SelectionFill, UserSelect,
 };
 use comet_prepaint::{
     DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
     builder::PrepaintTreeBuilder,
     fragment::{for_each_paint_child, paint_parent},
-    style::{
-        Background, BorderRadius, OutlineOffset, OutlineWidth, ScrollLeft, ScrollTop, Transform,
-        TransformOrigin,
-    },
+    style::{Background, BorderRadius, OutlineOffset, OutlineWidth},
     tree::PrepaintTree,
 };
 use comet_tree::{

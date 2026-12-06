@@ -17,6 +17,10 @@ use parley::PositionedLayoutItem;
 
 use crate::{
     PaintLayerItem, PaintLayerKey,
+    style::{
+        BackdropFilter, Filter, Layer, MixBlend, Opacity, ScrollLeft, ScrollTop, Transform,
+        TransformOrigin, ZIndex,
+    },
     tree::{PaintLayerTree, layer_owner},
 };
 use comet_prepaint::{
@@ -24,10 +28,6 @@ use comet_prepaint::{
         BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,
     },
     ink::{box_ink_reach, glyph_overhang},
-    style::{
-        BackdropFilter, Filter, Layer, MixBlend, Opacity, ScrollLeft, ScrollTop, Transform,
-        TransformOrigin, ZIndex,
-    },
     tree::PrepaintTree,
 };
 

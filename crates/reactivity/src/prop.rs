@@ -2,6 +2,7 @@
 
 use bitflags::bitflags;
 use comet_content::style as content;
+use comet_layer::style as layer;
 use comet_layout::{dirty::DirtyFlags, style::bx};
 use comet_layout_flex::style as flex;
 use comet_prepaint::style as paint;
@@ -246,16 +247,16 @@ impl ReactiveProp for bx::Position {
 // Resolved by the layer build, which also decides stacking. Transforms and
 // scroll offsets are resolved into the layers their boxes start.
 reactive_props!(LAYER =>
-    paint::Layer,
-    paint::Transform,
-    paint::TransformOrigin,
-    paint::ScrollLeft,
-    paint::ScrollTop,
-    paint::ZIndex,
-    paint::Opacity,
-    paint::Filter,
-    paint::BackdropFilter,
-    paint::MixBlend,
+    layer::Layer,
+    layer::Transform,
+    layer::TransformOrigin,
+    layer::ScrollLeft,
+    layer::ScrollTop,
+    layer::ZIndex,
+    layer::Opacity,
+    layer::Filter,
+    layer::BackdropFilter,
+    layer::MixBlend,
 );
 
 // Read by the painter every frame.

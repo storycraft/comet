@@ -5,7 +5,8 @@
 //! and scrolls it when its thumb is dragged or its track pressed.
 
 use comet_geom::{Point, unit::*};
-use comet_prepaint::style::{ScrollLeft, ScrollTop, UserSelect};
+use comet_layer::style::{ScrollLeft, ScrollTop};
+use comet_prepaint::style::UserSelect;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,

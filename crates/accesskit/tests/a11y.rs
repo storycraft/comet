@@ -11,6 +11,7 @@ use comet_accesskit::{
 };
 use comet_content::manager::ContentManager;
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
+use comet_layer::style::{ScrollTop, Transform};
 use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
@@ -21,11 +22,7 @@ use comet_layout::{
         bx::{self, DisplayOuter, Padding},
     },
 };
-use comet_prepaint::{
-    builder::PrepaintTreeBuilder,
-    style::{ScrollTop, Transform},
-    tree::PrepaintTree,
-};
+use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
 use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,

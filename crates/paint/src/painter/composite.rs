@@ -49,12 +49,12 @@ impl CometCompositePainter {
     /// layers, with the opacity and filters of its owner's item. The layer
     /// of an inline element paints the inline part boxes of all of its
     /// pieces as its owner, and their items as its fragments. A layer with
-    /// an opacity below 1, a [`Filter`](comet_prepaint::style::Filter) or a
-    /// [`MixBlend`](comet_prepaint::style::MixBlend) paints into a group, blended with
+    /// an opacity below 1, a [`Filter`](comet_layer::style::Filter) or a
+    /// [`MixBlend`](comet_layer::style::MixBlend) paints into a group, blended with
     /// that opacity and blend mode and filtered in the owner's local
     /// coordinates. A transparent layer is skipped, and so is the group of a
     /// layer whose owner collapses. A
-    /// [`BackdropFilter`](comet_prepaint::style::BackdropFilter) filters what is
+    /// [`BackdropFilter`](comet_layer::style::BackdropFilter) filters what is
     /// painted behind the owner's border box, rounded with its border radius,
     /// or behind each piece of an inline element, before the layer paints.
     ///
