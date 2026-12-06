@@ -44,6 +44,11 @@ pub struct ViewState {
     /// last layout. `None` without a selection, or while an end is not laid
     /// out.
     pub selection_positions: ReadSignal<Option<SelectionPositions>>,
+    /// Whether input methods are enabled, such as while an editable node is
+    /// focused, `false` by default. Their candidate windows are placed at
+    /// the caret at the extent of the
+    /// [selection](Self::selection_positions).
+    pub ime: RwSignal<bool>,
     /// A node to scroll into view after the next layout, scrolling the
     /// scroll containers holding it as little as possible. Taken by the
     /// window on the next [`View::poll`](super::View::poll).
@@ -107,6 +112,7 @@ impl ViewState {
                 focused_node: RwSignal::new(None),
                 selection: RwSignal::new(None),
                 selection_positions,
+                ime: RwSignal::new(false),
                 reveal: RwSignal::new(None),
                 reveal_caret: RwSignal::new(false),
             },
