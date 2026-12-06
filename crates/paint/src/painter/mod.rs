@@ -258,7 +258,7 @@ struct Sources<'a> {
     inputs: &'a LayoutInputTree,
     tree: &'a FragmentTree,
     prepaint: &'a PrepaintTree,
-    /// Rectangles behind the selected text.
+    /// Rectangles behind the selected content of each inline layout.
     selection: &'a SelectionRects,
     /// The caret drawn over its text.
     caret: &'a Caret,

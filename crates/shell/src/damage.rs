@@ -78,16 +78,16 @@ impl LayerDamage {
 
         self.mark_dirty(&sources);
 
-        // Selected text paints its selection behind its glyphs.
+        // The selection paints over the inline layouts holding it.
         let (previous, current) = sources.selection;
-        for (item, _) in current.items() {
-            if previous.rects(item) != current.rects(item) {
-                self.mark_item(&sources, item);
+        for (owner, rects) in current.layouts() {
+            if previous.get(owner) != rects {
+                self.mark_selection(&sources, owner);
             }
         }
-        for (item, _) in previous.items() {
-            if current.get(item).is_none() {
-                self.mark_item(&sources, item);
+        for (owner, _) in previous.layouts() {
+            if current.get(owner).is_empty() {
+                self.mark_selection(&sources, owner);
             }
         }
 
@@ -132,6 +132,31 @@ impl LayerDamage {
 
         for fragment in fragments.fragments(sources.inputs, item) {
             if let Some(layer) = layers.enclosing(fragments, fragment) {
+                self.layers.insert(layer, ());
+            }
+        }
+    }
+
+    /// Mark the layers the selection of the inline layout of the box
+    /// `owner` paints in: that of the owner, and those of the inline
+    /// elements inside starting layers, which paint the selection over
+    /// their pieces.
+    fn mark_selection(&mut self, sources: &DamageSources<'_>, owner: BoxFragmentKey) {
+        self.mark_box(sources, owner);
+
+        let (fragments, layers) = (sources.fragments, sources.layers);
+        let Some(inline) = fragments.inline_layout(owner) else {
+            return;
+        };
+        for (index, item) in inline.items.iter().enumerate() {
+            if item.is_line() || item.is_run() {
+                continue;
+            }
+            let piece = FragmentRef::Inline {
+                owner,
+                index: index as u32,
+            };
+            if let Some(layer) = layers.enclosing(fragments, piece) {
                 self.layers.insert(layer, ());
             }
         }

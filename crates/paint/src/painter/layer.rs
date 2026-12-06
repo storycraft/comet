@@ -11,7 +11,7 @@ use comet_layout::fragment::{
 };
 use comet_prelayout::{input::LayoutInputKey, style::bx::DisplayInner};
 use comet_tree::ui::Props;
-use kurbo::{Affine, BezPath, Insets, Rect, Shape, Stroke, Vec2};
+use kurbo::{Affine, Insets, Rect, Shape, Stroke, Vec2};
 use parley::PositionedLayoutItem;
 
 use super::{Bases, Sources, Transforms, local_rect, push_clip};
@@ -36,8 +36,17 @@ use comet_prepaint::{
 pub struct CometLayerPainter {
     /// Fragments to paint in the layer being painted.
     pending: Vec<Visit>,
-    /// Selection area behind the glyph run being painted.
-    selection: Vec<Rect>,
+    /// Selected spans along the line of the glyph run being painted, in the
+    /// coordinates of its inline layout.
+    spans: Vec<(f64, f64)>,
+    /// Glyphs of the glyph run being painted, of one side of the selection.
+    glyphs: Vec<anyrender::Glyph>,
+    /// Pieces of the inline elements starting layers of their own in the
+    /// inline layout whose selection is being painted.
+    layered: Vec<Rect>,
+    /// Pieces of the inline element starting the layer whose selection is
+    /// being painted.
+    scope: Vec<Rect>,
     /// Recording of the content being drawn, replayed into the scene.
     content: Scene,
     /// [Ink margin](comet_layer::PaintLayerItem::ink_margin) of the layer
@@ -59,8 +68,17 @@ enum Visit {
     },
     /// Pop the clip layer of a fragment's contents.
     PopClip,
+    /// Paint the selection of the inline layout of the box `owner`, after
+    /// its items, inside its clip: its rects, then its selected glyphs.
+    Selection {
+        owner: BoxFragmentKey,
+        /// Maps the coordinates of the contents of `owner` to scene
+        /// coordinates.
+        parent: Transforms,
+        clip: Option<Rect>,
+    },
     /// Paint the caret over the inline layout of the box `owner`, after its
-    /// items, inside its clip.
+    /// items and selection, inside its clip.
     Caret {
         owner: BoxFragmentKey,
         /// Maps the coordinates of the contents of `owner` to scene
@@ -160,7 +178,8 @@ impl CometLayerPainter {
             return;
         }
 
-        // Each piece paints its items in turn.
+        // Each piece paints its items in turn, then the selection over them.
+        let mut selection = None;
         for part in sources.tree.split_boxes(owner) {
             let (Some(piece), Some((part_transforms, parent)), Some(part_fragment)) = (
                 piece_of_part(sources.tree, part),
@@ -170,6 +189,9 @@ impl CometLayerPainter {
                 continue;
             };
 
+            if let FragmentRef::Inline { owner, .. } = piece {
+                selection.get_or_insert((owner, parent));
+            }
             if sources.visible(
                 part_transforms.transform,
                 part_fragment.layout.geometry.overflow.inflate(ink, ink),
@@ -177,6 +199,17 @@ impl CometLayerPainter {
             ) {
                 self.draw_descendants(sources, piece, parent, clip, scene);
             }
+        }
+
+        if let Some((layout_owner, parent)) = selection {
+            self.draw_selection(
+                sources,
+                layout_owner,
+                Some(fragment.source),
+                parent,
+                clip,
+                scene,
+            );
         }
     }
 
@@ -210,6 +243,14 @@ impl CometLayerPainter {
                 } => (fragment, parent, clip),
                 Visit::PopClip => {
                     scene.pop_layer();
+                    continue;
+                }
+                Visit::Selection {
+                    owner,
+                    parent,
+                    clip,
+                } => {
+                    self.draw_selection(sources, owner, None, parent, clip, scene);
                     continue;
                 }
                 Visit::Caret {
@@ -281,6 +322,7 @@ impl CometLayerPainter {
                                 owner,
                                 item,
                                 (line as usize, run as usize),
+                                GlyphSide::Unselected,
                                 parent,
                                 clip,
                                 scene,
@@ -334,16 +376,24 @@ impl CometLayerPainter {
         parent: Transforms,
         clip: Option<Rect>,
     ) {
-        // The caret paints over the items of the box owning its inline
-        // layout: queued first, it is popped after them.
-        if let FragmentRef::Box(key) = fragment
-            && sources.caret.get().is_some_and(|caret| caret.owner == key)
-        {
-            self.pending.push(Visit::Caret {
-                owner: key,
-                parent,
-                clip,
-            });
+        // The selection, then the caret, paint over the items of the box
+        // owning their inline layout: queued first, they are popped after
+        // them.
+        if let FragmentRef::Box(key) = fragment {
+            if sources.caret.get().is_some_and(|caret| caret.owner == key) {
+                self.pending.push(Visit::Caret {
+                    owner: key,
+                    parent,
+                    clip,
+                });
+            }
+            if !sources.selection.get(key).is_empty() {
+                self.pending.push(Visit::Selection {
+                    owner: key,
+                    parent,
+                    clip,
+                });
+            }
         }
 
         let start = self.pending.len();
@@ -372,10 +422,15 @@ impl CometLayerPainter {
         self.pending[start..].reverse();
     }
 
-    /// Paint the glyph run `item` of the inline layout of `owner`, the run
-    /// `run` of its line `line`, in the coordinates of the contents of `owner`,
-    /// which `parent` maps to the scene. `None` if nothing was drawn: the run
-    /// is missing, out of view, or its item has no resolved text color.
+    /// Paint the glyphs on `side` of the selection of the glyph run `item`
+    /// of the inline layout of `owner`, the run `run` of its line `line`, in
+    /// the coordinates of the contents of `owner`, which `parent` maps to the
+    /// scene: unselected glyphs in the color of its text item, selected ones
+    /// in its selection color. A glyph is selected when the middle of its
+    /// advance is in a selection rect of its line, and a glyph without
+    /// advance, such as a combining mark, goes with the glyph before it.
+    /// `None` if nothing was drawn: the run is missing, out of view, has no
+    /// glyphs on `side`, or its item has no resolved data.
     #[allow(clippy::too_many_arguments)]
     fn draw_glyph_run(
         &mut self,
@@ -383,6 +438,7 @@ impl CometLayerPainter {
         owner: BoxFragmentKey,
         item: &InlineItem,
         (line, run): (usize, usize),
+        side: GlyphSide,
         parent: Transforms,
         clip: Option<Rect>,
         scene: &mut impl PaintScene,
@@ -393,6 +449,21 @@ impl CometLayerPainter {
         else {
             return None;
         };
+
+        // The selected spans along the line, which spans the line box.
+        let baseline = glyph_run.baseline();
+        self.spans.clear();
+        self.spans.extend(
+            sources
+                .selection
+                .get(owner)
+                .iter()
+                .filter(|area| (area.rect.y0..area.rect.y1).contains(&f64::from(baseline)))
+                .map(|area| (area.rect.x0, area.rect.x1)),
+        );
+        if side == GlyphSide::Selected && self.spans.is_empty() {
+            return None;
+        }
 
         let font_run = glyph_run.run();
         let geometry = &item.geometry;
@@ -415,6 +486,10 @@ impl CometLayerPainter {
 
         // Resolved by the pre-paint step. Runs of items it missed are skipped.
         let data = sources.prepaint.get(key)?;
+        let paint = scene_paint(match side {
+            GlyphSide::Unselected => &data.color,
+            GlyphSide::Selected => &data.selection_color,
+        })?;
         let anti_aliasing = paint_props(sources.ui, sources.inputs, key)
             .map_or(AntiAliasing::Enabled, anti_aliasing);
 
@@ -422,81 +497,223 @@ impl CometLayerPainter {
         let normalized_coords: &[i16] =
             TransparentWrapper::peel_slice(font_run.normalized_coords());
 
-        // Parley's glyphs are positioned within the inline layout, whose origin
-        // sits at the owner's content box.
+        // Glyphs are shaped at their logical size but drawn at their physical
+        // font size, so they are hinted for the display's pixels. Their
+        // positions scale with them, and the display scale is taken out of
+        // the transform. Parley's glyphs are positioned within the inline
+        // layout, whose origin sits at the owner's content box.
+        let scale_factor = sources.scale_factor;
+        let scale = scale_factor as f32;
         let origin = inline.origin();
         let (offset_x, offset_y) = (origin.x as f32, origin.y as f32);
+        let place = |pen: f32, glyph: &parley::Glyph| anyrender::Glyph {
+            id: glyph.id,
+            x: (offset_x + pen + glyph.x) * scale,
+            y: (offset_y + baseline + glyph.y) * scale,
+        };
+        let want = side == GlyphSide::Selected;
+        let mut pen = glyph_run.offset();
+        let mut selected = false;
+        self.glyphs.clear();
+        for glyph in glyph_run.glyphs() {
+            if glyph.advance > 0.0 {
+                let middle = f64::from(pen + glyph.advance / 2.0);
+                selected = self
+                    .spans
+                    .iter()
+                    .any(|&(x0, x1)| (x0..x1).contains(&middle));
+            }
+            if selected == want {
+                self.glyphs.push(place(pen, &glyph));
+            }
+            pen += glyph.advance;
+        }
+        if self.glyphs.is_empty() {
+            return None;
+        }
 
-        // The selection area of the item behind this run: its rectangles
-        // across the run, from the top to the bottom of their lines.
-        self.selection.clear();
-        self.selection.extend(
-            sources
-                .selection
-                .rects(key)
-                .iter()
-                .map(|area| *area + origin)
-                .filter(|area| area.y0 < rect.y1 && area.y1 > rect.y0)
-                .map(|area| Rect::new(area.x0.max(rect.x0), area.y0, area.x1.min(rect.x1), area.y1))
-                .filter(|area| area.x0 < area.x1),
+        draw_glyphs(
+            scene,
+            font_run.font(),
+            font_run.font_size() * scale,
+            normalized_coords,
+            paint,
+            parent.transform * Affine::scale(scale_factor.recip()),
+            self.glyphs.iter().copied(),
+            anti_aliasing,
         );
+        Some(())
+    }
 
-        if let Some(background) = scene_paint(&data.selection_background) {
-            for area in &self.selection {
+    /// Paint the selection of the inline layout of `owner` over its items,
+    /// in the coordinates of the contents of `owner`, which `parent` maps to
+    /// the scene: its selection rects, each filled with the selection
+    /// background of its item, then its selected glyphs over them. Only the
+    /// selection over the pieces of `element`, an inline element starting a
+    /// layer, when given; the selection over the pieces of inline elements
+    /// starting layers of their own is left to them.
+    fn draw_selection(
+        &mut self,
+        sources: Sources<'_>,
+        owner: BoxFragmentKey,
+        element: Option<LayoutInputKey>,
+        parent: Transforms,
+        clip: Option<Rect>,
+        scene: &mut impl PaintScene,
+    ) -> Option<()> {
+        let rects = sources.selection.get(owner);
+        if rects.is_empty() {
+            return None;
+        }
+        let inline = sources.tree.inline_layout(owner)?;
+
+        // The pieces of inline elements inside painting in layers of their
+        // own, and those of `element`, in the local coordinates of `owner`.
+        let starts_layer = |index: usize, item: &InlineItem| {
+            Some(item.source) != element
+                && matches!(item.kind, InlineItemKind::Box { child: Some(_) })
+                && sources.starts_layer(FragmentRef::Inline {
+                    owner,
+                    index: index as u32,
+                })
+        };
+        let piece_rect = |item: &InlineItem| {
+            let geometry = &item.geometry;
+            local_rect(geometry) + Vec2::new(geometry.location.x, geometry.location.y)
+        };
+        self.layered.clear();
+        self.scope.clear();
+        for (index, item) in inline.items.iter().enumerate() {
+            if starts_layer(index, item) {
+                self.layered.push(piece_rect(item));
+            } else if element == Some(item.source) && !item.is_line() {
+                self.scope.push(piece_rect(item));
+            }
+        }
+
+        // The rects, behind the selected glyphs: the parts over the pieces
+        // of `element`, if any, but not over those painting in other layers.
+        let origin = inline.origin();
+        for area in rects {
+            let rect = area.rect + origin;
+            if !sources.visible(parent.transform, rect, clip) {
+                continue;
+            }
+            let on_line = |piece: &&Rect| (rect.y0..rect.y1).contains(&piece.center().y);
+
+            self.spans.clear();
+            match element {
+                None => self.spans.push((rect.x0, rect.x1)),
+                Some(_) => self.spans.extend(
+                    self.scope
+                        .iter()
+                        .filter(on_line)
+                        .map(|piece| (piece.x0.max(rect.x0), piece.x1.min(rect.x1)))
+                        .filter(|(x0, x1)| x0 < x1),
+                ),
+            }
+            for piece in self.layered.iter().filter(on_line) {
+                cut(&mut self.spans, (piece.x0, piece.x1));
+            }
+            if self.spans.is_empty() {
+                continue;
+            }
+
+            let Some(fill) = sources
+                .prepaint
+                .get(area.item)
+                .and_then(|data| scene_paint(&data.selection_background))
+            else {
+                continue;
+            };
+            let anti_aliasing = paint_props(sources.ui, sources.inputs, area.item)
+                .map_or(AntiAliasing::Enabled, anti_aliasing);
+
+            for &(x0, x1) in &self.spans {
                 scene.fill(
                     peniko::Fill::NonZero,
                     parent.transform,
-                    background.clone(),
+                    fill.clone(),
                     None,
-                    area,
+                    &Rect::new(x0, rect.y0, x1, rect.y1),
                     anti_aliasing,
                 );
             }
         }
 
-        // Glyphs are shaped at their logical size but drawn at their physical
-        // font size, so they are hinted for the display's pixels. Their positions
-        // scale with them, and the display scale is taken out of the transform.
-        let scale_factor = sources.scale_factor;
-        let scale = scale_factor as f32;
-        let draw = |scene: &mut _, paint: &Paint| {
-            let Some(paint) = scene_paint(paint) else {
-                return;
-            };
-
-            draw_glyphs(
-                scene,
-                font_run.font(),
-                font_run.font_size() * scale,
-                normalized_coords,
-                paint,
-                parent.transform * Affine::scale(scale_factor.recip()),
-                glyph_run.positioned_glyphs().map(|glyph| anyrender::Glyph {
-                    id: glyph.id,
-                    x: (offset_x + glyph.x) * scale,
-                    y: (offset_y + glyph.y) * scale,
-                }),
-                anti_aliasing,
+        // The selected glyphs, of the visible lines or of the pieces of the
+        // element, skipping the elements starting layers inside.
+        let ink = self.ink_margin;
+        let line_in_view = |&line: &usize| {
+            sources.visible(
+                parent.transform,
+                inline.items[line].geometry.extent().inflate(ink, ink),
+                clip,
             )
         };
-
-        draw(scene, &data.color);
-
-        // Selected glyphs are drawn again over themselves, in the selection
-        // color, clipped to the selection area.
-        if !self.selection.is_empty() {
-            let mut shape = BezPath::new();
-            for area in &self.selection {
-                shape.extend(area.path_elements(0.1));
+        let (lines, pieces) = match element {
+            None => (Some(inline.roots().filter(line_in_view)), None),
+            Some(element) => (None, Some(inline.items_of(element))),
+        };
+        for parent_item in lines
+            .into_iter()
+            .flatten()
+            .chain(pieces.into_iter().flatten())
+        {
+            let subtree = inline.subtree(parent_item);
+            let mut index = subtree.start;
+            while index < subtree.end {
+                let item = &inline.items[index];
+                if starts_layer(index, item) {
+                    index = inline.subtree(index).end;
+                    continue;
+                }
+                if let InlineItemKind::Run { line, run } = item.kind {
+                    self.draw_glyph_run(
+                        sources,
+                        owner,
+                        item,
+                        (line as usize, run as usize),
+                        GlyphSide::Selected,
+                        parent,
+                        clip,
+                        scene,
+                    );
+                }
+                index += 1;
             }
-
-            scene.push_clip_layer(peniko::Fill::NonZero, parent.transform, &shape);
-            draw(scene, &data.selection_color);
-            scene.pop_layer();
         }
 
         Some(())
     }
+}
+
+/// Remove `(start, end)` from the spans `spans`, in no particular order.
+fn cut(spans: &mut Vec<(f64, f64)>, (start, end): (f64, f64)) {
+    let mut index = 0;
+    while index < spans.len() {
+        let (x0, x1) = spans[index];
+        if end <= x0 || start >= x1 {
+            index += 1;
+            continue;
+        }
+
+        // The parts left on either side, apart from the cut one.
+        spans.swap_remove(index);
+        if x0 < start {
+            spans.push((x0, start));
+        }
+        if end < x1 {
+            spans.push((end, x1));
+        }
+    }
+}
+
+/// Which glyphs of a glyph run to paint, by the selection.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GlyphSide {
+    Unselected,
+    Selected,
 }
 
 /// Paint the caret of `sources`, held by the inline layout of `owner`, in

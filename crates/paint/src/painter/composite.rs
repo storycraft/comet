@@ -74,13 +74,17 @@ impl CometCompositePainter {
     /// after its background and border and before its outline. Contents
     /// missing from `contents` draw nothing.
     ///
-    /// Each glyph run paints the [`SelectionRects`] of its text item across
-    /// it with the item's selection background, then its glyphs, then the
-    /// selected glyphs again in the item's selection color. The `caret` is
-    /// drawn over the glyphs of the box owning its inline layout, inside
-    /// its clip, in the [caret paint](comet_prepaint::LayoutInputData::caret_paint)
-    /// of its text item, snapped to physical pixels when the box is only
-    /// scaled and moved.
+    /// An inline layout paints in three steps, inside the clip of the box
+    /// owning it: its unselected glyphs and its inline boxes, then its
+    /// [`SelectionRects`], each filled with the selection background of its
+    /// item, then its selected glyphs, in the selection color of their text
+    /// item. A glyph is selected when the middle of its advance falls in a
+    /// selection rect of its line. The selection inside an inline element
+    /// starting a layer paints in that layer, after its pieces. The `caret`
+    /// is drawn over the selection of the box owning its inline layout, in
+    /// the [caret paint](comet_prepaint::LayoutInputData::caret_paint) of
+    /// its text item, snapped to physical pixels when the box is only scaled
+    /// and moved.
     ///
     /// A principal box clipping its overflow clips its descendants to its
     /// border box, rounded with its border radius, including those painting

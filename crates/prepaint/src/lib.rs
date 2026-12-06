@@ -106,8 +106,9 @@ pub struct LayoutInputData {
     /// item's when auto. [`DEFAULT_SELECTION_COLOR`] at the root.
     pub selection_color: Paint,
 
-    /// Fill painted behind the item's selected glyphs, its
-    /// [selection rects](crate::selection::rects::SelectionRects): its
+    /// Fill of the [selection rects](crate::selection::rects::SelectionRects)
+    /// behind the item's selected glyphs, or over a selected atomic inline
+    /// box: its
     /// [`SelectionFill`](crate::style::SelectionFill), or the parent item's
     /// when auto. [`DEFAULT_SELECTION_BACKGROUND`] at the root.
     pub selection_background: Paint,

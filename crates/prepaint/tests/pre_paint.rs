@@ -1310,8 +1310,18 @@ fn selection_paints_inherit_from_the_parent() {
     );
 }
 
+/// The top and bottom of the line box of line `line` of the inline layout of
+/// `owner`, in its coordinates.
+fn line_box(f: &Fixture, owner: BoxFragmentKey, line: usize) -> (f64, f64) {
+    let inline = f.fragments.inline_layout(owner).unwrap();
+    let metrics = *inline.layout.get(line).unwrap().metrics();
+    let top = f64::from(metrics.block_min_coord);
+
+    (top, top + f64::from(metrics.line_height))
+}
+
 #[test]
-fn selection_areas_cover_the_selected_text_items() {
+fn selection_rects_cover_the_selectable_text_on_its_line_boxes() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
     let first = text(&mut ui, root, "hello ");
@@ -1325,43 +1335,154 @@ fn selection_areas_cover_the_selected_text_items() {
     ui.append(root, span);
     let skipped = text(&mut ui, span, "skip ");
     let last = text(&mut ui, root, "world");
-    let unselected = text(&mut ui, root, " more");
+    text(&mut ui, root, " more");
 
     let mut f = Fixture::default();
     f.build(&ui, root);
-    let area = |f: &Fixture, node| f.selection.rects(f.item(node)).to_vec();
+    let owner = f.box_of(root);
+    let line = line_box(&f, owner, 0);
 
     f.select(&ui, Some(selection((first, 0), (last, 5))));
-    // Each selected text item has its own area, side by side on the line.
-    let (first_area, last_area) = (area(&f, first), area(&f, last));
-    assert_eq!(first_area.len(), 1);
-    assert_eq!(last_area.len(), 1);
-    assert!(first_area[0].x1 <= last_area[0].x0);
-    // Unselectable text is left out, and so is text after the extent.
-    assert!(area(&f, skipped).is_empty());
-    assert!(area(&f, unselected).is_empty());
-    // The rectangles of both items are stored next to each other, in
-    // selection order, each item holding its range of them.
-    let first_item = f.selection.get(f.item(first)).unwrap();
-    let last_item = f.selection.get(f.item(last)).unwrap();
-    assert_eq!(first_item.rects, 0..1);
-    assert_eq!(last_item.rects, 1..2);
-    assert_eq!(f.selection.all(), [first_area[0], last_area[0]]);
-    assert_eq!(f.selection.items().count(), 2);
-    assert!(f.selection.get(f.item(skipped)).is_none());
+    // Unselectable text splits the selection, and text after the extent is
+    // left out.
+    let rects = f.selection.get(owner);
+    assert_eq!(rects.len(), 2);
+    assert_eq!(rects[0].item, f.item(first));
+    assert_eq!(rects[1].item, f.item(last));
+    assert!(rects[0].rect.x1 <= rects[1].rect.x0);
+    assert!(rects.iter().all(|rect| rect.item != f.item(skipped)));
+    // Each is as tall as the line box.
+    for rect in rects {
+        assert_eq!((rect.rect.y0, rect.rect.y1), line);
+    }
+    assert_eq!(f.selection.all(), rects);
+    assert_eq!(f.selection.layouts().count(), 1);
+    let whole = rects[1].rect.width();
 
     // A part of a text item selects only that part.
     f.select(&ui, Some(selection((last, 1), (last, 3))));
-    let part = area(&f, last);
-    assert_eq!(part.len(), 1);
-    assert!(part[0].width() < last_area[0].width());
-    assert!(area(&f, first).is_empty());
+    let rects = f.selection.get(owner);
+    assert_eq!(rects.len(), 1);
+    assert!(rects[0].rect.width() < whole);
 
-    // Clearing the selection clears every area.
+    // Clearing the selection clears every rect.
     f.select(&ui, None);
-    assert!(area(&f, last).is_empty());
+    assert!(f.selection.get(owner).is_empty());
     assert!(f.selection.is_empty());
     assert!(f.selection.all().is_empty());
+}
+
+#[test]
+fn selection_rects_take_the_line_box_under_a_tight_line_height() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (bx::LineHeight(StyleUnit::Px(6.0)), fixed(40.0, 200.0)),
+    );
+    let value = text(&mut ui, root, "aaaa bbbb cccc");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let owner = f.box_of(root);
+
+    f.select(&ui, Some(selection((value, 0), (value, 14))));
+    let rects = f.selection.get(owner);
+    assert!(rects.len() > 1, "the text wraps");
+    // Lines 6px apart, each rect taking its own line box rather than the
+    // glyphs overflowing it, so they do not overlap.
+    for (line, rect) in rects.iter().enumerate() {
+        assert_eq!((rect.rect.y0, rect.rect.y1), line_box(&f, owner, line));
+        assert_eq!(rect.rect.height(), 6.0);
+    }
+}
+
+#[test]
+fn selection_rects_cover_atomic_inline_boxes() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let first = text(&mut ui, root, "a ");
+    let image = ui.create(
+        Node::Box,
+        (
+            bx::DisplayOuter::Inline,
+            bx::DisplayInner::FlowRoot,
+            fixed(30.0, 40.0),
+        ),
+    );
+    ui.append(root, image);
+    let last = text(&mut ui, root, " b");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let owner = f.box_of(root);
+    let image_box = f.fragments.boxes[f.box_of(image)].layout.geometry;
+    let origin = f.fragments.inline_layout(owner).unwrap().origin();
+
+    // Adjacent content painting alike shares one rect, over the box too, as
+    // tall as the line box holding it.
+    f.select(&ui, Some(selection((first, 0), (last, 2))));
+    let rects = f.selection.get(owner);
+    assert_eq!(rects.len(), 1);
+    let rect = rects[0].rect + origin;
+    assert!(rect.x0 < image_box.location.x);
+    assert!(rect.x1 > image_box.location.x + 30.0);
+    assert_eq!((rects[0].rect.y0, rects[0].rect.y1), line_box(&f, owner, 0));
+    assert!(rects[0].rect.height() >= 40.0);
+
+    // An unselectable box splits the rect around it.
+    ui.set_props(image, (Selectable(AutoValue::Value(UserSelect::None)),));
+    f.mark(image);
+    f.resolve(&ui, owner).unwrap();
+    f.clear_flags();
+    f.select(&ui, Some(selection((first, 0), (last, 2))));
+    let rects = f.selection.get(owner);
+    assert_eq!(rects.len(), 2);
+    assert!(rects[0].rect.x1 + origin.x <= image_box.location.x);
+    assert!(rects[1].rect.x0 + origin.x >= image_box.location.x + 30.0);
+}
+
+#[test]
+fn selection_rects_split_where_the_selection_fill_changes() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let first = text(&mut ui, root, "ab ");
+    let span = ui.create(
+        Node::Box,
+        (
+            bx::DisplayOuter::Inline,
+            SelectionFill(AutoValue::Value(Paint::Solid(GREEN))),
+        ),
+    );
+    ui.append(root, span);
+    let green = text(&mut ui, span, "cd ");
+    let last = text(&mut ui, root, "ef");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let owner = f.box_of(root);
+
+    f.select(&ui, Some(selection((first, 0), (last, 2))));
+    let items: Vec<_> = f
+        .selection
+        .get(owner)
+        .iter()
+        .map(|rect| rect.item)
+        .collect();
+    assert_eq!(items, [f.item(first), f.item(green), f.item(last)]);
+
+    // Painting alike again, they share one rect.
+    ui.remove_prop::<SelectionFill>(span);
+    f.mark(span);
+    f.resolve(&ui, owner).unwrap();
+    f.clear_flags();
+    f.select(&ui, Some(selection((first, 0), (last, 2))));
+    let items: Vec<_> = f
+        .selection
+        .get(owner)
+        .iter()
+        .map(|rect| rect.item)
+        .collect();
+    assert_eq!(items, [f.item(first)]);
 }
 
 #[test]

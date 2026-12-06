@@ -987,8 +987,29 @@ fn layers_painted_alone_scroll_with_their_ancestors() {
     );
 }
 
+/// Fills, glyph runs with their glyph counts, layers and pops of a scene,
+/// with their colors.
+fn selection_commands(scene: &Scene) -> Vec<String> {
+    scene
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::Fill(fill) => Some(format!("fill {:?}", solid(&fill.brush))),
+            RenderCommand::GlyphRun(run) => Some(format!(
+                "glyphs {:?} x{}",
+                solid(&run.brush),
+                run.glyphs.len()
+            )),
+            RenderCommand::PushLayer(_) => Some("layer".into()),
+            RenderCommand::PushClipLayer(_) => Some("clip".into()),
+            RenderCommand::PopLayer => Some("pop".into()),
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
-fn selection_backgrounds_paint_behind_the_selected_glyphs() {
+fn selections_paint_between_the_unselected_and_selected_glyphs() {
     let mut ui = Ui::new();
     let root = ui.create(
         Node::Box,
@@ -1001,47 +1022,139 @@ fn selection_backgrounds_paint_behind_the_selected_glyphs() {
 
     let mut f = Fixture::default();
     f.build(&ui, root);
-
-    let commands = |f: &Fixture, ui: &Ui| -> Vec<String> {
-        f.draw(ui)
-            .commands
-            .iter()
-            .filter_map(|command| match command {
-                RenderCommand::Fill(fill) => Some(format!("fill {:?}", solid(&fill.brush))),
-                RenderCommand::GlyphRun(run) => Some(format!("glyphs {:?}", solid(&run.brush))),
-                RenderCommand::PushClipLayer(_) => Some("clip".into()),
-                RenderCommand::PopLayer => Some("pop".into()),
-                _ => None,
-            })
-            .collect()
-    };
-    let glyphs_of = |color: Color| format!("glyphs {color:?}");
+    let glyphs_of = |color: Color, count: usize| format!("glyphs {color:?} x{count}");
     let fill_of = |color: Color| format!("fill {color:?}");
 
     // Without a selection, only the glyphs paint.
-    assert_eq!(commands(&f, &ui), [glyphs_of(BLUE)]);
+    assert_eq!(selection_commands(&f.draw(&ui)), [glyphs_of(BLUE, 11)]);
 
-    // The fill goes behind the glyphs, and the selected glyphs paint again
-    // over them in the selection color, navy by default, clipped to the
-    // selection.
+    // The unselected glyphs paint first, then the fill, then the selected
+    // glyphs over it in the selection color, navy by default, without
+    // clipping.
     f.select(&ui, Some(selection((label, 0), (label, 5))));
-    let selected = |color: Color| {
-        vec![
-            fill_of(GREEN),
-            glyphs_of(BLUE),
-            "clip".into(),
-            glyphs_of(color),
-            "pop".into(),
-        ]
-    };
-    assert_eq!(commands(&f, &ui), selected(DEFAULT_SELECTION_COLOR));
+    let selected = |color: Color| vec![glyphs_of(BLUE, 6), fill_of(GREEN), glyphs_of(color, 5)];
+    assert_eq!(
+        selection_commands(&f.draw(&ui)),
+        selected(DEFAULT_SELECTION_COLOR)
+    );
 
     ui.set_props(root, (SelectionColor(AutoValue::Value(Paint::Solid(RED))),));
     f.mark(root);
     let fragment_root = f.root.unwrap();
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
-    assert_eq!(commands(&f, &ui), selected(RED));
+    assert_eq!(selection_commands(&f.draw(&ui)), selected(RED));
+
+    // Selecting everything leaves no unselected glyph.
+    f.select(&ui, Some(selection((label, 0), (label, 11))));
+    assert_eq!(
+        selection_commands(&f.draw(&ui)),
+        [fill_of(GREEN), glyphs_of(RED, 11)]
+    );
+}
+
+#[test]
+fn selections_fill_their_line_boxes_over_atomic_inline_boxes() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (SelectionFill(AutoValue::Value(Paint::Solid(GREEN))),),
+    );
+    let first = text(&mut ui, root, "a ");
+    let image = ui.create(
+        Node::Box,
+        (
+            bx::DisplayOuter::Inline,
+            bx::DisplayInner::FlowRoot,
+            fixed(30.0, 40.0),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    ui.append(root, image);
+    let last = text(&mut ui, root, " b");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    f.select(&ui, Some(selection((first, 0), (last, 2))));
+    let scene = f.draw(&ui);
+
+    // The box paints with the unselected content, under the fill.
+    let fills: Vec<_> = scene
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::Fill(fill) => Some((
+                solid(&fill.brush),
+                fill.transform
+                    .transform_rect_bbox(fill.shape.bounding_box()),
+            )),
+            _ => None,
+        })
+        .collect();
+    let [(image_color, image_rect), (selected_color, selected)] = fills[..] else {
+        panic!("{fills:?}");
+    };
+    assert_eq!((image_color, selected_color), (RED, GREEN));
+
+    // One fill spans the text and the box, as tall as the line box.
+    let owner = f.box_of(root);
+    let inline = f.fragments.inline_layout(owner).unwrap();
+    let metrics = *inline.layout.get(0).unwrap().metrics();
+    let top = inline.origin().y + f64::from(metrics.block_min_coord);
+    assert!(selected.x0 < image_rect.x0 && selected.x1 > image_rect.x1);
+    assert_eq!(selected.y0, top);
+    assert_eq!(selected.height(), f64::from(metrics.line_height));
+    assert!(selected.y0 <= image_rect.y0 && selected.y1 >= image_rect.y1);
+}
+
+#[test]
+fn selections_inside_inline_elements_starting_layers_paint_in_them() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (
+            style::Color(AutoValue::Value(Paint::Solid(BLUE))),
+            SelectionFill(AutoValue::Value(Paint::Solid(GREEN))),
+        ),
+    );
+    let first = text(&mut ui, root, "ab ");
+    let span = ui.create(Node::Box, (bx::DisplayOuter::Inline, Opacity(0.5)));
+    ui.append(root, span);
+    text(&mut ui, span, "cd ");
+    let last = text(&mut ui, root, "ef");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    f.select(&ui, Some(selection((first, 0), (last, 2))));
+
+    // The layer of the element paints its own glyphs, fill and selected
+    // glyphs, and the owner leaves them to it.
+    let glyphs_of = |color: Color, count: usize| format!("glyphs {color:?} x{count}");
+    let fill_of = |color: Color| format!("fill {color:?}");
+    let commands = selection_commands(&f.draw(&ui));
+    let layer = commands
+        .iter()
+        .position(|command| command == "layer")
+        .unwrap();
+    let (owner, rest) = commands.split_at(layer);
+    assert_eq!(
+        owner,
+        [
+            fill_of(GREEN),
+            fill_of(GREEN),
+            glyphs_of(DEFAULT_SELECTION_COLOR, 3),
+            glyphs_of(DEFAULT_SELECTION_COLOR, 2),
+        ]
+    );
+    assert_eq!(
+        rest,
+        [
+            "layer".to_string(),
+            fill_of(GREEN),
+            glyphs_of(DEFAULT_SELECTION_COLOR, 3),
+            "pop".to_string(),
+        ]
+    );
 }
 
 /// A collapsed selection at `index` of `node`, downstream.
