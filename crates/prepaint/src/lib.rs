@@ -10,7 +10,7 @@
 //! Layer styles, such as transforms, opacities and scroll offsets, are not
 //! resolved here: `comet-layer` resolves them into the paint layers. Building
 //! the layers reads pre-paint data only to bound what fragments paint, with
-//! the [`ink`] extents of their outlines, and hit testing follows the box
+//! the [ink reach](LayoutInputData::ink_reach) of their boxes, and hit testing follows the box
 //! shapes resolved here, see [`PrepaintTree::hit_local`](tree::PrepaintTree::hit_local).
 //!
 //! Box data only depends on the box and its item's props, so a box is
@@ -27,13 +27,11 @@
 //! - [`style`]: the paint styles of boxes and text, read here and by the
 //!   painter.
 //! - [`fragment`]: the paint order of the fragments of a fragment tree.
-//! - [`ink`]: how far fragments paint past their layout boxes.
 //! - [`shape`]: the shapes rounded boxes are painted and hit with.
 //! - [`selection`]: text selection, and the rectangles painted behind it.
 
 pub mod builder;
 pub mod fragment;
-pub mod ink;
 pub mod prelude;
 pub mod selection;
 pub mod shape;
@@ -44,7 +42,7 @@ use anyrender::NonUniformRoundedRectRadii;
 #[cfg(doc)]
 use comet_layout::dirty::DirtyFlags;
 use comet_layout::{
-    fragment::{BoxFragment, BoxFragmentType},
+    fragment::{BoxFragment, BoxFragmentType, FragmentGeometry},
     input::LayoutInputKey,
 };
 use kurbo::{Point, Rect, Vec2};
@@ -127,6 +125,20 @@ pub const DEFAULT_SELECTION_COLOR: Color = Color::from_rgb8(20, 48, 110);
 pub const DEFAULT_SELECTION_BACKGROUND: Color = Color::from_rgba8(0, 120, 255, 96);
 
 impl LayoutInputData {
+    /// How far the background, border and outline of a box of the item,
+    /// laid out in `geometry`, paint past its border box: the border is
+    /// stroked outside the box, up to its widest side, and the outline past
+    /// its offset.
+    pub fn ink_reach(&self, geometry: &FragmentGeometry) -> f64 {
+        let outline = if self.outline_width > 0.0 {
+            self.outline_offset + self.outline_width
+        } else {
+            0.0
+        };
+
+        geometry.border_width().max(outline)
+    }
+
     /// Whether `self` and `other` pass the same values down to the children
     /// of their item: those the children resolve with.
     pub fn inherits_same(&self, other: &Self) -> bool {

@@ -111,7 +111,12 @@ pub fn layer_contents_bounds(
     let geometry = &fragment.layout.geometry;
     let data = prepaint.get(fragment.source);
     let border_box = local_rect(geometry);
-    let owner = || layer::box_bounds(geometry, data, border_box);
+    // A box without data paints no decoration past its border box.
+    let owner = || {
+        data.map_or(border_box, |data| {
+            layer::box_bounds(geometry, data, border_box)
+        })
+    };
 
     if part == LayerPart::Owner {
         return Some(owner());

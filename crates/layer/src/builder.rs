@@ -27,7 +27,6 @@ use comet_prepaint::{
     fragment::{
         BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,
     },
-    ink::{box_ink_reach, glyph_overhang},
     tree::PrepaintTree,
 };
 
@@ -549,8 +548,10 @@ impl Sources<'_> {
                 .get(line as usize)
                 .and_then(|line| line.items().nth(run as usize))
                 .map_or(0.0, |item| match item {
+                    // Accents above a tight line height or italic overhangs
+                    // can paint past the line box: one em bounds them.
                     PositionedLayoutItem::GlyphRun(glyph_run) => {
-                        glyph_overhang(glyph_run.run().font_size())
+                        f64::from(glyph_run.run().font_size())
                     }
                     _ => 0.0,
                 }),
@@ -560,17 +561,17 @@ impl Sources<'_> {
     }
 
     /// [`Self::ink_reach`] of the box `key`, which paints nothing unless it
-    /// decorates.
+    /// decorates and its item has pre-paint data.
     fn box_ink_reach(&self, key: BoxFragmentKey) -> f64 {
         self.fragments
             .get(key)
             .filter(|fragment| BoxRole::of(fragment).decorates())
-            .map_or(0.0, |fragment| {
-                box_ink_reach(
-                    &fragment.layout.geometry,
-                    self.prepaint.get(fragment.source),
-                )
+            .and_then(|fragment| {
+                let data = self.prepaint.get(fragment.source)?;
+
+                Some(data.ink_reach(&fragment.layout.geometry))
             })
+            .unwrap_or(0.0)
     }
 
     /// Grow the ink margins of the layers the fragments of `item` paint in

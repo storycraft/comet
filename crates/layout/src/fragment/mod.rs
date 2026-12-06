@@ -158,6 +158,18 @@ impl FragmentGeometry {
     pub fn extent(&self) -> kurbo::Rect {
         self.overflow + kurbo::Vec2::new(self.location.x, self.location.y)
     }
+
+    /// The width of the widest side of the border.
+    pub fn border_width(&self) -> f64 {
+        let border = self.border;
+
+        border
+            .left_top
+            .x
+            .max(border.left_top.y)
+            .max(border.right_bottom.x)
+            .max(border.right_bottom.y)
+    }
 }
 
 /// Layout results of a box fragment.

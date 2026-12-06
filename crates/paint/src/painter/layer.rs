@@ -21,7 +21,6 @@ use super::{Bases, Sources, Transforms, local_rect, push_clip};
 use comet_prepaint::{
     FragmentData, JoinedSides, LayoutInputData,
     fragment::{BoxRole, for_each_paint_child_on_lines, paint_props, piece_of_part},
-    ink::{border_width, box_ink_reach, glyph_overhang},
     shape::BoxShape,
     style::{self, Background, BorderFill, BoxDecorationBreak, OutlineFill, Paint},
 };
@@ -373,7 +372,9 @@ impl CometLayerPainter {
         let geometry = &item.geometry;
         let rect = local_rect(geometry) + Vec2::new(geometry.location.x, geometry.location.y);
 
-        let overhang = glyph_overhang(font_run.font_size());
+        // Accents above a tight line height or italic overhangs can paint
+        // past the line box: one em bounds them.
+        let overhang = f64::from(font_run.font_size());
 
         if !sources.visible(parent.transform, rect.inflate(overhang, overhang), clip) {
             return None;
@@ -517,8 +518,10 @@ fn draw_box_fragment(
     if !BoxRole::of(fragment).decorates() {
         return;
     }
+    let Some(data) = sources.prepaint.get(fragment.source) else {
+        return;
+    };
 
-    let data = sources.prepaint.get(fragment.source);
     let geometry = &fragment.layout.geometry;
     let rect = local_rect(geometry);
 
@@ -537,13 +540,9 @@ fn draw_box_fragment(
 }
 
 /// Bounds of the background, border and outline painted for a box's border
-/// box `rect`: see [`box_ink_reach`](comet_prepaint::ink::box_ink_reach).
-pub(super) fn box_bounds(
-    geometry: &FragmentGeometry,
-    data: Option<&LayoutInputData>,
-    rect: Rect,
-) -> Rect {
-    rect + Insets::uniform(box_ink_reach(geometry, data))
+/// box `rect`: see [`LayoutInputData::ink_reach`].
+pub(super) fn box_bounds(geometry: &FragmentGeometry, data: &LayoutInputData, rect: Rect) -> Rect {
+    rect + Insets::uniform(data.ink_reach(geometry))
 }
 
 /// The area a border `width` wide stroked outside the border box `rect`
@@ -569,7 +568,7 @@ fn draw_box(
     sources: Sources<'_>,
     recording: &mut Scene,
     fragment: &BoxFragment,
-    data: Option<&LayoutInputData>,
+    data: &LayoutInputData,
     paint_data: Option<&FragmentData>,
     rect: Rect,
     transform: Affine,
@@ -579,9 +578,7 @@ fn draw_box(
         return;
     };
     let anti_aliasing = anti_aliasing(props);
-    let decoration_break = data.map_or_else(BoxDecorationBreak::default, |data| {
-        data.box_decoration_break
-    });
+    let decoration_break = data.box_decoration_break;
     let border = NonUniformRoundedRect::new(
         rect,
         paint_data.map_or_else(NonUniformRoundedRectRadii::default, |data| {
@@ -620,7 +617,7 @@ fn draw_box(
         }
     }
 
-    let width = border_width(&fragment.layout.geometry);
+    let width = fragment.layout.geometry.border_width();
 
     // TODO: draw content border fills. `scene_paint` skips them for now.
     if width > 0.0
@@ -681,7 +678,7 @@ fn draw_box(
         );
     }
 
-    if let Some(data) = data.filter(|data| data.outline_width > 0.0)
+    if data.outline_width > 0.0
         && let Some(fill) = props.get::<OutlineFill>()
         && let Some(paint) = scene_paint(&fill.0)
     {
