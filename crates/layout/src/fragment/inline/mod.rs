@@ -12,7 +12,7 @@ use slotmap::{Key, KeyData};
 use offset::{to_shaped, to_source};
 
 use super::{BoxFragmentKey, FragmentGeometry, NodeLayoutBits};
-use crate::input::LayoutInputKey;
+use comet_prelayout::input::LayoutInputKey;
 
 /// Text, shaped layout and items of one inline formatting context, owned by
 /// the box establishing it.

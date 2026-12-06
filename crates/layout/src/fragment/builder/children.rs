@@ -20,7 +20,6 @@ use super::{
     classify::{self, ChildKind},
 };
 use crate::{
-    dirty::DirtyFlags,
     fragment::{
         BoxFragment, BoxFragmentKey, BoxFragmentLink, BoxFragmentType, ChildLayoutType,
         InlineLayout,
@@ -29,10 +28,9 @@ use crate::{
             input::{InlinePrelayout, InputItem},
         },
     },
-    input::LayoutInputKey,
-    style::bx::Position,
     taffy::style,
 };
+use comet_prelayout::{dirty::DirtyFlags, input::LayoutInputKey, style::bx::Position};
 
 impl Engine<'_> {
     /// Sync the boxes of the build root with the marked child changes,

@@ -15,19 +15,19 @@ use rustc_hash::FxHashMap;
 use taffy::style::CoreStyle;
 
 use super::{Engine, PAINT_CHANGED, Scratch, taffy::node_id};
-use crate::{
-    dirty::DirtyMap,
-    fragment::{
-        BoxFragment, BoxFragmentKey, BoxFragmentLink, BoxFragmentType, ChildLayoutType,
-        FragmentGeometry,
-        inline::{
-            InlineItem, InlineItemKind, InlineLink, collect::InlineBuildContext, inline_box_source,
-            input::InlinePrelayout,
-        },
+use crate::fragment::{
+    BoxFragment, BoxFragmentKey, BoxFragmentLink, BoxFragmentType, ChildLayoutType,
+    FragmentGeometry,
+    inline::{
+        InlineItem, InlineItemKind, InlineLink, collect::InlineBuildContext, inline_box_source,
+        input::InlinePrelayout,
     },
-    input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
 };
 use comet_geom::{Point, Size};
+use comet_prelayout::{
+    dirty::DirtyMap,
+    input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
+};
 
 /// A piece of an inline element open on the current line.
 #[derive(Debug, Clone, Copy)]

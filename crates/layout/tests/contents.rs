@@ -5,13 +5,13 @@ use comet_content::{
 };
 use comet_geom::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
-    dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
+    style::LayoutConstraint,
+};
+use comet_prelayout::{
+    dirty::DirtyMap,
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{
-        LayoutConstraint,
-        bx::{self, DisplayInner},
-    },
+    style::bx::{self, DisplayInner},
 };
 use comet_tree::{
     node::{Node, NodeKey},

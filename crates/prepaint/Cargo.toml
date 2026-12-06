@@ -12,6 +12,7 @@ comet-geom = { workspace = true }
 comet-content = { workspace = true }
 comet-tree = { workspace = true }
 comet-layout = { workspace = true }
+comet-prelayout = { workspace = true }
 
 parley = { workspace = true }
 peniko = { workspace = true }

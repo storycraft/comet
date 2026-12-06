@@ -11,6 +11,7 @@ bon = { workspace = true }
 comet-geom = { workspace = true }
 comet-tree = { workspace = true }
 comet-layout = { workspace = true }
+comet-prelayout = { workspace = true }
 comet-prepaint = { workspace = true }
 comet-slotmap-tree = { workspace = true }
 

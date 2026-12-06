@@ -7,15 +7,15 @@ use comet_geom::{
     unit::{auto, axis, percent, px, vh},
 };
 use comet_layout::{
-    dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
-    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{
-        LayoutConstraint,
-        bx::{DisplayInner, DisplayOuter, FontSize, MinSize, Padding},
-    },
+    style::LayoutConstraint,
 };
 use comet_layout_flex::style::Gap;
+use comet_prelayout::{
+    dirty::DirtyMap,
+    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx::{DisplayInner, DisplayOuter, FontSize, MinSize, Padding},
+};
 use comet_prepaint::style::Background;
 use comet_prepaint::style::Paint;
 use comet_reactivity::{
@@ -192,7 +192,7 @@ async fn bindings_write_changes_and_mark_flags() {
             assert_eq!(flags(&tree, text), PropHint::PAINT);
             assert_eq!(
                 flags(&tree, text).layout(),
-                comet_layout::dirty::DirtyFlags::PAINT
+                comet_prelayout::dirty::DirtyFlags::PAINT
             );
             tree.take_changes().for_each(drop);
         }
@@ -475,7 +475,7 @@ fn paint(red: u8) -> Paint {
 
 #[tokio::test]
 async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
-    use comet_layout::style::bx::Position;
+    use comet_prelayout::style::bx::Position;
 
     run(async || {
         let tree = shared();
@@ -531,7 +531,7 @@ async fn moving_in_or_out_of_flow_lays_out_the_flow_again() {
 
 #[test]
 fn position_hints_compare_flow_with_the_default_when_missing() {
-    use comet_layout::style::bx::Position;
+    use comet_prelayout::style::bx::Position;
 
     let mut tree = UiTree::new();
     let relative = tree.ui.create(Node::Box, ());
@@ -547,7 +547,7 @@ fn position_hints_compare_flow_with_the_default_when_missing() {
 #[test]
 fn transform_changes_only_resolve_layers() {
     use comet_layer::style::Transform;
-    use comet_layout::dirty::DirtyFlags;
+    use comet_prelayout::dirty::DirtyFlags;
 
     let mut tree = UiTree::new();
     let node = tree.ui.create(Node::Box, ());
@@ -566,7 +566,7 @@ fn transform_changes_only_resolve_layers() {
 #[test]
 fn hints_are_symmetric() {
     use comet_layer::style::Transform;
-    use comet_layout::style::bx::Position;
+    use comet_prelayout::style::bx::Position;
 
     let positions = [
         Position(taffy::Position::Relative),
@@ -591,7 +591,7 @@ fn hints_are_symmetric() {
 #[test]
 fn overflow_changes_layers_only_when_scrolling_starts_or_stops() {
     use comet_geom::Point;
-    use comet_layout::style::bx::Overflow;
+    use comet_prelayout::style::bx::Overflow;
 
     let overflow = |x, y| Overflow(Point::new(x, y));
     let visible = overflow(taffy::Overflow::Visible, taffy::Overflow::Visible);

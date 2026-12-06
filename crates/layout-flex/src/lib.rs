@@ -5,7 +5,7 @@
 //!
 //! ```
 //! use comet_geom::{Size, StyleUnit};
-//! use comet_layout::style::bx::DisplayInner;
+//! use comet_prelayout::style::bx::DisplayInner;
 //! use comet_layout_flex::prelude::*;
 //! use comet_tree::{node::Node, ui::Ui};
 //!
@@ -39,7 +39,7 @@ static FLEX: LazyLock<ContainerLayout> = LazyLock::new(|| ContainerLayout(Arc::n
 /// with the properties in [`styles`]. Every call returns the same shared
 /// instance.
 ///
-/// [`DisplayInner::Container`]: comet_layout::style::bx::DisplayInner::Container
+/// [`DisplayInner::Container`]: comet_prelayout::style::bx::DisplayInner::Container
 pub fn flex() -> ContainerLayout {
     FLEX.clone()
 }

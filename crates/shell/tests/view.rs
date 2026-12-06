@@ -670,7 +670,7 @@ fn focus_scrolls_nested_containers_from_the_innermost() {
 
 #[test]
 fn focus_scrolls_an_inline_element_into_view() {
-    use comet_layout::style::bx::DisplayOuter;
+    use comet_prelayout::style::bx::DisplayOuter;
 
     // A focusable span at the end of a paragraph wrapping far below the
     // scroll box: it has no box of its own, only pieces on its lines.

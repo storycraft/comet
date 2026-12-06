@@ -19,7 +19,7 @@
 //! inherited values resolves its children again too, down to the items whose
 //! values stay the same. To resolve an item again, mark it
 //! [`DirtyFlags::PRE_PAINT`] with
-//! [`DirtyMap::mark`](comet_layout::dirty::DirtyMap::mark)
+//! [`DirtyMap::mark`](comet_prelayout::dirty::DirtyMap::mark)
 //! and resolve from the root.
 //!
 //! The crate also holds what the later steps share:
@@ -39,12 +39,10 @@ pub mod style;
 pub mod tree;
 
 use anyrender::NonUniformRoundedRectRadii;
+use comet_layout::fragment::{BoxFragment, BoxFragmentType, FragmentGeometry};
 #[cfg(doc)]
-use comet_layout::dirty::DirtyFlags;
-use comet_layout::{
-    fragment::{BoxFragment, BoxFragmentType, FragmentGeometry},
-    input::LayoutInputKey,
-};
+use comet_prelayout::dirty::DirtyFlags;
+use comet_prelayout::input::LayoutInputKey;
 use kurbo::{Point, Rect, Vec2};
 use peniko::Color;
 

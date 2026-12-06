@@ -10,6 +10,7 @@ license = { workspace = true }
 comet-content = { workspace = true }
 comet-tree = { workspace = true }
 comet-layout = { workspace = true }
+comet-prelayout = { workspace = true }
 comet-prepaint = { workspace = true }
 comet-layer = { workspace = true }
 

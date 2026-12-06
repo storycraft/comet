@@ -3,14 +3,17 @@ use std::ops::Deref;
 
 use comet_geom::{AutoValue, Rect, Size, StyleUnit};
 use comet_layout::{
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, FragmentGeometry, builder::FragmentTreeBuilder, tree::FragmentTree,
     },
-    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::LayoutConstraint,
 };
 use comet_layout_flex::{flex as flex_layout, style as flex};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
+    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
 use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,

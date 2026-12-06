@@ -7,12 +7,15 @@ use comet_layer::style::Opacity;
 use comet_layer::style::{ScrollLeft, ScrollTop, Transform};
 use comet_layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
-    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::LayoutConstraint,
 };
 use comet_paint::painter::CometCompositePainter;
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
+    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
 use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;

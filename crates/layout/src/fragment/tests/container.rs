@@ -15,12 +15,15 @@ use comet_tree::{
 use super::builder::{Fixture, text};
 use crate::{
     container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder, tree::FragmentTree},
-    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::LayoutConstraint,
 };
 use comet_geom::{AutoValue, Size, StyleUnit};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
+    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
 
 /// A container algorithm that counts its layouts, sizes itself by its known
 /// dimensions, and returns the given bits.

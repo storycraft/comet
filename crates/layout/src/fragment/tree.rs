@@ -5,10 +5,8 @@ use super::{
     BoxFragment, BoxFragmentKey, BoxFragmentType, ChildLayoutType, FragmentGeometry, FragmentRef,
     InlineLayout,
 };
-use crate::{
-    input::{LayoutInputKey, tree::LayoutInputTree},
-    taffy::style::Style,
-};
+use crate::taffy::style::Style;
+use comet_prelayout::input::{LayoutInputKey, tree::LayoutInputTree};
 
 /// Box fragments of a layout input tree, each owning the inline layout of the
 /// inline formatting context it establishes.

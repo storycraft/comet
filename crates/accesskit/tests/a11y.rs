@@ -14,13 +14,13 @@ use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
 use comet_layer::style::{ScrollTop, Transform};
 use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
+    style::LayoutConstraint,
+};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{
-        LayoutConstraint,
-        bx::{self, DisplayOuter, Padding},
-    },
+    style::bx::{self, DisplayOuter, Padding},
 };
 use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
 use comet_tree::{

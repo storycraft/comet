@@ -21,9 +21,11 @@ use super::{
 };
 use crate::{
     fragment::{BoxFragmentType, NodeLayoutBits, builder::classify},
-    input::{LayoutInputKey, LayoutInputKind, text::SpanStyle, tree::LayoutInputTree},
     style::LayoutConstraint,
     taffy::style::{self, Style},
+};
+use comet_prelayout::input::{
+    LayoutInputKey, LayoutInputKind, text::SpanStyle, tree::LayoutInputTree,
 };
 
 /// What box styles and inline content are resolved from.

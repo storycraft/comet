@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 comet-geom = { workspace = true }
 comet-layout.workspace = true
+comet-prelayout.workspace = true
 comet-layout-flex.workspace = true
 comet-layer.workspace = true
 comet-prepaint.workspace = true

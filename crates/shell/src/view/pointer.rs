@@ -2,7 +2,7 @@
 //! scrolling.
 
 use comet_layer::style::{ScrollLeft, ScrollTop};
-use comet_layout::style::bx::Overflow;
+use comet_prelayout::style::bx::Overflow;
 use comet_tree::node::{Node, NodeKey};
 use kurbo::Point;
 use taffy::Overflow as OverflowKind;

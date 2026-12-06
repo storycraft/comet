@@ -1,5 +1,3 @@
-pub use comet_prelayout::style::bx;
-
 use comet_geom::{Size, UnitResolveContext};
 
 #[derive(Debug, Clone, PartialEq)]

@@ -35,11 +35,10 @@ use super::{
     inline::collect::{FlowItem, InlineBuildContext, InlineContentBuilder},
     tree::FragmentTree,
 };
-use crate::{
+use crate::{fragment::NodeLayoutBits, style::LayoutConstraint};
+use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
-    fragment::NodeLayoutBits,
     input::{LayoutInputKey, tree::LayoutInputTree},
-    style::LayoutConstraint,
 };
 
 /// Flags of an item whose fragments were added, moved or changed, so

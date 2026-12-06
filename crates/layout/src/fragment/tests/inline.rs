@@ -1,15 +1,13 @@
 use slotmap::SlotMap;
 
-use crate::{
-    fragment::{
-        FragmentGeometry,
-        inline::{
-            InlineItem, InlineItemKind, InlineLayout, InlineLink, OffsetEntry, inline_box_id,
-            inline_box_source,
-        },
+use crate::fragment::{
+    FragmentGeometry,
+    inline::{
+        InlineItem, InlineItemKind, InlineLayout, InlineLink, OffsetEntry, inline_box_id,
+        inline_box_source,
     },
-    input::LayoutInputKey,
 };
+use comet_prelayout::input::LayoutInputKey;
 
 fn item(source: LayoutInputKey, kind: InlineItemKind, descendants: u32) -> InlineItem {
     InlineItem {

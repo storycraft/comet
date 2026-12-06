@@ -1,8 +1,8 @@
 use anyrender::NonUniformRoundedRectRadii;
 use comet_geom::{AutoValue, Point, Rect, StyleUnit, UnitResolveContext};
-use comet_layout::{
+use comet_layout::fragment::{BoxFragment, BoxFragmentKey, tree::FragmentTree};
+use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
-    fragment::{BoxFragment, BoxFragmentKey, tree::FragmentTree},
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::bx::Overflow,
 };
@@ -58,7 +58,7 @@ impl PrepaintTreeBuilder {
     ///
     /// Items are visited along the input tree, from the item of `root`. An
     /// item is resolved when:
-    /// - its [`DirtyEntry::flags`](comet_layout::dirty::DirtyEntry::flags)
+    /// - its [`DirtyEntry::flags`](comet_prelayout::dirty::DirtyEntry::flags)
     ///   in `dirty` have [`DirtyFlags::PRE_PAINT`]: those whose font size
     ///   the input builder resolved to a new value, those whose boxes the
     ///   fragment builder created, moved or resized, and those marked with it,
@@ -70,7 +70,7 @@ impl PrepaintTreeBuilder {
     ///
     /// The children of an item are visited when it is resolved to new
     /// inherited values, or when its flags or
-    /// [`DirtyEntry::child_bits`](comet_layout::dirty::DirtyEntry::child_bits)
+    /// [`DirtyEntry::child_bits`](comet_prelayout::dirty::DirtyEntry::child_bits)
     /// have [`DirtyFlags::PRE_PAINT`] or [`DirtyFlags::CHILDREN`].
     /// Text items, which place no box, are resolved too, for their text color.
     ///

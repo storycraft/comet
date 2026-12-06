@@ -3,18 +3,18 @@ mod common;
 
 use comet_geom::Size;
 use comet_layout::{
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey,
         builder::FragmentTreeBuilder,
         inline::{InlineItemKind, InlineLayout},
         tree::FragmentTree,
     },
+    style::LayoutConstraint,
+};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{
-        LayoutConstraint,
-        bx::{DisplayInner, DisplayOuter},
-    },
+    style::bx::{DisplayInner, DisplayOuter},
 };
 use comet_tree::node::Text;
 

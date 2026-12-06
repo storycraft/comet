@@ -1,7 +1,9 @@
 use comet_layer::tree::PaintLayerTree;
-use comet_layout::{
+use comet_layout::fragment::{
+    BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree,
+};
+use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
-    fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree},
     input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
     style::bx::Overflow,
 };

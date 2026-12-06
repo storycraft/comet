@@ -12,13 +12,15 @@ use comet_layer::{
     PaintLayerKey, builder::PaintLayerBuilder, hit::PaintHitTester, tree::PaintLayerTree,
 };
 use comet_layout::{
-    dirty::DirtyMap,
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
-    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::LayoutConstraint,
 };
 use comet_paint::painter::{
     CometCompositePainter, LayerPart, LayerSurfaces, layer_contents_bounds,
+};
+use comet_prelayout::{
+    dirty::DirtyMap,
+    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
 };
 use comet_prepaint::{
     builder::PrepaintTreeBuilder,

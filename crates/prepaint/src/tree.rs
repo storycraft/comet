@@ -1,12 +1,10 @@
 use std::ops::Index;
 
 use comet_geom::UnitResolveContext;
+use comet_layout::fragment::{BoxFragmentKey, tree::FragmentTree};
 #[cfg(doc)]
-use comet_layout::dirty::DirtyFlags;
-use comet_layout::{
-    fragment::{BoxFragmentKey, tree::FragmentTree},
-    input::LayoutInputKey,
-};
+use comet_prelayout::dirty::DirtyFlags;
+use comet_prelayout::input::LayoutInputKey;
 use kurbo::{Point, Shape};
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 

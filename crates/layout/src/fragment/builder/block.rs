@@ -16,10 +16,10 @@ use super::{
 use crate::{
     container::{ContainerContext, ContainerLayout},
     fragment::{BoxFragmentKey, BoxFragmentType, NodeLayoutBits},
-    style::bx::DisplayInner,
     taffy::conv,
 };
 use comet_geom::Point;
+use comet_prelayout::style::bx::DisplayInner;
 
 impl Engine<'_> {
     /// Lay out the box of the build root in the available space of the

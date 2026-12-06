@@ -3,12 +3,15 @@ use comet_content::manager::ContentManager;
 use comet_geom::{AutoValue, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext};
 use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
-    dirty::DirtyMap,
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
-    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::LayoutConstraint,
 };
 use comet_paint::painter::CometCompositePainter;
+use comet_prelayout::{
+    dirty::DirtyMap,
+    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;
 use comet_prepaint::{

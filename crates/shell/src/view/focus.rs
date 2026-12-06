@@ -1,10 +1,8 @@
 //! The focused node: moving it, and scrolling it into view.
 
 use comet_layer::style::{ScrollLeft, ScrollTop};
-use comet_layout::{
-    fragment::{BoxFragmentKey, FragmentRef},
-    style::bx::Overflow,
-};
+use comet_layout::fragment::{BoxFragmentKey, FragmentRef};
+use comet_prelayout::style::bx::Overflow;
 use comet_tree::{node::NodeKey, ui::Ui};
 use kurbo::{Rect, Vec2};
 use reactive_graph::traits::GetUntracked;

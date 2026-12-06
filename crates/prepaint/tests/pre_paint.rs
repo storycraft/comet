@@ -4,13 +4,16 @@ use comet_geom::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
 };
 use comet_layout::{
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, BoxFragmentType, FragmentRef, builder::FragmentTreeBuilder,
         tree::FragmentTree,
     },
+    style::LayoutConstraint,
+};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::bx,
 };
 use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
 use comet_prepaint::style;

@@ -2,10 +2,8 @@ use std::num::NonZeroU64;
 
 use comet_content::ContentId;
 use comet_geom::{AutoValue, Rect, Size, StyleUnit};
-use comet_layout::{
-    style::{LayoutConstraint, bx},
-    taffy::style::resolve,
-};
+use comet_layout::{style::LayoutConstraint, taffy::style::resolve};
+use comet_prelayout::style::bx;
 use comet_tree::{node::Node, ui::Ui};
 use taffy::style::CoreStyle;
 

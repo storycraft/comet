@@ -5,14 +5,11 @@ use anyrender::{
 };
 use bytemuck::TransparentWrapper;
 use comet_content::{ContentId, DrawInput};
-use comet_layout::{
-    fragment::{
-        BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, inline::InlineItem,
-        inline::InlineItemKind,
-    },
-    input::LayoutInputKey,
-    style::bx::DisplayInner,
+use comet_layout::fragment::{
+    BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef,
+    inline::{InlineItem, InlineItemKind},
 };
+use comet_prelayout::{input::LayoutInputKey, style::bx::DisplayInner};
 use comet_tree::ui::Props;
 use kurbo::{Affine, BezPath, Insets, Rect, Shape, Stroke, Vec2};
 use parley::PositionedLayoutItem;

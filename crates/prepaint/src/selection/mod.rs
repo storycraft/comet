@@ -16,10 +16,8 @@ pub mod order;
 pub mod rects;
 pub mod text;
 
-use comet_layout::{
-    fragment::{BoxFragmentKey, inline::InlineLayout, tree::FragmentTree},
-    input::tree::LayoutInputTree,
-};
+use comet_layout::fragment::{BoxFragmentKey, inline::InlineLayout, tree::FragmentTree};
+use comet_prelayout::input::tree::LayoutInputTree;
 use comet_tree::{
     node::{NodeKey, Text},
     ui::Ui,

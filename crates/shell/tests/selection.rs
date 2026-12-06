@@ -446,7 +446,7 @@ fn unselectable_spans_in_selectable_text_are_not_selected() {
                     [selectable, {
                         let built = cx
                             .div()
-                            .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
+                            .display_outer(comet_prelayout::style::bx::DisplayOuter::Inline)
                             .selectable(AutoValue::Value(UserSelect::None));
                         let built_key = built.append();
                         let cx = &cx.within(built_key);
@@ -492,7 +492,7 @@ fn auto_keeps_whether_the_node_above_is_selectable() {
                 {
                     let built = cx
                         .div()
-                        .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
+                        .display_outer(comet_prelayout::style::bx::DisplayOuter::Inline)
                         .selectable(selectable);
                     let built_key = built.append();
                     let cx = &cx.within(built_key);
@@ -708,7 +708,7 @@ fn the_highlight_covers_the_runs_between_block_boxes() {
 
 #[test]
 fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
-    use comet_layout::style::bx::{DisplayInner, DisplayOuter};
+    use comet_prelayout::style::bx::{DisplayInner, DisplayOuter};
 
     // "Hello [inner] world", the brackets an inline box with its own text.
     let nodes = Rc::new(RefCell::new(None));
@@ -820,7 +820,7 @@ fn positions_are_offsets_into_their_own_text_node() {
             *nodes.borrow_mut() = Some((hello, world));
             let span = cx
                 .div()
-                .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
+                .display_outer(comet_prelayout::style::bx::DisplayOuter::Inline)
                 .build();
             {
                 let cx = &cx.within(span);
@@ -946,7 +946,7 @@ fn selected_text_is_extracted_in_tree_order() {
 
 #[test]
 fn selected_text_is_chunked_by_text_node_without_unselectable_text() {
-    use comet_layout::style::bx::{DisplayInner, DisplayOuter};
+    use comet_prelayout::style::bx::{DisplayInner, DisplayOuter};
 
     // "One [two ]three [inner] four", "two " unselectable, "inner" in an
     // inline box.

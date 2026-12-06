@@ -10,13 +10,13 @@ use comet_accesskit::{builder::AxTreeBuilder, node_id, style::Role, tree::AxTree
 use comet_geom::{Rect, Size, StyleUnit};
 use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
-    dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
+    style::LayoutConstraint,
+};
+use comet_prelayout::{
+    dirty::DirtyMap,
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{
-        LayoutConstraint,
-        bx::{DisplayOuter, Padding},
-    },
+    style::bx::{DisplayOuter, Padding},
 };
 use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
 use comet_tree::{

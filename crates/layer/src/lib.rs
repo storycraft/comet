@@ -118,7 +118,7 @@ pub struct PaintLayerItem {
     /// [scroll range](comet_layout::fragment::tree::FragmentTree::scroll_range),
     /// which follows its overflow. The fragment builder marks the items
     /// whose fragments changed with
-    /// [`DirtyFlags::LAYER`](comet_layout::dirty::DirtyFlags::LAYER),
+    /// [`DirtyFlags::LAYER`](comet_prelayout::dirty::DirtyFlags::LAYER),
     /// so the offset is resolved again.
     pub scroll: Option<Vec2>,
 

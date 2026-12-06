@@ -13,13 +13,12 @@
 //! placing an atomic inline box is that box. Lines are skipped, as they paint
 //! nothing.
 
-use comet_layout::{
-    fragment::{
-        BoxFragment, BoxFragmentKey, BoxFragmentType, FragmentRef, inline::InlineItem,
-        inline::InlineLayout, tree::FragmentTree,
-    },
-    input::{LayoutInputKey, tree::LayoutInputTree},
+use comet_layout::fragment::{
+    BoxFragment, BoxFragmentKey, BoxFragmentType, FragmentRef,
+    inline::{InlineItem, InlineLayout},
+    tree::FragmentTree,
 };
+use comet_prelayout::input::{LayoutInputKey, tree::LayoutInputTree};
 use comet_tree::ui::{Props, Ui};
 
 /// The props an item paints with, text items included. `None` if the item

@@ -1,10 +1,10 @@
 use crate::{
     fragment::{BoxFragment, BoxFragmentType, ChildLayoutType, tree::FragmentTree},
-    input::LayoutInputKey,
     style::LayoutConstraint,
     taffy::style,
 };
 use comet_geom::Size;
+use comet_prelayout::input::LayoutInputKey;
 use slotmap::SlotMap;
 
 #[test]

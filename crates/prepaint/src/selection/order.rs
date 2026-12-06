@@ -3,10 +3,10 @@
 use comet_tree::ui::Ui;
 use parley::Affinity;
 
-use comet_layout::{
-    fragment::{BoxFragmentKey, BoxFragmentType, inline::inline_box_source, tree::FragmentTree},
-    input::tree::LayoutInputTree,
+use comet_layout::fragment::{
+    BoxFragmentKey, BoxFragmentType, inline::inline_box_source, tree::FragmentTree,
 };
+use comet_prelayout::input::tree::LayoutInputTree;
 
 use crate::selection::{Selection, TextPosition, layout_position};
 

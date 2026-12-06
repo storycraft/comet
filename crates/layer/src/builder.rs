@@ -2,12 +2,12 @@ use std::sync::Arc;
 
 use anyrender::filters::FilterEffect;
 use comet_geom::{AutoValue, Point as StylePoint, StyleUnit, UnitResolveContext};
-use comet_layout::{
+use comet_layout::fragment::{
+    BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, inline::InlineItemKind,
+    tree::FragmentTree,
+};
+use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
-    fragment::{
-        BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, inline::InlineItemKind,
-        tree::FragmentTree,
-    },
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::bx::Overflow,
 };

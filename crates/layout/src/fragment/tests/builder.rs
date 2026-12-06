@@ -8,15 +8,18 @@ use comet_tree::{
 };
 
 use crate::{
-    dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder,
         tree::FragmentTree,
     },
-    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::LayoutConstraint,
 };
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
+    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
 
 pub(super) const VIEWPORT: Size<f64> = Size::new(400.0, 600.0);
 const CONSTRAINT: LayoutConstraint = LayoutConstraint::new_root(VIEWPORT, 16.0, 1.0);

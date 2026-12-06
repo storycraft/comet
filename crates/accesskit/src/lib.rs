@@ -18,7 +18,7 @@ pub mod tree;
 
 use accesskit::NodeId;
 use bitflags::bitflags;
-use comet_layout::input::LayoutInputKey;
+use comet_prelayout::input::LayoutInputKey;
 use slotmap::{Key, KeyData, new_key_type};
 
 bitflags! {

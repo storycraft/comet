@@ -2,7 +2,7 @@
 
 use core::iter::FusedIterator;
 
-use crate::input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree};
+use comet_prelayout::input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree};
 
 /// An item of the inline content of an inline formatting context, returned
 /// by [`InlinePrelayout`].

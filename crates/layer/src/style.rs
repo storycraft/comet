@@ -19,7 +19,7 @@ define_style_props!(
 
     /// Horizontal scroll position of a scroll container, in logical pixels
     /// from the left edge of its content. Only boxes whose
-    /// [`Overflow`](comet_layout::style::bx::Overflow) scrolls or hides
+    /// [`Overflow`](comet_prelayout::style::bx::Overflow) scrolls or hides
     /// their overflow on an axis scroll; others ignore it. Clamped to the
     /// scrollable range when used.
     #[derive(Debug, Clone, Copy, PartialEq)]

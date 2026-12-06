@@ -8,10 +8,10 @@ use crate::{
         BoxFragmentKey, NodeLayoutBits,
         builder::taffy::{BoxTree, node_id},
     },
-    input::LayoutInputKey,
     taffy::{conv, style::Style},
 };
 use comet_geom::StyleUnit;
+use comet_prelayout::input::LayoutInputKey;
 
 /// The algorithm laying out the children of a box with
 /// [`DisplayInner::Container`]. Containers without one are empty leaves.
@@ -19,7 +19,7 @@ use comet_geom::StyleUnit;
 /// Values are equal when they share the same algorithm instance, so setting
 /// the same shared instance again does not lay the box out again.
 ///
-/// [`DisplayInner::Container`]: crate::style::bx::DisplayInner::Container
+/// [`DisplayInner::Container`]: comet_prelayout::style::bx::DisplayInner::Container
 #[derive(Clone)]
 pub struct ContainerLayout(pub Arc<dyn ContainerAlgorithm>);
 

@@ -9,9 +9,11 @@ use crate::{
         BoxFragmentType, ChildLayoutType,
         inline::collect::{InlineBuildContext, has_block_in_flow},
     },
+    taffy::style::Style,
+};
+use comet_prelayout::{
     input::{ChildLayout, LayoutInputKey, LayoutInputKind},
     style::bx::Position,
-    taffy::style::Style,
 };
 
 /// The kind of [`ChildLayoutType`] of a box, without its data.

@@ -15,9 +15,9 @@
 //! that inline layout again.
 
 use super::{Engine, classify};
-use crate::{
+use crate::fragment::{BoxFragmentKey, BoxFragmentType, NodeLayoutBits};
+use comet_prelayout::{
     dirty::DirtyFlags,
-    fragment::{BoxFragmentKey, BoxFragmentType, NodeLayoutBits},
     input::{LayoutInputKey, LayoutInputKind},
 };
 

@@ -23,11 +23,11 @@ use comet_tree::ui::Ui;
 use super::Engine;
 use crate::{
     fragment::{BoxFragment, BoxFragmentKey, BoxFragmentType, NodeLayoutBits, tree::FragmentTree},
-    input::tree::LayoutInputTree,
     style::LayoutConstraint,
     taffy::{conv, style::Style},
 };
 use comet_geom::{Point, Size};
+use comet_prelayout::input::tree::LayoutInputTree;
 
 /// The Taffy node id of a box.
 pub(crate) fn node_id(key: BoxFragmentKey) -> taffy::NodeId {

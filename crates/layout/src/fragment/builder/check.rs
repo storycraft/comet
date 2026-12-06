@@ -1,13 +1,11 @@
 //! Consistency checks of a laid out fragment tree, in debug builds.
 
 use super::classify::ChildKind;
-use crate::{
-    fragment::{
-        BoxFragmentKey, BoxFragmentLink, BoxFragmentType, inline::collect::InlineBuildContext,
-        tree::FragmentTree,
-    },
-    input::LayoutInputKind,
+use crate::fragment::{
+    BoxFragmentKey, BoxFragmentLink, BoxFragmentType, inline::collect::InlineBuildContext,
+    tree::FragmentTree,
 };
+use comet_prelayout::input::LayoutInputKind;
 
 /// Check the boxes of `root` once laid out:
 /// - every box is the box of its source, or an anonymous run box of a mixed

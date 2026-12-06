@@ -2,8 +2,8 @@
 
 use core::{cmp::Ordering, iter::successors};
 
-use comet_layout::{
-    fragment::{BoxFragmentKey, FragmentRef, inline::InlineLayout},
+use comet_layout::fragment::{BoxFragmentKey, FragmentRef, inline::InlineLayout};
+use comet_prelayout::{
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::bx::Overflow,
 };

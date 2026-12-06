@@ -6,7 +6,6 @@ use comet_tree::{
 };
 
 use crate::{
-    dirty::DirtyMap,
     fragment::{
         BoxFragmentType,
         inline::{
@@ -15,10 +14,14 @@ use crate::{
             inline_box_source,
         },
     },
-    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
-    style::{LayoutConstraint, bx},
+    style::LayoutConstraint,
 };
 use comet_geom::Size;
+use comet_prelayout::{
+    dirty::DirtyMap,
+    input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
 
 const VIEWPORT: Size<f64> = Size::new(400.0, 600.0);
 const CONSTRAINT: LayoutConstraint = LayoutConstraint::new_root(VIEWPORT, 16.0, 1.0);

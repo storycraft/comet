@@ -3,8 +3,9 @@
 use bitflags::bitflags;
 use comet_content::style as content;
 use comet_layer::style as layer;
-use comet_layout::{container::ContainerLayout, dirty::DirtyFlags, style::bx};
+use comet_layout::container::ContainerLayout;
 use comet_layout_flex::style as flex;
+use comet_prelayout::{dirty::DirtyFlags, style::bx};
 use comet_prepaint::style as paint;
 use comet_tree::{node::Text, style::StyleProp};
 

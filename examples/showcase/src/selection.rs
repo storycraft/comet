@@ -32,7 +32,7 @@ pub(super) fn showcase(cx: &UiCx) {
             .append();
         cx.within(
             cx.div()
-                .display_outer(comet_layout::style::bx::DisplayOuter::Inline)
+                .display_outer(comet_prelayout::style::bx::DisplayOuter::Inline)
                 .font_weight(parley::FontWeight::SEMI_BOLD)
                 .append(),
         )

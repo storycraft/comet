@@ -10,9 +10,9 @@
 //! it, so changing them leaves its contents as they are.
 
 use comet_layer::{PaintLayerKey, tree::PaintLayerTree};
-use comet_layout::{
+use comet_layout::fragment::{BoxFragmentKey, tree::FragmentTree};
+use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
-    fragment::{BoxFragmentKey, tree::FragmentTree},
     input::{LayoutInputKey, tree::LayoutInputTree},
 };
 use comet_prepaint::selection::rects::SelectionRects;

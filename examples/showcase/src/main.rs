@@ -18,7 +18,7 @@ use comet::{
     winit::window::WindowAttributes,
 };
 use comet_geom::{AutoValue, Point};
-use comet_layout::style::bx::{DisplayInner, DisplayOuter};
+use comet_prelayout::style::bx::{DisplayInner, DisplayOuter};
 use comet_prepaint::style::Paint;
 use comet_prepaint::style::{BoxDecorationBreak, UserSelect};
 use comet_shell::cursor::CursorIcon;

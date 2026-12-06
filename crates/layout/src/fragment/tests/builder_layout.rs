@@ -6,12 +6,11 @@ use comet_tree::{
 };
 
 use super::builder::{Fixture, VIEWPORT, paragraph, text};
-use crate::{
-    dirty::DirtyFlags,
-    fragment::{BoxFragmentLink, BoxFragmentType, FragmentGeometry, FragmentRef, InlineLayout},
-    style::bx,
+use crate::fragment::{
+    BoxFragmentLink, BoxFragmentType, FragmentGeometry, FragmentRef, InlineLayout,
 };
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
+use comet_prelayout::{dirty::DirtyFlags, style::bx};
 
 /// A box of `width` by `height` pixels.
 fn fixed(ui: &mut Ui, width: f64, height: f64) -> NodeKey {

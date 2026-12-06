@@ -2,11 +2,9 @@ use comet_tree::ui::Props;
 use taffy::style::{BlockContainerStyle, BlockItemStyle, CoreStyle, OofItemStyle};
 
 use super::conv;
-use crate::style::{
-    LayoutConstraint,
-    bx::{self, DisplayInner},
-};
+use crate::style::LayoutConstraint;
 use comet_geom::{self as geometry, AutoValue, StyleUnit};
+use comet_prelayout::style::bx::{self, DisplayInner};
 
 /// Box style adapter shared by layout algorithms.
 ///
