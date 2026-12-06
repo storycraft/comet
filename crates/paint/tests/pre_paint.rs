@@ -904,8 +904,7 @@ fn resolving_follows_the_layout() {
     let root_transform = f.transform(f.box_of(root));
 
     ui.set_props(top, (fixed(10.0, 30.0),));
-    f.dirty
-        .mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
+    f.dirty.mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
 
     // Locations are read from the layout, so the moved box is placed at
@@ -1117,8 +1116,7 @@ fn resolving_fails_for_nodes_deleted_since_the_layout_was_built() {
     assert_eq!(f.resolve(&ui, root_fragment), None);
 
     // Resolving succeeds again once the layout follows the UI.
-    f.dirty
-        .mark_node(&f.inputs, root, DirtyFlags::CHILDREN);
+    f.dirty.mark_node(&f.inputs, root, DirtyFlags::CHILDREN);
     let root_fragment = f.layout(&ui, root);
     assert_eq!(f.resolve(&ui, root_fragment), Some(()));
     f.clear_flags();
@@ -1592,8 +1590,7 @@ fn incremental_resolves_follow_changed_fragments_only() {
 
     // A taller top box moves the boxes below it, which are not marked.
     ui.set_props(top, (fixed(120.0, 50.0),));
-    f.dirty
-        .mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
+    f.dirty.mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     f.resolve_changed(&ui, fragment_root);
     f.assert_matches_full_resolve(&ui, fragment_root);
@@ -1612,8 +1609,7 @@ fn incremental_resolves_follow_changed_fragments_only() {
         (BorderRadius(LayoutRect::new_all(StyleUnit::Px(8.0).into())),),
     );
     ui.set_props(bottom, (fixed(120.0, 60.0),));
-    f.dirty
-        .mark_node(&f.inputs, bottom, DirtyFlags::BOX_LAYOUT);
+    f.dirty.mark_node(&f.inputs, bottom, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     f.resolve_changed(&ui, fragment_root);
 
@@ -1652,8 +1648,7 @@ fn resolves_both_changed_and_marked_fragments() {
         (BorderRadius(LayoutRect::new_all(StyleUnit::Px(6.0).into())),),
     );
     ui.set_props(top, (fixed(120.0, 30.0),));
-    f.dirty
-        .mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
+    f.dirty.mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     f.mark(marked);
 
@@ -1716,8 +1711,7 @@ fn marks_kept_by_item_reach_every_fragment_set_before_the_layout() {
     );
     f.mark(span);
     ui.set_props(other, (fixed(40.0, 20.0),));
-    f.dirty
-        .mark_node(&f.inputs, other, DirtyFlags::BOX_LAYOUT);
+    f.dirty.mark_node(&f.inputs, other, DirtyFlags::BOX_LAYOUT);
     let fragment_root = f.layout(&ui, root);
 
     // The layout kept the span's fragments, and the mark still reaches all
@@ -2001,8 +1995,7 @@ fn scroll_is_clamped_to_the_overflowing_content() {
     // Shrinking the content changes the container's overflow but not its
     // size, which marks its layer to resolve the clamped scroll again.
     ui.set_props(tall, (fixed(40.0, 50.0),));
-    f.dirty
-        .mark_node(&f.inputs, tall, DirtyFlags::BOX_LAYOUT);
+    f.dirty.mark_node(&f.inputs, tall, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
     assert!(
         f.dirty

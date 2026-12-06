@@ -311,8 +311,7 @@ impl Sources<'_> {
             }
 
             // Children moved in may have inherited from another parent.
-            let force_children =
-                inherited_changed || entry.flags.contains(DirtyFlags::CHILDREN);
+            let force_children = inherited_changed || entry.flags.contains(DirtyFlags::CHILDREN);
 
             if force_children || (entry.flags | entry.child_bits).intersects(visit) {
                 pending.extend(

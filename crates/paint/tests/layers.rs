@@ -511,10 +511,7 @@ fn clips_apply_to_descendants_in_other_layers() {
         Node::Box,
         (
             fixed(50.0, 20.0),
-            bx::Overflow(comet_geom::Point::new(
-                Overflow::Hidden,
-                Overflow::Hidden,
-            )),
+            bx::Overflow(comet_geom::Point::new(Overflow::Hidden, Overflow::Hidden)),
             bx::Padding(LayoutRect::new_all(StyleUnit::Px(5.0))),
         ),
     );
@@ -914,10 +911,7 @@ fn clips_and_rounded_corners_limit_hits() {
         Node::Box,
         (
             fixed(40.0, 20.0),
-            bx::Overflow(comet_geom::Point::new(
-                Overflow::Hidden,
-                Overflow::Hidden,
-            )),
+            bx::Overflow(comet_geom::Point::new(Overflow::Hidden, Overflow::Hidden)),
         ),
     );
     // Overflows the clipper, in a layer of its own.
@@ -1374,8 +1368,7 @@ fn layers_follow_layout_changes_from_the_root() {
     // A new box starting a layer, inserted before the others.
     let added = ui.create(Node::Box, (fixed(60.0, 10.0), z(1)));
     ui.prepend(root, added);
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1390,8 +1383,7 @@ fn layers_follow_layout_changes_from_the_root() {
     // A deleted owner takes its layer along, and the nested layer of its
     // deleted descendant.
     ui.delete(group);
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
@@ -1483,8 +1475,7 @@ fn reordered_siblings_reorder_layers_with_equal_z_indices() {
 
     // Equal z indices paint in tree order, which follows the move.
     ui.prepend(root, boxes[2]);
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     // Every owner keeps its layer, in the new order.
@@ -1518,8 +1509,7 @@ fn reordered_boxes_reorder_the_layers_inside_them() {
     // The wrapper starts no layer, but moving it after the sibling moves the
     // layer inside it too.
     ui.append(root, wrapper);
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     let by_node = [sibling, inner].map(|node| p.layer_of(node).unwrap());
@@ -1556,8 +1546,7 @@ fn reordered_atomic_inlines_reorder_their_layers() {
     assert_eq!(p.children(root_layer), vec![first_layer, second_layer]);
 
     ui.prepend(root, second);
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     let by_node = [second, first].map(|node| p.layer_of(node).unwrap());
@@ -1687,10 +1676,7 @@ fn scrolled_rows(
         Node::Box,
         (
             fixed(50.0, 30.0),
-            bx::Overflow(comet_geom::Point::new(
-                Overflow::Hidden,
-                Overflow::Hidden,
-            )),
+            bx::Overflow(comet_geom::Point::new(Overflow::Hidden, Overflow::Hidden)),
             ScrollTop(10.0),
         ),
     );
@@ -1816,24 +1802,21 @@ fn layers_of_inline_elements_follow_their_pieces() {
 
     // Laid out again on the same lines, with new inline part boxes.
     ui.set_props(root, (fixed(120.0, 300.0),));
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
     assert_eq!(p.run(&ui, root), root_layer);
     assert_eq!(p.parts(span).len(), parts.len());
     check(&p, &ui);
 
     // Narrower, the span splits into more pieces, still in one layer.
     ui.set_props(root, (fixed(60.0, 300.0),));
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
     assert_eq!(p.run(&ui, root), root_layer);
     assert!(p.parts(span).len() > parts.len());
     check(&p, &ui);
 
     // And wider again.
     ui.set_props(root, (fixed(120.0, 300.0),));
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::BOX_LAYOUT);
     assert_eq!(p.run(&ui, root), root_layer);
     check(&p, &ui);
 }
@@ -1856,8 +1839,7 @@ fn layers_of_inline_elements_follow_their_order() {
     let before_text = ui.create(Node::Text, (Text("before ".into()),));
     ui.prepend(root, before);
     ui.append(before, before_text);
-    p.dirty
-        .mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
+    p.dirty.mark_node(&p.inputs, root, DirtyFlags::CHILDREN);
     assert_eq!(p.run(&ui, root), root_layer);
 
     assert_eq!(shape(&p.layers, root_layer), p.full_shape(&ui, root_layer));
