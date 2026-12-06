@@ -1,7 +1,7 @@
-use std::{fmt, sync::Arc};
+use std::sync::Arc;
 
 use comet_geom::{Size, UnitResolveContext};
-use comet_tree::style::StyleProp;
+use comet_tree::style::define_style_props;
 
 use crate::container::ContainerAlgorithm;
 
@@ -72,40 +72,20 @@ impl LayoutConstraint {
     }
 }
 
-/// The algorithm laying out the children of a box with
-/// [`DisplayInner::Container`]. Containers without one are empty leaves.
-///
-/// Values are equal when they share the same algorithm instance, so setting
-/// the same shared instance again does not lay the box out again.
-///
-/// [`DisplayInner::Container`]: comet_prelayout::style::bx::DisplayInner::Container
-#[derive(Clone)]
-pub struct ContainerLayout(pub Arc<dyn ContainerAlgorithm>);
-
-impl ContainerLayout {
-    pub fn new(algorithm: impl ContainerAlgorithm + 'static) -> Self {
-        Self(Arc::new(algorithm))
-    }
-}
-
-impl From<Arc<dyn ContainerAlgorithm>> for ContainerLayout {
-    fn from(algorithm: Arc<dyn ContainerAlgorithm>) -> Self {
-        Self(algorithm)
-    }
-}
+define_style_props!(
+    /// The algorithm laying out the children of a box with
+    /// [`DisplayInner::Container`]. Containers without one are empty leaves.
+    ///
+    /// Values are equal when they share the same algorithm instance, so setting
+    /// the same shared instance again does not lay the box out again.
+    ///
+    /// [`DisplayInner::Container`]: comet_prelayout::style::bx::DisplayInner::Container
+    #[derive(Clone)]
+    pub ContainerLayout: Arc<dyn ContainerAlgorithm>;
+);
 
 impl PartialEq for ContainerLayout {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
 }
-
-impl fmt::Debug for ContainerLayout {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("ContainerLayout")
-            .field(&Arc::as_ptr(&self.0))
-            .finish()
-    }
-}
-
-impl StyleProp for ContainerLayout {}

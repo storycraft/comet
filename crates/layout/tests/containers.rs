@@ -89,10 +89,10 @@ impl ContainerAlgorithm for Row {
 }
 
 fn row(width: &Arc<AtomicU32>, calls: &Arc<AtomicU32>) -> ContainerLayout {
-    ContainerLayout::new(Row {
+    ContainerLayout(Arc::new(Row {
         width: width.clone(),
         calls: calls.clone(),
-    })
+    }))
 }
 
 #[derive(Default)]
@@ -381,9 +381,9 @@ fn size_probes_do_not_leave_probe_geometry_in_cached_final_layouts() {
         Node::Box,
         (
             DisplayInner::Container,
-            ContainerLayout::new(Probe {
+            ContainerLayout(Arc::new(Probe {
                 probe: probe.clone(),
-            }),
+            })),
         ),
     );
     // Block container whose size query lays out its children in full.

@@ -47,7 +47,7 @@ impl ContainerAlgorithm for Counted {
 }
 
 fn counted(calls: &Arc<AtomicU32>, bits: NodeLayoutBits) -> ContainerLayout {
-    ContainerLayout::new(Counted(calls.clone(), bits))
+    ContainerLayout(Arc::new(Counted(calls.clone(), bits)))
 }
 
 fn fixed(width: f64, height: f64) -> bx::Size {
