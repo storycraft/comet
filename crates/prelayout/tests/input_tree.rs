@@ -444,14 +444,8 @@ fn mark_propagates_child_flags_to_ancestors() {
     assert_eq!(flags2(&tree, &dirty, leaf), DirtyFlags::BOX_LAYOUT);
     assert!(child_flags(&tree, &dirty, leaf).is_empty());
     assert!(flags2(&tree, &dirty, left).is_empty());
-    assert_eq!(
-        child_flags(&tree, &dirty, left),
-        DirtyFlags::BOX_LAYOUT
-    );
-    assert_eq!(
-        child_flags(&tree, &dirty, root),
-        DirtyFlags::BOX_LAYOUT
-    );
+    assert_eq!(child_flags(&tree, &dirty, left), DirtyFlags::BOX_LAYOUT);
+    assert_eq!(child_flags(&tree, &dirty, root), DirtyFlags::BOX_LAYOUT);
     assert!(child_flags(&tree, &dirty, right).is_empty());
 
     // Further flags are added to the ancestors too.
@@ -461,10 +455,7 @@ fn mark_propagates_child_flags_to_ancestors() {
         child_flags(&tree, &dirty, root),
         DirtyFlags::BOX_LAYOUT | CHILDREN
     );
-    assert_eq!(
-        child_flags(&tree, &dirty, left),
-        DirtyFlags::BOX_LAYOUT
-    );
+    assert_eq!(child_flags(&tree, &dirty, left), DirtyFlags::BOX_LAYOUT);
 
     // A full change includes the others.
     dirty.mark(&tree, leaf_key, FULL);
