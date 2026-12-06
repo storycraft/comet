@@ -6,11 +6,12 @@ use std::sync::{
 
 use comet_geom::{AutoValue, Size, StyleUnit};
 use comet_layout::{
-    container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
+    container::{ContainerAlgorithm, ContainerContext},
     fragment::{
         BoxFragmentKey, ChildLayoutType, NodeLayoutBits, builder::FragmentTreeBuilder,
         tree::FragmentTree,
     },
+    style::ContainerLayout,
     style::LayoutConstraint,
 };
 use comet_prelayout::{

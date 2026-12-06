@@ -14,8 +14,9 @@ use comet_tree::{
 
 use super::builder::{Fixture, text};
 use crate::{
-    container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
+    container::{ContainerAlgorithm, ContainerContext},
     fragment::{BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder, tree::FragmentTree},
+    style::ContainerLayout,
     style::LayoutConstraint,
 };
 use comet_geom::{AutoValue, Size, StyleUnit};

@@ -14,7 +14,7 @@
 use comet_content::style as content;
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
 use comet_layer::style as layer;
-use comet_layout::container::ContainerLayout;
+use comet_layout::style::ContainerLayout;
 use comet_layout_flex::{flex, style as flex_style};
 use comet_prelayout::style::bx;
 use comet_prepaint::style as paint;

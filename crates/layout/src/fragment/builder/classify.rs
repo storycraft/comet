@@ -4,11 +4,11 @@
 use taffy::style::CoreStyle;
 
 use crate::{
-    container::ContainerLayout,
     fragment::{
         BoxFragmentType, ChildLayoutType,
         inline::collect::{InlineBuildContext, has_block_in_flow},
     },
+    style::ContainerLayout,
     taffy::style::Style,
 };
 use comet_prelayout::{

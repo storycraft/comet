@@ -14,8 +14,9 @@ use super::{
     taffy::{BoxTree, node_id},
 };
 use crate::{
-    container::{ContainerContext, ContainerLayout},
+    container::ContainerContext,
     fragment::{BoxFragmentKey, BoxFragmentType, NodeLayoutBits},
+    style::ContainerLayout,
     taffy::conv,
 };
 use comet_geom::Point;

@@ -27,8 +27,9 @@ pub mod style;
 use std::sync::{Arc, LazyLock};
 
 use comet_layout::{
-    container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
+    container::{ContainerAlgorithm, ContainerContext},
     fragment::NodeLayoutBits,
+    style::ContainerLayout,
 };
 
 /// The flexbox algorithm, shared by every flex container.
