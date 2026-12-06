@@ -16,11 +16,11 @@ use kurbo::{Affine, Point, Size, Vec2};
 use parley::PositionedLayoutItem;
 
 use crate::{
+    ink::{box_ink_reach, glyph_overhang},
     layer::{
         PaintLayerItem, PaintLayerKey,
         tree::{PaintLayerTree, layer_owner},
     },
-    painter::layer::{box_ink_reach, glyph_overhang},
     prepaint::{
         fragment::{
             BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,

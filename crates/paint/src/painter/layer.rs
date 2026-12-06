@@ -19,6 +19,7 @@ use parley::PositionedLayoutItem;
 
 use super::{Bases, Sources, Transforms, local_rect, push_clip};
 use crate::{
+    ink::{border_width, box_ink_reach, glyph_overhang},
     prepaint::{
         FragmentData, JoinedSides, LayoutInputData,
         fragment::{BoxRole, for_each_paint_child_on_lines, paint_props, piece_of_part},
@@ -538,31 +539,13 @@ fn draw_box_fragment(
 }
 
 /// Bounds of the background, border and outline painted for a box's border
-/// box `rect`: see [`box_ink_reach`].
+/// box `rect`: see [`box_ink_reach`](crate::ink::box_ink_reach).
 pub(super) fn box_bounds(
     geometry: &FragmentGeometry,
     data: Option<&LayoutInputData>,
     rect: Rect,
 ) -> Rect {
     rect + Insets::uniform(box_ink_reach(geometry, data))
-}
-
-/// How far the background, border and outline of a box, with its item's
-/// `data`, paint past its border box: the border is stroked outside the
-/// box, up to its widest side, and the outline past its offset.
-pub(crate) fn box_ink_reach(geometry: &FragmentGeometry, data: Option<&LayoutInputData>) -> f64 {
-    let outline = data
-        .filter(|data| data.outline_width > 0.0)
-        .map_or(0.0, |data| data.outline_offset + data.outline_width);
-
-    border_width(geometry).max(outline)
-}
-
-/// How far the glyphs of a run of `font_size` can paint past its line box,
-/// such as accents above a tight line height or italic overhangs: one em on
-/// each side bounds it.
-pub(crate) fn glyph_overhang(font_size: f32) -> f64 {
-    f64::from(font_size)
 }
 
 /// The area a border `width` wide stroked outside the border box `rect`
@@ -576,17 +559,6 @@ fn border_clip(rect: Rect, width: f64, joins: JoinedSides) -> Rect {
         side(joins.right),
         side(joins.bottom),
     )
-}
-
-fn border_width(geometry: &FragmentGeometry) -> f64 {
-    let border = geometry.border;
-
-    border
-        .left_top
-        .x
-        .max(border.left_top.y)
-        .max(border.right_bottom.x)
-        .max(border.right_bottom.y)
 }
 
 /// Paint the background, border and outline of a box's border box `rect`.

@@ -1,4 +1,5 @@
 pub mod hit;
+pub mod ink;
 pub mod layer;
 pub mod painter;
 pub mod prelude;
