@@ -15,7 +15,7 @@ use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Point, Size, Vec2};
 use parley::PositionedLayoutItem;
 
-use crate::layer::{
+use crate::{
     PaintLayerItem, PaintLayerKey,
     tree::{PaintLayerTree, layer_owner},
 };

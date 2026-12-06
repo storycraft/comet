@@ -8,6 +8,7 @@ use accesskit::{NodeId, Role as AxRole, TreeId, TreeInfo, TreeUpdate};
 use accesskit_consumer::{NodeRef, Tree, common_filter};
 use comet_accesskit::{builder::AxTreeBuilder, node_id, style::Role, tree::AxTree};
 use comet_geom::{Rect, Size, StyleUnit};
+use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::DirtyMap,
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
@@ -17,7 +18,6 @@ use comet_layout::{
         bx::{DisplayOuter, Padding},
     },
 };
-use comet_paint::layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
 use comet_tree::{
     node::{Node, NodeKey, Text},

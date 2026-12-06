@@ -16,7 +16,7 @@ use super::{
     Bases, CometLayerPainter, LayerPart, LayerPlacement, LayerSurfaces, Sources, Transforms,
     local_rect, push_clip,
 };
-use crate::layer::{PaintLayerKey, tree::PaintLayerTree};
+use comet_layer::{PaintLayerKey, tree::PaintLayerTree};
 use comet_prepaint::{
     fragment::BoxRole, selection::rects::SelectionRects, shape::BoxShape, tree::PrepaintTree,
 };
@@ -83,7 +83,7 @@ impl CometCompositePainter {
     ///
     /// A scroll container starts a layer, moving its descendants, including
     /// those painting in other layers, against its clamped
-    /// [scroll offset](crate::layer::PaintLayerItem::scroll). The
+    /// [scroll offset](comet_layer::PaintLayerItem::scroll). The
     /// container itself, its background, border, outline and clip stay in
     /// place. Scroll offsets of the root's ancestors apply too.
     ///

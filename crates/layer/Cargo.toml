@@ -1,0 +1,21 @@
+[package]
+name = "comet-layer"
+description = "Paint layers and hit testing of fragment trees"
+version = { workspace = true }
+edition = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[dependencies]
+bon = { workspace = true }
+comet-geom = { workspace = true }
+comet-tree = { workspace = true }
+comet-layout = { workspace = true }
+comet-prepaint = { workspace = true }
+comet-slotmap-tree = { workspace = true }
+
+parley = { workspace = true }
+peniko = { workspace = true }
+kurbo = { workspace = true }
+anyrender = { workspace = true }
+slotmap = { workspace = true }

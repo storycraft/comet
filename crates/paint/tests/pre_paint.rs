@@ -3,6 +3,7 @@ use comet_content::manager::ContentManager;
 use comet_geom::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
 };
+use comet_layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{
@@ -12,10 +13,7 @@ use comet_layout::{
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_paint::{
-    layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
-    painter::CometCompositePainter,
-};
+use comet_paint::painter::CometCompositePainter;
 use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;

@@ -1,27 +1,24 @@
 [package]
 name = "comet-paint"
-description = "Paint tree and draw command generation"
+description = "Painting of fragments in the order of their paint layers"
 version = { workspace = true }
 edition = { workspace = true }
 authors = { workspace = true }
 license = { workspace = true }
 
 [dependencies]
-bon = { workspace = true }
-comet-geom = { workspace = true }
 comet-content = { workspace = true }
 comet-tree = { workspace = true }
 comet-layout = { workspace = true }
 comet-prepaint = { workspace = true }
-comet-slotmap-tree = { workspace = true }
+comet-layer = { workspace = true }
 
 bytemuck = "1.25.2"
 parley = { workspace = true, features = ["bytemuck"] }
 peniko = { workspace = true }
 kurbo = { workspace = true }
 anyrender = { workspace = true }
-slotmap = { workspace = true }
-bitflags = { workspace = true }
 
+[dev-dependencies]
+comet-geom = { workspace = true }
 taffy = { workspace = true }
-derive_more = { version = "2.1.1", features = ["from"] }

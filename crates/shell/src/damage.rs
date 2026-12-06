@@ -9,12 +9,12 @@
 //! transform, opacity, filters and blend mode, are applied when compositing
 //! it, so changing them leaves its contents as they are.
 
+use comet_layer::{PaintLayerKey, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, tree::FragmentTree},
     input::{LayoutInputKey, tree::LayoutInputTree},
 };
-use comet_paint::layer::{PaintLayerKey, tree::PaintLayerTree};
 use comet_prepaint::selection::rects::SelectionRects;
 use slotmap::SecondaryMap;
 

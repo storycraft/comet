@@ -733,6 +733,7 @@ dependencies = [
  "comet-accesskit",
  "comet-content",
  "comet-geom",
+ "comet-layer",
  "comet-layout",
  "comet-layout-flex",
  "comet-paint",
@@ -760,8 +761,8 @@ dependencies = [
  "bon",
  "comet-content",
  "comet-geom",
+ "comet-layer",
  "comet-layout",
- "comet-paint",
  "comet-prepaint",
  "comet-reactivity",
  "comet-slotmap-tree",
@@ -850,6 +851,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "comet-layer"
+version = "0.1.0"
+dependencies = [
+ "anyrender",
+ "bon",
+ "comet-geom",
+ "comet-layout",
+ "comet-prepaint",
+ "comet-slotmap-tree",
+ "comet-tree",
+ "kurbo",
+ "parley",
+ "peniko",
+ "slotmap",
+]
+
+[[package]]
 name = "comet-layout"
 version = "0.1.0"
 dependencies = [
@@ -885,20 +903,16 @@ name = "comet-paint"
 version = "0.1.0"
 dependencies = [
  "anyrender",
- "bitflags 2.13.2",
- "bon",
  "bytemuck",
  "comet-content",
  "comet-geom",
+ "comet-layer",
  "comet-layout",
  "comet-prepaint",
- "comet-slotmap-tree",
  "comet-tree",
- "derive_more",
  "kurbo",
  "parley",
  "peniko",
- "slotmap",
  "taffy",
 ]
 
@@ -952,6 +966,7 @@ dependencies = [
  "comet-accesskit",
  "comet-content",
  "comet-geom",
+ "comet-layer",
  "comet-layout",
  "comet-paint",
  "comet-prepaint",

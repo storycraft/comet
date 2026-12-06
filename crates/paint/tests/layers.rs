@@ -2,17 +2,15 @@ use anyrender::{Scene, recording::RenderCommand};
 use comet_content::manager::ContentManager;
 use comet_geom::Rect as LayoutRect;
 use comet_geom::{AutoValue, Size, StyleUnit, UnitResolveContext};
+use comet_layer::hit::{HitTestResult, PaintHitTester};
+use comet_layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_paint::hit::{HitTestResult, PaintHitTester};
-use comet_paint::{
-    layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
-    painter::CometCompositePainter,
-};
+use comet_paint::painter::CometCompositePainter;
 use comet_prepaint::style;
 use comet_prepaint::style::BorderRadius;
 use comet_prepaint::style::Paint;

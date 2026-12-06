@@ -1,10 +1,10 @@
+use comet_layer::tree::PaintLayerTree;
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree},
     input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
     style::bx::Overflow,
 };
-use comet_paint::layer::tree::PaintLayerTree;
 use comet_prepaint::tree::PrepaintTree;
 use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Vec2};

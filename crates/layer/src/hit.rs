@@ -16,7 +16,7 @@
 use comet_layout::fragment::{BoxFragmentKey, FragmentRef, tree::FragmentTree};
 use kurbo::{Point, Vec2};
 
-use crate::layer::{
+use crate::{
     PaintLayerKey,
     tree::{PaintLayerTree, layer_owner},
 };

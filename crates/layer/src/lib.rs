@@ -28,6 +28,8 @@
 //! scroll.
 
 pub mod builder;
+pub mod hit;
+pub mod prelude;
 pub mod tree;
 
 use std::sync::Arc;

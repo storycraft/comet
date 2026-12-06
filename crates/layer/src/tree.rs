@@ -3,7 +3,7 @@ use comet_slotmap_tree::SlotTree;
 use kurbo::{Affine, Vec2};
 use slotmap::SecondaryMap;
 
-use crate::layer::{PaintLayerItem, PaintLayerKey};
+use crate::{PaintLayerItem, PaintLayerKey};
 use comet_prepaint::fragment::{BoxRole, paint_parent, part_of_piece};
 
 /// Paint layers of the fragments under a root box, as a tree of layers.

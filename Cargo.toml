@@ -18,6 +18,7 @@ comet-content-image = { path = "./crates/content-image" }
 comet-content-svg = { path = "./crates/content-svg" }
 comet-layout = { path = "./crates/layout" }
 comet-prepaint = { path = "./crates/prepaint" }
+comet-layer = { path = "./crates/layer" }
 comet-paint = { path = "./crates/paint" }
 comet-accesskit = { path = "./crates/accesskit" }
 comet-reactivity = { path = "./crates/reactivity" }

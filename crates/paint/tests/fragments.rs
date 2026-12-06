@@ -1,16 +1,14 @@
 use anyrender::{AntiAliasing as EdgeMode, Glyph, Scene, recording::RenderCommand};
 use comet_content::manager::ContentManager;
 use comet_geom::{AutoValue, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext};
+use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::DirtyMap,
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_paint::{
-    layer::{builder::PaintLayerBuilder, tree::PaintLayerTree},
-    painter::CometCompositePainter,
-};
+use comet_paint::painter::CometCompositePainter;
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;
 use comet_prepaint::{

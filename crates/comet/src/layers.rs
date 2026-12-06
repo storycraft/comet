@@ -19,10 +19,8 @@ use anyrender::{AntiAliasing, Paint, PaintScene, RenderContext, ResourceId};
 use anyrender_vello_gpu::{ExternalTextures, ImageCache, ImageManager, VelloGpuScenePainter};
 use std::collections::HashMap;
 
-use comet_paint::{
-    layer::PaintLayerKey,
-    painter::{CometCompositePainter, LayerPart, LayerPlacement, LayerSurfaces},
-};
+use comet_layer::PaintLayerKey;
+use comet_paint::painter::{CometCompositePainter, LayerPart, LayerPlacement, LayerSurfaces};
 use comet_shell::pipeline::PaintFrame;
 use kurbo::{Affine, Insets, Rect, Vec2};
 use peniko::{Fill, ImageBrush, ImageSampler};

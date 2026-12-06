@@ -44,7 +44,7 @@ pub struct CometLayerPainter {
     selection: Vec<Rect>,
     /// Recording of the content being drawn, replayed into the scene.
     content: Scene,
-    /// [Ink margin](crate::layer::PaintLayerItem::ink_margin) of the layer
+    /// [Ink margin](comet_layer::PaintLayerItem::ink_margin) of the layer
     /// whose contents are being drawn, growing layout rects when culling.
     ink_margin: f64,
 }

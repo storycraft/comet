@@ -1,6 +1,6 @@
 //! Painting of fragments into a scene, in the order of their paint layers.
 //!
-//! A [`CometCompositePainter`] walks the [paint layers](crate::layer) of a
+//! A [`CometCompositePainter`] walks the [paint layers](comet_layer) of a
 //! fragment tree. It places each layer with its transform and the scroll
 //! offsets of its ancestors, filters what is behind it with its backdrop
 //! filter, groups it with its opacity, filter and blend mode, and clips it
@@ -27,7 +27,7 @@ use comet_layout::{
 use comet_tree::ui::Ui;
 use kurbo::{Affine, Point, Rect, Vec2};
 
-use crate::layer::{
+use comet_layer::{
     PaintLayerKey,
     tree::{PaintLayerTree, layer_owner},
 };
@@ -95,7 +95,7 @@ impl<S> LayerSurfaces<S> for () {
 ///
 /// - [`LayerPart::Owner`]: the owner's background, border and outline.
 /// - [`LayerPart::Contents`]: the owner's overflow, grown by the layer's
-///   [ink margin](crate::layer::PaintLayerItem::ink_margin), then cut to its
+///   [ink margin](comet_layer::PaintLayerItem::ink_margin), then cut to its
 ///   border box on the axes it clips unless it scrolls, as all of its
 ///   scrollable overflow may come into view.
 /// - [`LayerPart::Whole`]: both, the overflow cut on clipped axes.
