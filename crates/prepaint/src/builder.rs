@@ -12,15 +12,13 @@ use peniko::Color;
 use taffy::Overflow as OverflowMode;
 
 use crate::{
-    prepaint::{
-        DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
-        fragment::{BoxRole, boxes_of, paint_props},
-        tree::PrepaintTree,
-    },
+    DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
+    fragment::{BoxRole, boxes_of, paint_props},
     style::{
         self, BorderRadius, OutlineOffset, OutlineWidth, Paint, Selectable, SelectionColor,
         SelectionFill, UserSelect,
     },
+    tree::PrepaintTree,
 };
 
 /// Builds a [`PrepaintTree`] for a fragment tree. Keep it to reuse its

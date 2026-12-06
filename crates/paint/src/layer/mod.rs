@@ -2,7 +2,7 @@
 //!
 //! A [`PaintLayerTree`](tree::PaintLayerTree) groups the fragments under a
 //! root box into layers, like stacking contexts in CSS. Fragments are walked
-//! in the paint order tree of [`prepaint::fragment`](crate::prepaint::fragment):
+//! in the paint order tree of [`prepaint::fragment`](comet_prepaint::fragment):
 //! boxes hold their child boxes or the items of their inline layouts, and
 //! pieces of inline elements hold the items of their subtrees.
 //!
@@ -48,8 +48,8 @@ pub struct PaintLayerItem {
     /// of an inline element.
     pub owner: BoxFragmentKey,
 
-    /// The owner's own [`Transform`](crate::style::Transform), applied
-    /// around its [`TransformOrigin`](crate::style::TransformOrigin), in its
+    /// The owner's own [`Transform`](comet_prepaint::style::Transform), applied
+    /// around its [`TransformOrigin`](comet_prepaint::style::TransformOrigin), in its
     /// local coordinates, with its border box's top-left corner at the
     /// origin: `translate(origin) * transform * translate(-origin)`. The
     /// origin resolves with the owner's font size, against its border box.
@@ -66,16 +66,16 @@ pub struct PaintLayerItem {
     pub inverse_transform: Option<Affine>,
 
     /// Z index of the layer among its sibling layers, from its owner's
-    /// [`ZIndex`](crate::style::ZIndex). An auto z index counts as 0, and
+    /// [`ZIndex`](comet_prepaint::style::ZIndex). An auto z index counts as 0, and
     /// the root layer has z index 0.
     pub z_index: i32,
 
     /// Opacity the layer blends with, from its owner's
-    /// [`Opacity`](crate::style::Opacity), clamped between 0 and 1.
+    /// [`Opacity`](comet_prepaint::style::Opacity), clamped between 0 and 1.
     pub opacity: f32,
 
     /// Filter of the layer's contents, built from its owner's
-    /// [`Filter`](crate::style::Filter) effects, in the owner's local
+    /// [`Filter`](comet_prepaint::style::Filter) effects, in the owner's local
     /// coordinates. The filter region is the owner's
     /// [overflow](comet_layout::fragment::FragmentGeometry::overflow), joined
     /// with those of the other pieces of an inline element, grown by the
@@ -83,7 +83,7 @@ pub struct PaintLayerItem {
     pub filter: Option<Arc<anyrender::Filter>>,
 
     /// Filter of what is painted behind the owner, built from its
-    /// [`BackdropFilter`](crate::style::BackdropFilter) effects, in the
+    /// [`BackdropFilter`](comet_prepaint::style::BackdropFilter) effects, in the
     /// owner's local coordinates. The filter region is the owner's border
     /// box, joined with those of the other pieces of an inline element, grown
     /// by the expansion of each effect. `None` if the owner sets
@@ -91,13 +91,13 @@ pub struct PaintLayerItem {
     pub backdrop_filter: Option<Arc<anyrender::Filter>>,
 
     /// Blend mode the layer is composited with onto what is painted behind
-    /// it, from its owner's [`MixBlend`](crate::style::MixBlend). `None` if
+    /// it, from its owner's [`MixBlend`](comet_prepaint::style::MixBlend). `None` if
     /// the owner sets none.
     pub blend_mode: Option<BlendMode>,
 
     /// Scroll offset the owner applies to its descendants, child layers
-    /// included, from its [`ScrollLeft`](crate::style::ScrollLeft) and
-    /// [`ScrollTop`](crate::style::ScrollTop), clamped to the range its
+    /// included, from its [`ScrollLeft`](comet_prepaint::style::ScrollLeft) and
+    /// [`ScrollTop`](comet_prepaint::style::ScrollTop), clamped to the range its
     /// content overflows the padding box by, towards the right and bottom.
     /// `None` unless the owner is a scroll container, scrolling or hiding
     /// its overflow on an axis, even at a zero offset: its descendants then

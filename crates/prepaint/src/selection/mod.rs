@@ -10,7 +10,7 @@
 //! layouts of a fragment tree, and the selected text. The [`rects`] module
 //! builds the rectangles painted behind it. Whether text can be
 //! selected is resolved by the pre-paint step, see
-//! [`LayoutInputData::selectable`](crate::prepaint::LayoutInputData::selectable).
+//! [`LayoutInputData::selectable`](crate::LayoutInputData::selectable).
 
 pub mod order;
 pub mod rects;

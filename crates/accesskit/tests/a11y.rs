@@ -20,10 +20,11 @@ use comet_layout::{
         bx::{self, DisplayOuter, Padding},
     },
 };
-use comet_paint::{
-    layer::{builder::PaintLayerBuilder, tree::PaintLayerTree},
-    prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree},
+use comet_paint::layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
+use comet_prepaint::{
+    builder::PrepaintTreeBuilder,
     style::{ScrollTop, Transform},
+    tree::PrepaintTree,
 };
 use comet_tree::{
     node::{Node, NodeKey, Text},

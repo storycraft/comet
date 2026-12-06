@@ -16,17 +16,15 @@
 use comet_layout::fragment::{BoxFragmentKey, FragmentRef, tree::FragmentTree};
 use kurbo::{Point, Vec2};
 
-use crate::{
-    layer::{
-        PaintLayerKey,
-        tree::{PaintLayerTree, layer_owner},
+use crate::layer::{
+    PaintLayerKey,
+    tree::{PaintLayerTree, layer_owner},
+};
+use comet_prepaint::{
+    fragment::{
+        BoxRole, for_each_paint_child_on_lines, paint_parent, part_of_piece, piece_of_part,
     },
-    prepaint::{
-        fragment::{
-            BoxRole, for_each_paint_child_on_lines, paint_parent, part_of_piece, piece_of_part,
-        },
-        tree::PrepaintTree,
-    },
+    tree::PrepaintTree,
 };
 
 /// The fragment found under a point by [`PaintHitTester::hit`].

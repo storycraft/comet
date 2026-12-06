@@ -19,8 +19,8 @@ use comet::{
 };
 use comet_geom::{AutoValue, Point};
 use comet_layout::style::bx::{DisplayInner, DisplayOuter};
-use comet_paint::style::Paint;
-use comet_paint::style::{BoxDecorationBreak, UserSelect};
+use comet_prepaint::style::Paint;
+use comet_prepaint::style::{BoxDecorationBreak, UserSelect};
 use comet_shell::cursor::CursorIcon;
 use parley::Alignment;
 use peniko::Color;

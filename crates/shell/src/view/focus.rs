@@ -4,7 +4,7 @@ use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef},
     style::bx::Overflow,
 };
-use comet_paint::style::{ScrollLeft, ScrollTop};
+use comet_prepaint::style::{ScrollLeft, ScrollTop};
 use comet_tree::{node::NodeKey, ui::Ui};
 use kurbo::{Rect, Vec2};
 use reactive_graph::traits::GetUntracked;

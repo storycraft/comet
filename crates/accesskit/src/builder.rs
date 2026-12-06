@@ -4,7 +4,8 @@ use comet_layout::{
     input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
     style::bx::Overflow,
 };
-use comet_paint::{layer::tree::PaintLayerTree, prepaint::tree::PrepaintTree};
+use comet_paint::layer::tree::PaintLayerTree;
+use comet_prepaint::tree::PrepaintTree;
 use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Vec2};
 use parley::PositionedLayoutItem;

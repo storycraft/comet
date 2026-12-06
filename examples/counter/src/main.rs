@@ -10,7 +10,7 @@ use comet::{
     winit::window::WindowAttributes,
 };
 use comet_geom::{AutoValue, Point};
-use comet_paint::style::{Paint, UserSelect};
+use comet_prepaint::style::{Paint, UserSelect};
 use comet_shell::cursor::CursorIcon;
 use kurbo::Affine;
 use peniko::Color;

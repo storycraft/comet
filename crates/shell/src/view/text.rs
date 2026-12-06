@@ -1,6 +1,6 @@
 //! Extracting the selected text.
 
-use comet_paint::selection::{Selection, text::SelectedText};
+use comet_prepaint::selection::{Selection, text::SelectedText};
 
 use super::View;
 

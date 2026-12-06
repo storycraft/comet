@@ -12,28 +12,25 @@ use comet_layout::{
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_paint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
-use comet_paint::style;
-use comet_paint::style::Paint;
 use comet_paint::{
     layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
     painter::CometCompositePainter,
-    style::{
-        BoxDecorationBreak, Opacity, OutlineFill, Selectable, SelectionColor, SelectionFill,
-        UserSelect,
-    },
 };
-use comet_paint::{
-    prepaint::{
-        DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
-        builder::PrepaintTreeBuilder,
-        fragment::{for_each_paint_child, paint_parent},
-        tree::PrepaintTree,
-    },
+use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
+use comet_prepaint::style;
+use comet_prepaint::style::Paint;
+use comet_prepaint::style::{
+    BoxDecorationBreak, Opacity, OutlineFill, Selectable, SelectionColor, SelectionFill, UserSelect,
+};
+use comet_prepaint::{
+    DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
+    builder::PrepaintTreeBuilder,
+    fragment::{for_each_paint_child, paint_parent},
     style::{
         Background, BorderRadius, OutlineOffset, OutlineWidth, ScrollLeft, ScrollTop, Transform,
         TransformOrigin,
     },
+    tree::PrepaintTree,
 };
 use comet_tree::{
     node::{Node, NodeKey, Text},

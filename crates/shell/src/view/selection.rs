@@ -7,7 +7,7 @@ use comet_layout::{
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::bx::Overflow,
 };
-use comet_paint::selection::{self, Affinity, Selection, TextPosition};
+use comet_prepaint::selection::{self, Affinity, Selection, TextPosition};
 use comet_tree::node::{NodeKey, Text};
 use kurbo::{Point, Rect};
 use parley::Affinity::{Downstream, Upstream};
@@ -23,7 +23,7 @@ pub(super) struct SelectionState {
     /// Whether a pointer drag extends the selection.
     pub selecting: bool,
     /// The node the selection must stay in: the
-    /// [selection container](comet_paint::prepaint::LayoutInputData::selection_container)
+    /// [selection container](comet_prepaint::LayoutInputData::selection_container)
     /// of the text it started in.
     pub container: Option<NodeKey>,
 }
@@ -220,7 +220,7 @@ impl View {
     /// - out of `container`, to its edge: the end of its last selectable
     ///   text when after it, the start of its first when before;
     /// - into another container inside it, one set to
-    ///   [`UserSelect::Contain`](comet_paint::style::UserSelect::Contain),
+    ///   [`UserSelect::Contain`](comet_prepaint::style::UserSelect::Contain),
     ///   past the outermost one: to the end of its last selectable text when
     ///   the selection runs forward from `from`, the start of its first when
     ///   backward. As with an editable element on the web, a container is
@@ -330,7 +330,7 @@ impl View {
     /// under the pointer: run boxes are only on the path to the text they
     /// hold. Outside of any text, the
     /// [nearest text](Self::nearest_text) holds it. The first
-    /// [`Selectable`](comet_paint::style::Selectable) other than `Auto` from
+    /// [`Selectable`](comet_prepaint::style::Selectable) other than `Auto` from
     /// the node hit up the tree decides whether it can be selected there,
     /// so an unselectable span in selectable text is not selected. Text is
     /// selectable when no node decides.

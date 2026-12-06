@@ -103,7 +103,7 @@ pub fn slider<'a>(
             }))
         }))
         .selectable(comet_geom::AutoValue::Value(
-            comet_paint::style::UserSelect::None,
+            comet_prepaint::style::UserSelect::None,
         ))
         .on_pointer_down(move |cx, _| {
             if disabled.get_untracked() {

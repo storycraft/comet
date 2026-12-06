@@ -37,7 +37,7 @@ use self::{
     state::{StateWriters, ViewState, update},
     viewport::Viewport,
 };
-use comet_paint::selection::Selection;
+use comet_prepaint::selection::Selection;
 
 use crate::{
     animation::FrameClock,

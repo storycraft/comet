@@ -15,22 +15,20 @@ use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Point, Size, Vec2};
 use parley::PositionedLayoutItem;
 
-use crate::{
+use crate::layer::{
+    PaintLayerItem, PaintLayerKey,
+    tree::{PaintLayerTree, layer_owner},
+};
+use comet_prepaint::{
+    fragment::{
+        BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,
+    },
     ink::{box_ink_reach, glyph_overhang},
-    layer::{
-        PaintLayerItem, PaintLayerKey,
-        tree::{PaintLayerTree, layer_owner},
-    },
-    prepaint::{
-        fragment::{
-            BoxRole, for_each_paint_child, paint_parent, paint_props, part_of_piece, piece_of_part,
-        },
-        tree::PrepaintTree,
-    },
     style::{
         BackdropFilter, Filter, Layer, MixBlend, Opacity, ScrollLeft, ScrollTop, Transform,
         TransformOrigin, ZIndex,
     },
+    tree::PrepaintTree,
 };
 
 /// Builds and updates a [`PaintLayerTree`] for a fragment tree, from the

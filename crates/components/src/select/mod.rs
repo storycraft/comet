@@ -3,7 +3,7 @@
 use comet_accesskit::reactivity::AxStyled;
 use comet_geom::{AutoValue, unit::*};
 use comet_layout::style::bx;
-use comet_paint::style::UserSelect;
+use comet_prepaint::style::UserSelect;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::{FlexStyled, Styled},

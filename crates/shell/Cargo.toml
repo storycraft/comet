@@ -12,6 +12,7 @@ comet-accesskit.workspace = true
 comet-content.workspace = true
 comet-layout.workspace = true
 comet-paint.workspace = true
+comet-prepaint.workspace = true
 comet-reactivity.workspace = true
 comet-tree.workspace = true
 comet-transition.workspace = true

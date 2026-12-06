@@ -18,12 +18,10 @@ use kurbo::{Affine, BezPath, Insets, Rect, Shape, Stroke, Vec2};
 use parley::PositionedLayoutItem;
 
 use super::{Bases, Sources, Transforms, local_rect, push_clip};
-use crate::{
+use comet_prepaint::{
+    FragmentData, JoinedSides, LayoutInputData,
+    fragment::{BoxRole, for_each_paint_child_on_lines, paint_props, piece_of_part},
     ink::{border_width, box_ink_reach, glyph_overhang},
-    prepaint::{
-        FragmentData, JoinedSides, LayoutInputData,
-        fragment::{BoxRole, for_each_paint_child_on_lines, paint_props, piece_of_part},
-    },
     shape::BoxShape,
     style::{self, Background, BorderFill, BoxDecorationBreak, OutlineFill, Paint},
 };
@@ -539,7 +537,7 @@ fn draw_box_fragment(
 }
 
 /// Bounds of the background, border and outline painted for a box's border
-/// box `rect`: see [`box_ink_reach`](crate::ink::box_ink_reach).
+/// box `rect`: see [`box_ink_reach`](comet_prepaint::ink::box_ink_reach).
 pub(super) fn box_bounds(
     geometry: &FragmentGeometry,
     data: Option<&LayoutInputData>,

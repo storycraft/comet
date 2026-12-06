@@ -16,11 +16,9 @@ use super::{
     Bases, CometLayerPainter, LayerPart, LayerPlacement, LayerSurfaces, Sources, Transforms,
     local_rect, push_clip,
 };
-use crate::{
-    layer::{PaintLayerKey, tree::PaintLayerTree},
-    prepaint::{fragment::BoxRole, tree::PrepaintTree},
-    selection::rects::SelectionRects,
-    shape::BoxShape,
+use crate::layer::{PaintLayerKey, tree::PaintLayerTree};
+use comet_prepaint::{
+    fragment::BoxRole, selection::rects::SelectionRects, shape::BoxShape, tree::PrepaintTree,
 };
 
 /// Paints final fragments in the order of their [`PaintLayerTree`], with the
@@ -51,12 +49,12 @@ impl CometCompositePainter {
     /// layers, with the opacity and filters of its owner's item. The layer
     /// of an inline element paints the inline part boxes of all of its
     /// pieces as its owner, and their items as its fragments. A layer with
-    /// an opacity below 1, a [`Filter`](crate::style::Filter) or a
-    /// [`MixBlend`](crate::style::MixBlend) paints into a group, blended with
+    /// an opacity below 1, a [`Filter`](comet_prepaint::style::Filter) or a
+    /// [`MixBlend`](comet_prepaint::style::MixBlend) paints into a group, blended with
     /// that opacity and blend mode and filtered in the owner's local
     /// coordinates. A transparent layer is skipped, and so is the group of a
     /// layer whose owner collapses. A
-    /// [`BackdropFilter`](crate::style::BackdropFilter) filters what is
+    /// [`BackdropFilter`](comet_prepaint::style::BackdropFilter) filters what is
     /// painted behind the owner's border box, rounded with its border radius,
     /// or behind each piece of an inline element, before the layer paints.
     ///
@@ -68,7 +66,7 @@ impl CometCompositePainter {
     /// with their inline part boxes. Items placing no box paint no
     /// background, border or outline.
     ///
-    /// A [content](crate::style::Paint::Content) background draws its
+    /// A [content](comet_prepaint::style::Paint::Content) background draws its
     /// content from `contents` over the border box, clipped to it and rounded
     /// with its border radius. A box displaying a content, with
     /// `DisplayInner::Content`, draws it over its content box, clipped to it,

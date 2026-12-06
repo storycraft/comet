@@ -11,8 +11,8 @@ use kurbo::Rect;
 use slotmap::SparseSecondaryMap;
 
 use crate::{
-    prepaint::tree::PrepaintTree,
     selection::{Selection, order::SelectedRanges, text::next_text_item},
+    tree::PrepaintTree,
 };
 
 /// The selection of one text item.
@@ -82,7 +82,7 @@ impl SelectionRects {
     /// Replace the rectangles with those of `selection` under `root`, from
     /// scratch, keeping the buffers. Each
     /// selected text item that can be
-    /// [selected](crate::prepaint::LayoutInputData::selectable) in
+    /// [selected](crate::LayoutInputData::selectable) in
     /// `prepaint` gets the rectangles parley highlights for its selected
     /// text. Without a selection, or with a collapsed one, no item has any.
     ///

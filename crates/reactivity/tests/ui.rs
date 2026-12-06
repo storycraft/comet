@@ -16,8 +16,8 @@ use comet_layout::{
     },
 };
 use comet_layout_flex::style::Gap;
-use comet_paint::style::Background;
-use comet_paint::style::Paint;
+use comet_prepaint::style::Background;
+use comet_prepaint::style::Paint;
 use comet_reactivity::{
     cx::UiCx,
     prelude::{FlexStyled, Styled},
@@ -547,7 +547,7 @@ fn position_hints_compare_flow_with_the_default_when_missing() {
 #[test]
 fn transform_changes_only_resolve_layers() {
     use comet_layout::dirty::DirtyFlags;
-    use comet_paint::style::Transform;
+    use comet_prepaint::style::Transform;
 
     let mut tree = UiTree::new();
     let node = tree.ui.create(Node::Box, ());
@@ -566,7 +566,7 @@ fn transform_changes_only_resolve_layers() {
 #[test]
 fn hints_are_symmetric() {
     use comet_layout::style::bx::Position;
-    use comet_paint::style::Transform;
+    use comet_prepaint::style::Transform;
 
     let positions = [
         Position(taffy::Position::Relative),

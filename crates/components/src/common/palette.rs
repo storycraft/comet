@@ -3,7 +3,7 @@
 //! Components only apply them to props their caller did not set on the
 //! node they were given.
 
-use comet_paint::style::Paint;
+use comet_prepaint::style::Paint;
 use peniko::Color;
 
 pub const ACCENT: Color = Color::from_rgb8(96, 125, 240);

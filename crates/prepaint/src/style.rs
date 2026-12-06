@@ -64,9 +64,9 @@ define_style_props!(
     /// How the text of the node and its descendants can be selected, or
     /// [`AutoValue::Auto`] to select as the parent does. Text is selectable
     /// at the root. Resolved into
-    /// [`LayoutInputData::selectable`](crate::prepaint::LayoutInputData::selectable)
+    /// [`LayoutInputData::selectable`](crate::LayoutInputData::selectable)
     /// and
-    /// [`LayoutInputData::selection_container`](crate::prepaint::LayoutInputData::selection_container).
+    /// [`LayoutInputData::selection_container`](crate::LayoutInputData::selection_container).
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub Selectable: AutoValue<UserSelect> = AutoValue::Auto;
 
@@ -74,7 +74,7 @@ define_style_props!(
     /// Primary color of the content of a node and its descendants, like
     /// `currentColor`: its text is drawn with it. Auto follows the parent's
     /// color, black at the root. Resolved into
-    /// [`LayoutInputData::color`](crate::prepaint::LayoutInputData::color).
+    /// [`LayoutInputData::color`](crate::LayoutInputData::color).
     #[derive(Debug, Clone, PartialEq)]
     pub Color: AutoValue<Paint> = AutoValue::Auto;
 
@@ -134,7 +134,7 @@ pub enum UserSelect {
 /// How the background, border and border radius of a box split into
 /// several fragments, such as an inline element broken across lines, are
 /// painted on each fragment. Not inherited. Resolved into
-/// [`LayoutInputData::box_decoration_break`](crate::prepaint::LayoutInputData::box_decoration_break).
+/// [`LayoutInputData::box_decoration_break`](crate::LayoutInputData::box_decoration_break).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BoxDecorationBreak {
     /// The fragments are painted as pieces of one box: the sides joining

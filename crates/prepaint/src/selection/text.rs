@@ -10,11 +10,11 @@ use comet_layout::{
 };
 
 use crate::{
-    prepaint::tree::PrepaintTree,
     selection::{
         Selection,
         order::{SelectedRange, SelectedRanges},
     },
+    tree::PrepaintTree,
 };
 
 /// The selected text under a box, as chunks in tree order, from
@@ -23,7 +23,7 @@ use crate::{
 /// The text is as laid out, after white space processing. Each chunk is
 /// the selected part of one text node, or a `"\n"` between the text of
 /// different blocks, such as paragraphs. Text that cannot be
-/// [selected](crate::prepaint::LayoutInputData::selectable), or was not
+/// [selected](crate::LayoutInputData::selectable), or was not
 /// resolved, and inline boxes without text, such as images, are left out.
 /// Empty if the selection is collapsed or an end is not laid out.
 pub struct SelectedText<'a> {

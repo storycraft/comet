@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 comet = { workspace = true }
 comet-geom = { workspace = true }
-comet-paint = { workspace = true }
+comet-prepaint = { workspace = true }
 comet-shell = { workspace = true }
 comet-tree = { workspace = true }
 

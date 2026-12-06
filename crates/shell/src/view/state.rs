@@ -9,7 +9,7 @@ use reactive_graph::{
     traits::{GetUntracked, Set},
 };
 
-use comet_paint::selection::Selection;
+use comet_prepaint::selection::Selection;
 
 use crate::cursor::CursorIcon;
 

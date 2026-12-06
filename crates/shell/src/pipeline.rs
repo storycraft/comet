@@ -18,8 +18,12 @@ use comet_paint::{
     hit::PaintHitTester,
     layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
     painter::{CometCompositePainter, LayerPart, LayerSurfaces, layer_contents_bounds},
-    prepaint::{builder::PrepaintTreeBuilder, fragment::BoxRole, tree::PrepaintTree},
+};
+use comet_prepaint::{
+    builder::PrepaintTreeBuilder,
+    fragment::BoxRole,
     selection::{Selection, rects::SelectionRects},
+    tree::PrepaintTree,
 };
 use comet_reactivity::{prop::PropHint, tree::UiTree};
 use comet_tree::{node::NodeKey, ui::Ui};

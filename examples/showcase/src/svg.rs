@@ -1,7 +1,7 @@
 use comet::prelude::*;
 use comet_content::style::ObjectFit;
 use comet_content_svg::{SvgContent, usvg};
-use comet_paint::style::Paint;
+use comet_prepaint::style::Paint;
 use peniko::Color;
 
 use super::{

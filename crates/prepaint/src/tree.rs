@@ -10,10 +10,7 @@ use comet_layout::{
 use kurbo::{Point, Shape};
 use slotmap::{SecondaryMap, SparseSecondaryMap};
 
-use crate::{
-    prepaint::{FragmentData, LayoutInputData},
-    style::BoxDecorationBreak,
-};
+use crate::{FragmentData, LayoutInputData, style::BoxDecorationBreak};
 
 /// Paint data of the box fragments of a fragment tree, such as their
 /// transforms relative to their parents, and of the layout input items they

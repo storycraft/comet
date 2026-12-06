@@ -1,0 +1,23 @@
+[package]
+name = "comet-prepaint"
+description = "Paint data, paint styles and text selection resolved before painting"
+version = { workspace = true }
+edition = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[dependencies]
+bon = { workspace = true }
+comet-geom = { workspace = true }
+comet-content = { workspace = true }
+comet-tree = { workspace = true }
+comet-layout = { workspace = true }
+
+parley = { workspace = true }
+peniko = { workspace = true }
+kurbo = { workspace = true }
+anyrender = { workspace = true }
+slotmap = { workspace = true }
+
+taffy = { workspace = true }
+derive_more = { version = "2.1.1", features = ["from"] }

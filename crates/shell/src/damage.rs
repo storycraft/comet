@@ -14,10 +14,8 @@ use comet_layout::{
     fragment::{BoxFragmentKey, tree::FragmentTree},
     input::{LayoutInputKey, tree::LayoutInputTree},
 };
-use comet_paint::{
-    layer::{PaintLayerKey, tree::PaintLayerTree},
-    selection::rects::SelectionRects,
-};
+use comet_paint::layer::{PaintLayerKey, tree::PaintLayerTree};
+use comet_prepaint::selection::rects::SelectionRects;
 use slotmap::SecondaryMap;
 
 /// A layer as the last update saw it.

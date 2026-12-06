@@ -7,14 +7,17 @@ use comet_layout::{
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_paint::style;
-use comet_paint::style::Paint;
 use comet_paint::{
     layer::{builder::PaintLayerBuilder, tree::PaintLayerTree},
     painter::CometCompositePainter,
-    prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree},
+};
+use comet_prepaint::style;
+use comet_prepaint::style::Paint;
+use comet_prepaint::{
+    builder::PrepaintTreeBuilder,
     selection::rects::SelectionRects,
     style::{AntiAliasing, Background, BorderFill, BorderRadius},
+    tree::PrepaintTree,
 };
 use comet_tree::{
     node::{Node, NodeKey, Text},

@@ -3,7 +3,7 @@
 //! A [`PrepaintTree`](tree::PrepaintTree) holds the [`FragmentData`] of every
 //! box fragment, such as its border radius, and the [`LayoutInputData`] of
 //! every layout input item, text items included. Transforms and scroll
-//! offsets are resolved into the [paint layers](crate::layer) instead, which
+//! offsets are resolved into the paint layers instead, which
 //! do not read pre-paint data. Inline items placing no box, such as lines and
 //! glyph runs, have no data: they paint at their location in the box owning
 //! them.
@@ -19,6 +19,11 @@
 
 pub mod builder;
 pub mod fragment;
+pub mod ink;
+pub mod prelude;
+pub mod selection;
+pub mod shape;
+pub mod style;
 pub mod tree;
 
 use anyrender::NonUniformRoundedRectRadii;

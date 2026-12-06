@@ -9,19 +9,22 @@ use comet_layout::{
     style::{LayoutConstraint, bx},
 };
 use comet_paint::hit::{HitTestResult, PaintHitTester};
-use comet_paint::style;
-use comet_paint::style::BorderRadius;
-use comet_paint::style::Paint;
-use comet_paint::style::ScrollTop;
 use comet_paint::{
     layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree},
     painter::CometCompositePainter,
-    prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree},
+};
+use comet_prepaint::style;
+use comet_prepaint::style::BorderRadius;
+use comet_prepaint::style::Paint;
+use comet_prepaint::style::ScrollTop;
+use comet_prepaint::{
+    builder::PrepaintTreeBuilder,
     selection::rects::SelectionRects,
     style::{
         BackdropFilter, Background, Filter, Layer, MixBlend, Opacity, OutlineOffset, OutlineWidth,
         Transform, TransformOrigin, ZIndex,
     },
+    tree::PrepaintTree,
 };
 use comet_tree::{
     node::{Node, NodeKey, Text},

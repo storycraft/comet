@@ -2,7 +2,7 @@
 
 use comet_layout::fragment::FragmentGeometry;
 
-use crate::prepaint::LayoutInputData;
+use crate::LayoutInputData;
 
 /// How far the background, border and outline of a box, with its item's
 /// `data`, paint past its border box: the border is stroked outside the

@@ -27,14 +27,12 @@ use comet_layout::{
 use comet_tree::ui::Ui;
 use kurbo::{Affine, Point, Rect, Vec2};
 
-use crate::{
-    layer::{
-        PaintLayerKey,
-        tree::{PaintLayerTree, layer_owner},
-    },
-    prepaint::{fragment::BoxRole, tree::PrepaintTree},
-    selection::rects::SelectionRects,
-    shape::BoxShape,
+use crate::layer::{
+    PaintLayerKey,
+    tree::{PaintLayerTree, layer_owner},
+};
+use comet_prepaint::{
+    fragment::BoxRole, selection::rects::SelectionRects, shape::BoxShape, tree::PrepaintTree,
 };
 
 /// Which part of a layer's contents a surface holds.

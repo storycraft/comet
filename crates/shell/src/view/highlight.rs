@@ -1,7 +1,7 @@
 //! Geometry of the text selection, which the painter fills behind the
 //! selected glyphs.
 
-use comet_paint::selection::order::{LayoutEnd, SelectedRanges};
+use comet_prepaint::selection::order::{LayoutEnd, SelectedRanges};
 use kurbo::{Affine, Rect};
 use parley::Cursor;
 

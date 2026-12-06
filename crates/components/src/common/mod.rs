@@ -5,7 +5,7 @@ use std::{fmt, rc::Rc, time::Duration};
 
 use comet_accesskit::reactivity::AxStyled;
 use comet_geom::{AutoValue, unit::px};
-use comet_paint::style::{Paint, UserSelect};
+use comet_prepaint::style::{Paint, UserSelect};
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     region::Region,
