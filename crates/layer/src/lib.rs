@@ -2,7 +2,7 @@
 //!
 //! A [`PaintLayerTree`](tree::PaintLayerTree) groups the fragments under a
 //! root box into layers, like stacking contexts in CSS. Fragments are walked
-//! in the paint order tree of [`prepaint::fragment`](comet_prepaint::fragment):
+//! in the paint order tree of [`comet_prepaint::fragment`]:
 //! boxes hold their child boxes or the items of their inline layouts, and
 //! pieces of inline elements hold the items of their subtrees.
 //!
@@ -26,6 +26,12 @@
 //! Its descendants, child layers included, paint moved against the scroll
 //! offset of its owner, also resolved into the layer: only layer owners
 //! scroll.
+//!
+//! Layers are resolved from the [`style`] props of their owners' items.
+//! Building them reads the pre-paint data of their fragments only to bound
+//! what they paint, into each layer's
+//! [ink margin](PaintLayerItem::ink_margin). [`hit`] tests points against
+//! the fragments of the layers, in the order they paint in.
 
 pub mod builder;
 pub mod hit;

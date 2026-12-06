@@ -13,8 +13,7 @@ use slotmap::{SecondaryMap, SparseSecondaryMap};
 use crate::{FragmentData, LayoutInputData, style::BoxDecorationBreak};
 
 /// Paint data of the box fragments of a fragment tree, such as their
-/// transforms relative to their parents, and of the layout input items they
-/// were built from.
+/// border radii, and of the layout input items they were built from.
 ///
 /// Filled by a [`PrepaintTreeBuilder`](super::builder::PrepaintTreeBuilder),
 /// which resolves the boxes of the layout input items marked

@@ -1,6 +1,6 @@
 [package]
 name = "comet-layer"
-description = "Paint layers and hit testing of fragment trees"
+description = "Paint layers, layer styles and hit testing of fragment trees"
 version = { workspace = true }
 edition = { workspace = true }
 authors = { workspace = true }

@@ -1,12 +1,17 @@
-//! Paint data resolved for a fragment tree before painting.
+//! Paint data resolved for a fragment tree before its paint layers are built
+//! and painted.
 //!
 //! A [`PrepaintTree`](tree::PrepaintTree) holds the [`FragmentData`] of every
 //! box fragment, such as its border radius, and the [`LayoutInputData`] of
-//! every layout input item, text items included. Transforms and scroll
-//! offsets are resolved into the paint layers instead, which
-//! do not read pre-paint data. Inline items placing no box, such as lines and
-//! glyph runs, have no data: they paint at their location in the box owning
-//! them.
+//! every layout input item, text items included. Inline items placing no box,
+//! such as lines and glyph runs, have no data: they paint at their location
+//! in the box owning them.
+//!
+//! Layer styles, such as transforms, opacities and scroll offsets, are not
+//! resolved here: `comet-layer` resolves them into the paint layers. Building
+//! the layers reads pre-paint data only to bound what fragments paint, with
+//! the [`ink`] extents of their outlines, and hit testing follows the box
+//! shapes resolved here, see [`PrepaintTree::hit_local`](tree::PrepaintTree::hit_local).
 //!
 //! Box data only depends on the box and its item's props, so a box is
 //! resolved again on its own. Item data also inherits from the parent item,
@@ -16,6 +21,15 @@
 //! [`DirtyFlags::PRE_PAINT`] with
 //! [`DirtyMap::mark`](comet_layout::dirty::DirtyMap::mark)
 //! and resolve from the root.
+//!
+//! The crate also holds what the later steps share:
+//!
+//! - [`style`]: the paint styles of boxes and text, read here and by the
+//!   painter.
+//! - [`fragment`]: the paint order of the fragments of a fragment tree.
+//! - [`ink`]: how far fragments paint past their layout boxes.
+//! - [`shape`]: the shapes rounded boxes are painted and hit with.
+//! - [`selection`]: text selection, and the rectangles painted behind it.
 
 pub mod builder;
 pub mod fragment;

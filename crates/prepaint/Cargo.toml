@@ -1,6 +1,6 @@
 [package]
 name = "comet-prepaint"
-description = "Paint data, paint styles and text selection resolved before painting"
+description = "Pre-paint data, paint styles and text selection of fragment trees"
 version = { workspace = true }
 edition = { workspace = true }
 authors = { workspace = true }
