@@ -7,6 +7,9 @@
 //! drawn again only when the layer changes, and the window only composites
 //! them.
 //!
+//! Input methods are enabled, with their candidate windows placed at the
+//! caret at the extent of the selection.
+//!
 //! While an assistive technology is active, the window exposes an
 //! accessibility tree mirroring the layout through `accesskit_winit`.
 
@@ -31,6 +34,7 @@ use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 use ui_events_winit::{WindowEventReducer, WindowEventTranslation};
 use winit::{
     application::ApplicationHandler,
+    dpi::{LogicalPosition, LogicalSize},
     event::WindowEvent,
     event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     window::{Window as WinitWindow, WindowAttributes, WindowId},
@@ -67,6 +71,7 @@ pub fn run<R>(
         reducer: WindowEventReducer::default(),
         win: None,
         cursor: None,
+        ime: None,
         redraw: None,
         renderer: VelloGpuWindowRenderer::new(),
         layers: LayerCompositor::default(),
@@ -85,6 +90,9 @@ struct App {
     win: Option<Arc<WinitWindow>>,
     /// Shows the window's cursor signal over `win`, while it exists.
     cursor: Option<RenderEffect<()>>,
+    /// Places the input method's candidate window over `win` at the caret
+    /// at the extent of the selection, while it exists.
+    ime: Option<RenderEffect<()>>,
     /// Asks `win` for a frame whenever the window's redraw trigger is
     /// notified, while it exists.
     redraw: Option<RenderEffect<()>>,
@@ -107,6 +115,7 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
             self.proxy.clone(),
         ));
         win.set_visible(visible);
+        win.set_ime_allowed(true);
         let size = win.inner_size();
         self.window.resize(size, win.scale_factor());
 
@@ -121,6 +130,18 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
         self.cursor = Some(RenderEffect::new({
             let (win, cursor) = (win.clone(), self.window.state().cursor);
             move |_| cursor::set_cursor(&win, cursor.get())
+        }));
+        self.ime = Some(RenderEffect::new({
+            let (win, positions) = (win.clone(), self.window.state().selection_positions);
+            move |_| {
+                if let Some(positions) = positions.get() {
+                    let caret = positions.extent;
+                    win.set_ime_cursor_area(
+                        LogicalPosition::new(caret.x0, caret.y0),
+                        LogicalSize::new(caret.width(), caret.height()),
+                    );
+                }
+            }
         }));
         // Runs once now, drawing the first frame.
         self.redraw = Some(RenderEffect::new({
@@ -140,6 +161,7 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
         self.adapter = None;
         self.window.set_accessibility(false);
         self.cursor = None;
+        self.ime = None;
         self.redraw = None;
         self.win.take();
     }
