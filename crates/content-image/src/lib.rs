@@ -9,7 +9,7 @@ use kurbo::{Affine, Rect};
 use peniko::{Extend, Fill, ImageBrush, ImageData};
 
 use comet_content::{Content, DrawInput, MeasureInput, fit_transform, style::ObjectStyle};
-use comet_layout::style::bx::AspectRatio;
+use comet_prelayout::style::bx::AspectRatio;
 use comet_tree::ui::Props;
 
 use crate::style::{ImageExtend, ImageRendering};

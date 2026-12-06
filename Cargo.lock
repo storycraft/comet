@@ -786,7 +786,7 @@ dependencies = [
  "comet-content-svg",
  "comet-geom",
  "comet-layer",
- "comet-layout",
+ "comet-prelayout",
  "comet-prepaint",
  "comet-reactivity",
  "comet-shell",
@@ -820,7 +820,7 @@ dependencies = [
  "anyrender",
  "comet-content",
  "comet-geom",
- "comet-layout",
+ "comet-prelayout",
  "comet-reactivity",
  "comet-tree",
  "kurbo",
@@ -837,7 +837,7 @@ dependencies = [
  "anyrender_svg",
  "comet-content",
  "comet-geom",
- "comet-layout",
+ "comet-prelayout",
  "comet-tree",
  "kurbo",
  "taffy",
@@ -879,6 +879,7 @@ dependencies = [
  "bon",
  "comet-content",
  "comet-geom",
+ "comet-prelayout",
  "comet-slotmap-tree",
  "comet-tree",
  "derive_more",
@@ -916,6 +917,23 @@ dependencies = [
  "kurbo",
  "parley",
  "peniko",
+ "taffy",
+]
+
+[[package]]
+name = "comet-prelayout"
+version = "0.1.0"
+dependencies = [
+ "bitflags 2.13.2",
+ "bon",
+ "comet-content",
+ "comet-geom",
+ "comet-slotmap-tree",
+ "comet-tree",
+ "kurbo",
+ "parley",
+ "rustc-hash 2.1.3",
+ "slotmap",
  "taffy",
 ]
 

@@ -1,4 +1,4 @@
-pub mod bx;
+pub use comet_prelayout::style::bx;
 
 use comet_geom::{Size, UnitResolveContext};
 

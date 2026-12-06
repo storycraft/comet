@@ -8,7 +8,7 @@ use anyrender::Scene;
 use kurbo::Affine;
 
 use comet_content::{Content, DrawInput, MeasureInput, fit_transform, style::ObjectStyle};
-use comet_layout::style::bx::AspectRatio;
+use comet_prelayout::style::bx::AspectRatio;
 use comet_tree::ui::Props;
 
 /// A parsed SVG, sized and placed in its box by the

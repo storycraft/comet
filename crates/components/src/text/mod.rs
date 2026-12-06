@@ -6,7 +6,7 @@
 
 use comet_accesskit::reactivity::AxStyled;
 use comet_geom::{AutoValue, unit::*};
-use comet_layout::style::bx;
+use comet_prelayout::style::bx;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::Styled,

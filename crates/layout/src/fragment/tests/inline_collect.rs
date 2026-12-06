@@ -86,7 +86,9 @@ impl Fixture {
         for key in keys {
             let mut style = (*self.tree.items[key].text_style).clone();
             style.span.white_space_collapse = mode;
-            self.tree.set_text_style(key, Arc::new(style));
+            // Only the white space changes, which keeps the viewport
+            // dependents counted by the tree.
+            self.tree.items[key].text_style = Arc::new(style);
         }
 
         self.build_run(None);

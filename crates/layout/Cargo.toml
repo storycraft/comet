@@ -12,6 +12,7 @@ comet-geom = { workspace = true }
 bitflags = { workspace = true }
 comet-slotmap-tree = { workspace = true }
 comet-content = { workspace = true }
+comet-prelayout = { workspace = true }
 comet-tree = { workspace = true }
 derive_more = { version = "2.1.1", features = ["full"] }
 

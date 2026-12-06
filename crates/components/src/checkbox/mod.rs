@@ -4,7 +4,7 @@ use comet_accesskit::reactivity::AxStyled;
 use comet_content::style::ObjectFit;
 use comet_content_svg::{SvgContent, usvg};
 use comet_geom::unit::*;
-use comet_layout::style::bx;
+use comet_prelayout::style::bx;
 use comet_reactivity::{
     cx::{NodeBuild, UiCx},
     style::{FlexStyled, Styled},

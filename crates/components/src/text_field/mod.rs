@@ -10,7 +10,7 @@ use comet_accesskit::reactivity::AxStyled;
 use std::rc::Rc;
 
 use comet_geom::{AutoValue, Point, unit::*};
-use comet_layout::style::bx;
+use comet_prelayout::style::bx;
 use comet_prepaint::{
     selection::{Affinity, Selection, TextPosition},
     style::UserSelect,

@@ -4,7 +4,7 @@ use comet_content::ContentId;
 use std::sync::Arc;
 
 use comet_geom::{Size, StyleUnit};
-use comet_layout::{
+use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{
         ChildLayout, LayoutInputKey, LayoutInputKind, builder::LayoutInputTreeBuilder,
