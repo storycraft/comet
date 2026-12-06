@@ -10,12 +10,12 @@
 //! it, so changing them leaves its contents as they are.
 
 use comet_layer::{PaintLayerKey, tree::PaintLayerTree};
-use comet_layout::fragment::{BoxFragmentKey, tree::FragmentTree};
+use comet_layout::fragment::{BoxFragmentKey, FragmentRef, tree::FragmentTree};
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, tree::LayoutInputTree},
 };
-use comet_prepaint::selection::rects::SelectionRects;
+use comet_prepaint::selection::{caret::Caret, rects::SelectionRects};
 use slotmap::SecondaryMap;
 
 /// A layer as the last update saw it.
@@ -46,6 +46,8 @@ pub(crate) struct DamageSources<'a> {
     pub layers: &'a PaintLayerTree,
     /// Selection rects of the previous layout and of this one.
     pub selection: (&'a SelectionRects, &'a SelectionRects),
+    /// Carets of the previous layout and of this one.
+    pub caret: (&'a Caret, &'a Caret),
     pub root: LayoutInputKey,
     pub root_layer: PaintLayerKey,
     /// The viewport or the scale factor changed: every layer changed.
@@ -89,6 +91,14 @@ impl LayerDamage {
             }
         }
 
+        // The caret paints over the inline layout of its owner.
+        let (previous, current) = sources.caret;
+        if previous != current {
+            for caret in [previous.get(), current.get()].into_iter().flatten() {
+                self.mark_box(&sources, caret.owner);
+            }
+        }
+
         self.compare_layers(&sources);
     }
 
@@ -124,6 +134,21 @@ impl LayerDamage {
             if let Some(layer) = layers.enclosing(fragments, fragment) {
                 self.layers.insert(layer, ());
             }
+        }
+    }
+
+    /// Mark the layer the box `key` paints in. Boxes no longer laid out
+    /// are left out.
+    fn mark_box(&mut self, sources: &DamageSources<'_>, key: BoxFragmentKey) {
+        if sources.fragments.get(key).is_none() {
+            return;
+        }
+
+        if let Some(layer) = sources
+            .layers
+            .enclosing(sources.fragments, FragmentRef::Box(key))
+        {
+            self.layers.insert(layer, ());
         }
     }
 

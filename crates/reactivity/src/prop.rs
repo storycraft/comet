@@ -225,6 +225,8 @@ reactive_props!(PRE_PAINT =>
     paint::Color,
     paint::SelectionColor,
     paint::SelectionFill,
+    paint::CaretVisibility,
+    paint::CaretColor,
     paint::BorderRadius,
     paint::OutlineWidth,
     paint::OutlineOffset,

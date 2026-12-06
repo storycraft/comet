@@ -7,7 +7,7 @@ use comet_prelayout::{
     input::{LayoutInputKey, tree::LayoutInputTree},
     style::bx::Overflow,
 };
-use comet_prepaint::selection::{self, Affinity, Selection, TextPosition};
+use comet_prepaint::selection::{self, Affinity, Selection, TextPosition, caret::caret_rect};
 use comet_tree::node::{NodeKey, Text};
 use kurbo::{Point, Rect};
 use parley::Affinity::{Downstream, Upstream};
@@ -26,6 +26,9 @@ pub(super) struct SelectionState {
     /// [selection container](comet_prepaint::LayoutInputData::selection_container)
     /// of the text it started in.
     pub container: Option<NodeKey>,
+    /// Whether the caret is scrolled into view after the next layout, as
+    /// asked with [`ViewState::reveal_caret`](super::ViewState::reveal_caret).
+    pub reveal_caret: bool,
 }
 
 impl View {
@@ -170,30 +173,41 @@ impl View {
             .and_then(|extent| self.contain(extent, self.selection.container, current.anchor))
         {
             self.set_selection(Some(Selection::new(current.anchor, extent)));
-            self.reveal_extent();
+            self.reveal_extent(false);
         }
     }
 
     /// Scroll the scroll containers holding the extent of the selection so
     /// that its caret is visible, such as while dragging past the edge of
     /// a scrolled box: the extent then lands in text scrolled out of view,
-    /// nearest to the pointer. Positions not laid out are left alone.
-    fn reveal_extent(&mut self) {
+    /// nearest to the pointer. With `keep_clear`, the caret is kept clear
+    /// of the padding of the box holding its text, inside its content box.
+    /// Positions not laid out are left alone.
+    pub(super) fn reveal_extent(&mut self, keep_clear: bool) {
         let Some(extent) = self.selection.current.map(|selection| selection.extent) else {
             return;
         };
-        let Some((owner, index)) = self.layout_position(extent) else {
-            return;
-        };
-        // The caret, in the scrolled contents of its owner.
-        let Some(caret) = self.with_inline_layout(owner, |inline| {
-            let caret =
-                parley::Cursor::from_byte_index(&inline.layout, index, extent.affinity.into())
-                    .geometry(&inline.layout, 1.0);
-            Rect::new(caret.x0, caret.y0, caret.x1, caret.y1) + inline.origin()
+        let trees = &self.pipeline.trees;
+        let Some((owner, caret)) = ({
+            let tree = self.ui.tree().borrow();
+            caret_rect(&tree.ui, &trees.inputs, &trees.fragments, extent)
         }) else {
             return;
         };
+        // The caret, in the scrolled contents of its owner.
+        let Some(mut caret) = self.with_inline_layout(owner, |inline| caret + inline.origin())
+        else {
+            return;
+        };
+        if keep_clear && let Some(fragment) = trees.fragments.get(owner) {
+            let padding = &fragment.layout.geometry.padding;
+            caret = Rect::new(
+                caret.x0 - padding.left_top.x,
+                caret.y0 - padding.left_top.y,
+                caret.x1 + padding.right_bottom.x,
+                caret.y1 + padding.right_bottom.y,
+            );
+        }
 
         let scrolls = {
             let tree = self.ui.tree().borrow();

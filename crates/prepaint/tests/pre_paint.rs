@@ -15,11 +15,16 @@ use comet_prelayout::{
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx,
 };
-use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
+use comet_prepaint::selection::{
+    Affinity, Selection, TextPosition,
+    caret::{CARET_WIDTH, Caret},
+    rects::SelectionRects,
+};
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;
 use comet_prepaint::style::{
-    BoxDecorationBreak, Selectable, SelectionColor, SelectionFill, UserSelect,
+    BoxDecorationBreak, CaretColor, CaretVisibility, Selectable, SelectionColor, SelectionFill,
+    UserSelect,
 };
 use comet_prepaint::{
     DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
@@ -1552,4 +1557,204 @@ fn circular_radii(
         bottom_right: corner(bottom_right),
         bottom_left: corner(bottom_left),
     }
+}
+
+/// The caret of `selection` under the root of `f`.
+fn caret(f: &Fixture, ui: &Ui, selection: Option<Selection>) -> Caret {
+    let mut caret = Caret::new();
+    caret
+        .prepare()
+        .ui(ui)
+        .inputs(&f.inputs)
+        .fragments(&f.fragments)
+        .prepaint(&f.prepaint)
+        .root(f.root.unwrap())
+        .maybe_selection(selection)
+        .build();
+
+    caret
+}
+
+/// A collapsed selection at `index` of `node`.
+fn at(node: NodeKey, index: usize, affinity: Affinity) -> Option<Selection> {
+    Some(Selection::collapsed(TextPosition::new(
+        node, index, affinity,
+    )))
+}
+
+#[test]
+fn caret_styles_inherit_from_the_parent() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (style::Color(AutoValue::Value(Paint::Solid(BLUE))),),
+    );
+    let field = ui.create(Node::Box, (CaretVisibility(true),));
+    ui.append(root, field);
+    let plain = text(&mut ui, field, "plain");
+    let span = ui.create(
+        Node::Box,
+        (
+            bx::DisplayOuter::Inline,
+            style::Color(AutoValue::Value(Paint::Solid(GREEN))),
+        ),
+    );
+    ui.append(field, span);
+    let colored = text(&mut ui, span, "colored");
+
+    let mut f = Fixture::default();
+    let fragment_root = f.build(&ui, root);
+
+    // No caret, in the text color, at the root.
+    assert!(!f.data(root).caret_visible);
+    assert_eq!(f.data(root).caret_color, None);
+    assert_eq!(f.data(root).caret_paint(), BLUE);
+
+    // Without a caret color, each item follows its own text color.
+    assert!(f.data(plain).caret_visible);
+    assert!(f.prepaint.is_caret_visible(f.item(colored)));
+    assert_eq!(f.data(plain).caret_paint(), BLUE);
+    assert_eq!(f.data(colored).caret_paint(), GREEN);
+
+    // A caret color reaches every item below it.
+    ui.set_props(field, (CaretColor(RED),));
+    f.mark(field);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    assert_eq!(f.data(plain).caret_color, Some(RED));
+    assert_eq!(f.data(colored).caret_paint(), RED);
+
+    // Turned off below the field.
+    ui.set_props(span, (CaretVisibility(false),));
+    f.mark(span);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    assert!(f.data(plain).caret_visible);
+    assert!(!f.data(colored).caret_visible);
+
+    // Back to unset, the subtree inherits the root's again.
+    ui.remove_prop::<CaretVisibility>(field);
+    ui.remove_prop::<CaretColor>(field);
+    f.mark(field);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    assert!(!f.data(plain).caret_visible);
+    assert_eq!(f.data(plain).caret_color, None);
+    assert_eq!(f.data(plain).caret_paint(), BLUE);
+}
+
+#[test]
+fn caret_sits_at_the_extent_of_a_collapsed_selection() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (CaretVisibility(true),));
+    let first = text(&mut ui, root, "hello ");
+    let second = text(&mut ui, root, "world");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let owner = f.box_of(root);
+
+    let start = *caret(&f, &ui, at(first, 0, Affinity::Downstream))
+        .get()
+        .unwrap();
+    assert_eq!(start.item, f.item(first));
+    assert_eq!(start.owner, owner);
+    assert_eq!(start.rect.x0, 0.0);
+    assert!((start.rect.width() - CARET_WIDTH).abs() < 1e-6);
+    assert!(start.rect.height() > 0.0);
+
+    // Further along the line, in the second text node.
+    let later = *caret(&f, &ui, at(second, 2, Affinity::Downstream))
+        .get()
+        .unwrap();
+    assert_eq!(later.item, f.item(second));
+    assert!(later.rect.x0 > start.rect.x0);
+    assert_eq!(later.rect.y0, start.rect.y0);
+
+    // A range, or no selection, has no caret.
+    assert!(
+        caret(&f, &ui, Some(selection((first, 0), (first, 3))))
+            .get()
+            .is_none()
+    );
+    assert!(caret(&f, &ui, None).get().is_none());
+}
+
+#[test]
+fn caret_needs_selectable_text_showing_a_caret() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let value = text(&mut ui, root, "text");
+
+    let mut f = Fixture::default();
+    let fragment_root = f.build(&ui, root);
+    assert!(
+        caret(&f, &ui, at(value, 1, Affinity::Downstream))
+            .get()
+            .is_none()
+    );
+
+    ui.set_props(root, (CaretVisibility(true),));
+    f.mark(root);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    assert!(
+        caret(&f, &ui, at(value, 1, Affinity::Downstream))
+            .get()
+            .is_some()
+    );
+
+    ui.set_props(root, (Selectable(AutoValue::Value(UserSelect::None)),));
+    f.mark(root);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    assert!(
+        caret(&f, &ui, at(value, 1, Affinity::Downstream))
+            .get()
+            .is_none()
+    );
+}
+
+#[test]
+fn caret_in_empty_text_takes_the_line() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (CaretVisibility(true),));
+    let empty = text(&mut ui, root, "");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+
+    let caret = *caret(&f, &ui, at(empty, 0, Affinity::Downstream))
+        .get()
+        .expect("a caret in empty text");
+    assert_eq!(caret.item, f.item(empty));
+    assert_eq!(caret.rect.x0, 0.0);
+    assert!(caret.rect.height() > 0.0);
+}
+
+#[test]
+fn caret_follows_affinity_at_a_soft_line_break() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (CaretVisibility(true), fixed(40.0, 200.0)));
+    let value = text(&mut ui, root, "aaaa bbbb cccc dddd");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let lines = f
+        .fragments
+        .inline_layout(f.box_of(root))
+        .unwrap()
+        .layout
+        .len();
+    assert!(lines > 1, "the text wraps");
+
+    // The first break follows the first word and its space.
+    let upstream = *caret(&f, &ui, at(value, 5, Affinity::Upstream))
+        .get()
+        .unwrap();
+    let downstream = *caret(&f, &ui, at(value, 5, Affinity::Downstream))
+        .get()
+        .unwrap();
+    assert!(upstream.rect.y0 < downstream.rect.y0);
+    assert!(upstream.rect.x0 > downstream.rect.x0);
 }

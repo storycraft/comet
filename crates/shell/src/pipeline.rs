@@ -25,7 +25,7 @@ use comet_prelayout::{
 use comet_prepaint::{
     builder::PrepaintTreeBuilder,
     fragment::BoxRole,
-    selection::{Selection, rects::SelectionRects},
+    selection::{Selection, caret::Caret, rects::SelectionRects},
     tree::PrepaintTree,
 };
 use comet_reactivity::{prop::PropHint, tree::UiTree};
@@ -48,6 +48,8 @@ pub struct UiTrees {
     pub prepaint: PrepaintTree,
     /// Rectangles behind the selected text, built with every layout.
     pub selection: SelectionRects,
+    /// The caret at a collapsed selection, built with every layout.
+    pub caret: Caret,
     pub layers: PaintLayerTree,
     /// Accessibility nodes, built while accessibility is active.
     pub ax: AxTree,
@@ -333,6 +335,7 @@ impl Pipeline {
             fragments,
             prepaint,
             selection,
+            caret,
             layers,
             ..
         } = &mut self.trees;
@@ -404,8 +407,18 @@ impl Pipeline {
         // every layout. The previous ones find the text whose selection
         // changed.
         let previous_selection = selection.clone();
+        let previous_caret = caret.clone();
         if resolved.is_some() {
             selection
+                .prepare()
+                .ui(ui)
+                .inputs(inputs)
+                .fragments(fragments)
+                .prepaint(prepaint)
+                .root(fragment_root)
+                .maybe_selection(self.selection)
+                .build();
+            caret
                 .prepare()
                 .ui(ui)
                 .inputs(inputs)
@@ -451,6 +464,7 @@ impl Pipeline {
             fragments,
             layers,
             selection: (&previous_selection, selection),
+            caret: (&previous_caret, caret),
             root: input_root,
             root_layer: layer_root,
             viewport_changed: previous_viewport != Some(viewport)
@@ -486,6 +500,7 @@ impl Pipeline {
             &trees.fragments,
             &trees.prepaint,
             &trees.selection,
+            &trees.caret,
             contents,
             &trees.layers,
             layer_root,
@@ -592,6 +607,7 @@ impl PaintFrame<'_> {
             &trees.fragments,
             &trees.prepaint,
             &trees.selection,
+            &trees.caret,
             self.contents,
             &trees.layers,
             self.layer_root,
@@ -622,6 +638,7 @@ impl PaintFrame<'_> {
             &trees.fragments,
             &trees.prepaint,
             &trees.selection,
+            &trees.caret,
             self.contents,
             &trees.layers,
             layer,

@@ -179,6 +179,51 @@ fn text_field_scrolls_to_the_caret() {
 }
 
 #[test]
+fn text_field_draws_a_native_caret_while_focused() {
+    let (mut window, node) = focused(|cx| {
+        let node = text_field(cx).build(|node| node);
+        (node, node)
+    });
+    let caret = |window: &View| window.pipeline().trees.caret.get().copied();
+    let field_height = |window: &View| {
+        let trees = &window.pipeline().trees;
+        let key = trees.box_fragment(node).expect("the field has a box");
+        trees
+            .fragments
+            .get(key)
+            .unwrap()
+            .layout
+            .geometry
+            .size
+            .height
+    };
+
+    // Empty, the field keeps a line, and the caret sits at its start.
+    window.layout();
+    let empty = caret(&window).expect("a caret in the empty field");
+    assert_eq!(
+        empty.owner,
+        window.pipeline().trees.box_fragment(node).unwrap()
+    );
+    assert!(empty.rect.height() > 0.0);
+    let height = field_height(&window);
+    assert!(height > 16.0, "{height}");
+
+    // It follows what is typed, on the same line.
+    typed(&mut window, "abc");
+    window.layout();
+    let typed = caret(&window).expect("a caret after typing");
+    assert!(typed.rect.x0 > empty.rect.x0);
+    assert_eq!(field_height(&window), height);
+
+    // Not drawn once the field loses the focus.
+    window.state().focused_node.set(None);
+    window.poll();
+    window.layout();
+    assert!(caret(&window).is_none());
+}
+
+#[test]
 fn checkbox_toggles_with_space() {
     let (mut window, checked) = focused(|cx| {
         let checked = RwSignal::new(false);

@@ -44,6 +44,12 @@ pub struct ViewState {
     /// scroll containers holding it as little as possible. Taken by the
     /// window on the next [`View::poll`](super::View::poll).
     pub reveal: RwSignal<Option<NodeKey>>,
+    /// Set to scroll the caret at the extent of the
+    /// [selection](Self::selection) into view after the next layout, kept
+    /// clear of the padding of the box holding its text, scrolling the
+    /// scroll containers holding it as little as possible. Taken by the
+    /// window on the next [`View::poll`](super::View::poll).
+    pub reveal_caret: RwSignal<bool>,
 }
 
 /// The writing ends of the read-only signals of [`ViewState`], kept by
@@ -82,6 +88,7 @@ impl ViewState {
                 focused_node: RwSignal::new(None),
                 selection: RwSignal::new(None),
                 reveal: RwSignal::new(None),
+                reveal_caret: RwSignal::new(false),
             },
             StateWriters {
                 size: set_size,

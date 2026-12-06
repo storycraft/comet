@@ -1,10 +1,11 @@
 //! Text fields.
 //!
-//! A field shows its text in two text nodes split at the caret, with the
-//! caret, a thin box, between them, so the caret follows the text without
-//! measuring it. Pointer selection is the window's: a press in the field
-//! selects in one of its text nodes, which the field turns into its caret,
-//! and a drag selects a range the next edit replaces.
+//! A field shows its text in one text node, and its caret is the window's
+//! collapsed selection in it, drawn natively while the field is focused,
+//! with [`caret_visibility`](comet_reactivity::style::Styled::caret_visibility).
+//! Pointer selection is the window's: a press in the field selects in its
+//! text node, which the field takes as its caret, and a drag selects a
+//! range the next edit replaces.
 
 use comet_accesskit::reactivity::AxStyled;
 use std::rc::Rc;
@@ -70,7 +71,7 @@ pub fn text_field<'a>(
     let window = use_view();
     let text = value;
 
-    // The caret, a byte offset into the text, where the text is split.
+    // The caret, a byte offset into the text.
     let caret = RwSignal::new(text.get_untracked().len());
     // The range selected in the field with the pointer, if any.
     let range = RwSignal::new(None::<(usize, usize)>);
@@ -78,18 +79,7 @@ pub fn text_field<'a>(
 
     // Children are built detached, before the node, whose handlers refer to
     // them, and placed in it once it is built.
-    let before = cx
-        .text_with(move || {
-            let text = text.get();
-            text[..boundary(&text, caret.get())].to_owned()
-        })
-        .append();
-    let after = cx
-        .text_with(move || {
-            let text = text.get();
-            text[boundary(&text, caret.get())..].to_owned()
-        })
-        .append();
+    let field = cx.text_with(move || text.get()).append();
     let hint = cx
         .text_with(move || match placeholder {
             Some(placeholder) if text.get().is_empty() => placeholder.get(),
@@ -99,20 +89,23 @@ pub fn text_field<'a>(
         .color(AutoValue::Value(solid(palette::MUTED)))
         .append();
 
+    // A collapsed selection at `position` of the text.
+    let at = move |position: usize| {
+        Some(Selection::collapsed(TextPosition::new(
+            field,
+            position,
+            Affinity::Downstream,
+        )))
+    };
+
     // Moves the caret to `position`, collapsing the window's selection
-    // there, in the text before the caret.
+    // there.
     let place = Rc::new(move |position: usize| {
         caret.set(position);
         range.set(None);
         set_blink.set(0.0);
         if let Some(window) = &window {
-            window
-                .selection
-                .set(Some(Selection::collapsed(TextPosition::new(
-                    before,
-                    position,
-                    Affinity::Upstream,
-                ))));
+            window.selection.set(at(position));
         }
     });
 
@@ -120,13 +113,10 @@ pub fn text_field<'a>(
     if let Some(window) = use_view() {
         let effect = RenderEffect::new(move |_| {
             let selection = window.selection.get();
-            let split = caret.get_untracked();
             let length = text.get_untracked().len();
             let offset = |position: TextPosition| {
-                if position.node == before {
-                    Some(position.index.min(split))
-                } else if position.node == after {
-                    Some((split + position.index).min(length))
+                if position.node == field {
+                    Some(boundary(&text.get_untracked(), position.index.min(length)))
                 } else if position.node == hint {
                     // After the text, past its end.
                     Some(length)
@@ -143,18 +133,15 @@ pub fn text_field<'a>(
 
             if anchor == extent {
                 range.set(None);
-                if anchor != split
-                    || selection.is_some_and(|selection| selection.anchor.node != before)
-                {
+                if anchor != caret.get_untracked() {
                     caret.set(anchor);
                     set_blink.set(0.0);
-                    window
-                        .selection
-                        .set(Some(Selection::collapsed(TextPosition::new(
-                            before,
-                            anchor,
-                            Affinity::Upstream,
-                        ))));
+                }
+                // Kept in the text, at a character boundary within it.
+                if selection.is_some_and(|selection| {
+                    selection.extent.node != field || selection.extent.index != anchor
+                }) {
+                    window.selection.set(at(anchor));
                 }
             } else {
                 range.set(Some((anchor.min(extent), anchor.max(extent))));
@@ -171,6 +158,25 @@ pub fn text_field<'a>(
     let (node, state) = interaction(node, Track::HOVER_FOCUS);
     let node = focus_ring(node, state.focused);
     let node = mark_disabled(node, disabled);
+
+    // Gaining the focus puts the caret back where it was, unless the
+    // selection is already in the field, such as from the press focusing it.
+    if let Some(window) = use_view() {
+        let effect = RenderEffect::new(move |_| {
+            if !state.focused.get() {
+                return;
+            }
+            let inside = window
+                .selection
+                .get_untracked()
+                .is_some_and(|selection| [field, hint].contains(&selection.extent.node));
+            if !inside {
+                set_blink.set(0.0);
+                window.selection.set(at(caret.get_untracked()));
+            }
+        });
+        keep(effect);
+    }
 
     // Blinks while focused, shown at the start of each period.
     animate_while(cx, node.key(), state.focused, move |delta| {
@@ -205,11 +211,11 @@ pub fn text_field<'a>(
             match &event.key {
                 Key::Character(typed) if shortcut => {
                     if typed.eq_ignore_ascii_case("a") {
-                        // Select everything, in both text nodes.
+                        // Select everything.
                         if let Some(window) = use_view() {
                             window.selection.set(Some(Selection::new(
-                                TextPosition::new(before, 0, Affinity::Downstream),
-                                TextPosition::new(after, current.len() - at, Affinity::Upstream),
+                                TextPosition::new(field, 0, Affinity::Downstream),
+                                TextPosition::new(field, current.len(), Affinity::Upstream),
                             )));
                         }
                     } else {
@@ -270,36 +276,33 @@ pub fn text_field<'a>(
             }
         }));
 
-    let shown =
-        Signal::derive(move || state.focused.get() && range.get().is_none() && blink.get() < 0.5);
-    // The caret, in a box reaching the side padding around it, which is
-    // scrolled into view so the caret keeps clear of the border.
-    let caret_box = cx
+    // The caret shows while focused, at the start of each blink period.
+    // Only a collapsed selection has one.
+    let node = node
+        .caret_visibility(Signal::derive(move || {
+            state.focused.get() && blink.get() < 0.5
+        }))
+        .caret_color(palette::TEXT);
+
+    // Holds a line open while the text is empty, as tall as the caret was
+    // when it was a box, reaching below the baseline.
+    let strut = cx
         .div()
         .display_outer(bx::DisplayOuter::Inline)
         .display_inner(bx::DisplayInner::FlowRoot)
-        .position(taffy::Position::Relative)
-        .size(size(px(PADDING_X * 2.0), em(1.2)))
-        // Takes no width, and reaches below the baseline.
-        .margin(sides(px(0), px(-PADDING_X), em(-0.25), px(-PADDING_X)))
+        .size(size(px(0), em(1.2)))
+        .margin(sides(px(0), px(0), em(-0.25), px(0)))
+        .selectable(AutoValue::Value(UserSelect::None))
         .build();
-    cx.within(caret_box)
-        .div()
-        .position(taffy::Position::Absolute)
-        .inset(sides(px(0), auto(), auto(), px(PADDING_X - 0.75)))
-        .size(size(px(1.5), percent(100)))
-        .background(solid(palette::TEXT))
-        .opacity(Signal::derive(move || if shown.get() { 1.0 } else { 0.0 }))
-        .append();
 
     // Scroll the caret into view when it moves or the text changes, while
-    // focused.
+    // focused, clear of the side padding.
     if let Some(window) = use_view() {
         let effect = RenderEffect::new(move |_| {
             caret.track();
             text.track();
             if state.focused.get() {
-                window.reveal.set(Some(caret_box));
+                window.reveal_caret.set(true);
             }
         });
         keep(effect);
@@ -308,7 +311,7 @@ pub fn text_field<'a>(
     let node = style(node);
     let node_key = node.append();
     let cx = &cx.within(node_key);
-    for node in [before, caret_box, after, hint] {
+    for node in [field, hint, strut] {
         cx.append(node);
     }
     node_key

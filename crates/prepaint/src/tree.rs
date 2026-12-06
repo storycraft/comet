@@ -62,6 +62,13 @@ impl PrepaintTree {
         self.get(key).is_some_and(|data| data.selectable)
     }
 
+    /// Whether a caret is drawn in the text of an item, as resolved into
+    /// its [`LayoutInputData::caret_visible`]. `false` for items without
+    /// data.
+    pub fn is_caret_visible(&self, key: LayoutInputKey) -> bool {
+        self.get(key).is_some_and(|data| data.caret_visible)
+    }
+
     /// The item a selection starting in the text of an item must end in, as
     /// resolved into its [`LayoutInputData::selection_container`].
     pub fn selection_container(&self, key: LayoutInputKey) -> Option<LayoutInputKey> {

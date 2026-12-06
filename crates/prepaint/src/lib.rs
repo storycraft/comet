@@ -28,7 +28,8 @@
 //!   painter.
 //! - [`fragment`]: the paint order of the fragments of a fragment tree.
 //! - [`shape`]: the shapes rounded boxes are painted and hit with.
-//! - [`selection`]: text selection, and the rectangles painted behind it.
+//! - [`selection`]: text selection, the rectangles painted behind it, and
+//!   the caret.
 
 pub mod builder;
 pub mod fragment;
@@ -110,6 +111,19 @@ pub struct LayoutInputData {
     /// [`SelectionFill`](crate::style::SelectionFill), or the parent item's
     /// when auto. [`DEFAULT_SELECTION_BACKGROUND`] at the root.
     pub selection_background: Paint,
+
+    /// Whether a caret is drawn in the item's text, at the extent of a
+    /// collapsed selection: its
+    /// [`CaretVisibility`](crate::style::CaretVisibility), or the parent
+    /// item's when it sets none. `false` at the root.
+    pub caret_visible: bool,
+
+    /// Color of the caret drawn in the item's text: its
+    /// [`CaretColor`](crate::style::CaretColor), or the parent item's when it
+    /// sets none. `None` if no item up to the root sets one: the caret then
+    /// follows the item's own [color](Self::color), see
+    /// [`Self::caret_paint`].
+    pub caret_color: Option<Color>,
 }
 
 /// The [selection color](LayoutInputData::selection_color) of the root: a
@@ -137,6 +151,16 @@ impl LayoutInputData {
         geometry.border_width().max(outline)
     }
 
+    /// Color the caret in the item's text is drawn with: its
+    /// [caret color](Self::caret_color), or else its [color](Self::color)
+    /// when solid, like `currentColor`, or else black.
+    pub fn caret_paint(&self) -> Color {
+        self.caret_color.unwrap_or(match self.color {
+            Paint::Solid(color) => color,
+            _ => Color::BLACK,
+        })
+    }
+
     /// Whether `self` and `other` pass the same values down to the children
     /// of their item: those the children resolve with.
     pub fn inherits_same(&self, other: &Self) -> bool {
@@ -145,6 +169,8 @@ impl LayoutInputData {
             && self.selection_container == other.selection_container
             && self.selection_color == other.selection_color
             && self.selection_background == other.selection_background
+            && self.caret_visible == other.caret_visible
+            && self.caret_color == other.caret_color
             && self.outline_width == other.outline_width
             && self.outline_offset == other.outline_offset
     }

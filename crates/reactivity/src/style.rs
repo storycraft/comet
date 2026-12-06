@@ -110,6 +110,10 @@ pub trait Styled: Sized {
         color: paint::Color => AutoValue<paint::Paint>;
         selection_color: paint::SelectionColor => AutoValue<paint::Paint>;
         selection_fill: paint::SelectionFill => AutoValue<paint::Paint>;
+        /// Draw a caret at the extent of a collapsed selection in the text of
+        /// the node and its descendants, or not.
+        caret_visibility: paint::CaretVisibility => bool;
+        caret_color: paint::CaretColor => peniko::Color;
 
         // Paint
         background: paint::Background => paint::Paint;

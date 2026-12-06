@@ -8,10 +8,12 @@
 //!
 //! The [`order`] and [`text`] modules find the selected parts of the inline
 //! layouts of a fragment tree, and the selected text. The [`rects`] module
-//! builds the rectangles painted behind it. Whether text can be
+//! builds the rectangles painted behind it, and the [`caret`] module the
+//! caret drawn at a collapsed selection. Whether text can be
 //! selected is resolved by the pre-paint step, see
 //! [`LayoutInputData::selectable`](crate::LayoutInputData::selectable).
 
+pub mod caret;
 pub mod order;
 pub mod rects;
 pub mod text;

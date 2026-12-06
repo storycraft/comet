@@ -16,7 +16,7 @@ use comet_prepaint::style;
 use comet_prepaint::style::Paint;
 use comet_prepaint::{
     builder::PrepaintTreeBuilder,
-    selection::rects::SelectionRects,
+    selection::{caret::Caret, rects::SelectionRects},
     style::{AntiAliasing, Background, BorderFill, BorderRadius},
     tree::PrepaintTree,
 };
@@ -207,6 +207,7 @@ fn draw_with(
         tree,
         &prepaint,
         &SelectionRects::default(),
+        &Caret::default(),
         contents,
         &layers,
         layer_root,

@@ -18,7 +18,9 @@ use comet_prepaint::style;
 use comet_prepaint::style::BorderRadius;
 use comet_prepaint::style::Paint;
 use comet_prepaint::{
-    builder::PrepaintTreeBuilder, selection::rects::SelectionRects, style::Background,
+    builder::PrepaintTreeBuilder,
+    selection::{caret::Caret, rects::SelectionRects},
+    style::Background,
     tree::PrepaintTree,
 };
 use comet_tree::{
@@ -169,6 +171,7 @@ impl Fixture {
             &self.fragments,
             &self.prepaint,
             &SelectionRects::default(),
+            &Caret::default(),
             &ContentManager::new(),
             &self.layers,
             self.root,

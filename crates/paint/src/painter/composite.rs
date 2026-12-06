@@ -16,7 +16,10 @@ use super::{
 };
 use comet_layer::{PaintLayerKey, tree::PaintLayerTree};
 use comet_prepaint::{
-    fragment::BoxRole, selection::rects::SelectionRects, shape::BoxShape, tree::PrepaintTree,
+    fragment::BoxRole,
+    selection::{caret::Caret, rects::SelectionRects},
+    shape::BoxShape,
+    tree::PrepaintTree,
 };
 
 /// Paints final fragments in the order of their [`PaintLayerTree`], with the
@@ -73,7 +76,11 @@ impl CometCompositePainter {
     ///
     /// Each glyph run paints the [`SelectionRects`] of its text item across
     /// it with the item's selection background, then its glyphs, then the
-    /// selected glyphs again in the item's selection color.
+    /// selected glyphs again in the item's selection color. The `caret` is
+    /// drawn over the glyphs of the box owning its inline layout, inside
+    /// its clip, in the [caret paint](comet_prepaint::LayoutInputData::caret_paint)
+    /// of its text item, snapped to physical pixels when the box is only
+    /// scaled and moved.
     ///
     /// A principal box clipping its overflow clips its descendants to its
     /// border box, rounded with its border radius, including those painting
@@ -106,6 +113,7 @@ impl CometCompositePainter {
         tree: &FragmentTree,
         prepaint: &PrepaintTree,
         selection: &SelectionRects,
+        caret: &Caret,
         contents: &ContentManager,
         layers: &PaintLayerTree,
         root: PaintLayerKey,
@@ -119,6 +127,7 @@ impl CometCompositePainter {
             tree,
             prepaint,
             selection,
+            caret,
             contents,
             layers,
             root,
@@ -150,6 +159,7 @@ impl CometCompositePainter {
         tree: &FragmentTree,
         prepaint: &PrepaintTree,
         selection: &SelectionRects,
+        caret: &Caret,
         contents: &ContentManager,
         layers: &PaintLayerTree,
         root: PaintLayerKey,
@@ -190,6 +200,7 @@ impl CometCompositePainter {
             tree,
             prepaint,
             selection,
+            caret,
             contents,
             layers,
             viewport,
@@ -226,6 +237,7 @@ impl CometCompositePainter {
         tree: &FragmentTree,
         prepaint: &PrepaintTree,
         selection: &SelectionRects,
+        caret: &Caret,
         contents: &ContentManager,
         layers: &PaintLayerTree,
         layer: PaintLayerKey,
@@ -256,6 +268,7 @@ impl CometCompositePainter {
             tree,
             prepaint,
             selection,
+            caret,
             contents,
             layers,
             viewport,

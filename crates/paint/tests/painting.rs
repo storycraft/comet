@@ -16,10 +16,16 @@ use comet_prelayout::{
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx,
 };
-use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
+use comet_prepaint::selection::{
+    Affinity, Selection, TextPosition,
+    caret::{CARET_WIDTH, Caret},
+    rects::SelectionRects,
+};
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;
-use comet_prepaint::style::{OutlineFill, SelectionColor, SelectionFill};
+use comet_prepaint::style::{
+    CaretColor, CaretVisibility, OutlineFill, SelectionColor, SelectionFill,
+};
 use comet_prepaint::{
     DEFAULT_SELECTION_COLOR,
     builder::PrepaintTreeBuilder,
@@ -30,7 +36,7 @@ use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,
 };
-use kurbo::{Affine, Point};
+use kurbo::{Affine, Point, Vec2};
 use kurbo::{Rect, Shape};
 use peniko::Color;
 use taffy::Overflow;
@@ -52,6 +58,8 @@ struct Fixture {
     prepaint: PrepaintTree,
     /// Rectangles behind the selected text, built by [`Fixture::select`].
     selection: SelectionRects,
+    /// The caret, built by [`Fixture::select`].
+    caret: Caret,
     resolver: PrepaintTreeBuilder,
     input_builder: LayoutInputTreeBuilder,
     builder: FragmentTreeBuilder,
@@ -180,6 +188,7 @@ impl Fixture {
             &self.fragments,
             &self.prepaint,
             &self.selection,
+            &self.caret,
             &ContentManager::new(),
             &layers,
             root,
@@ -193,9 +202,18 @@ impl Fixture {
 }
 
 impl Fixture {
-    /// Build the selection rects for `selection`.
+    /// Build the selection rects and the caret for `selection`.
     fn select(&mut self, ui: &Ui, selection: Option<Selection>) {
         self.selection
+            .prepare()
+            .ui(ui)
+            .inputs(&self.inputs)
+            .fragments(&self.fragments)
+            .prepaint(&self.prepaint)
+            .root(self.root.unwrap())
+            .maybe_selection(selection)
+            .build();
+        self.caret
             .prepare()
             .ui(ui)
             .inputs(&self.inputs)
@@ -708,6 +726,7 @@ impl Fixture {
             &self.fragments,
             &self.prepaint,
             &self.selection,
+            &self.caret,
             &ContentManager::new(),
             &layers,
             root,
@@ -952,6 +971,7 @@ fn layers_painted_alone_scroll_with_their_ancestors() {
         &f.fragments,
         &f.prepaint,
         &f.selection,
+        &f.caret,
         &ContentManager::new(),
         &layers,
         layer,
@@ -1022,4 +1042,165 @@ fn selection_backgrounds_paint_behind_the_selected_glyphs() {
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
     assert_eq!(commands(&f, &ui), selected(RED));
+}
+
+/// A collapsed selection at `index` of `node`, downstream.
+fn caret_at(node: NodeKey, index: usize) -> Option<Selection> {
+    Some(Selection::collapsed(TextPosition::new(
+        node,
+        index,
+        Affinity::Downstream,
+    )))
+}
+
+/// Fills and glyph runs of a scene, with their colors.
+fn colored_commands(scene: &Scene) -> Vec<String> {
+    scene
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::Fill(fill) => Some(format!("fill {:?}", solid(&fill.brush))),
+            RenderCommand::GlyphRun(run) => Some(format!("glyphs {:?}", solid(&run.brush))),
+            RenderCommand::PushClipLayer(_) => Some("clip".into()),
+            RenderCommand::PopLayer => Some("pop".into()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn caret_paints_over_the_glyphs_in_its_caret_paint() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (
+            style::Color(AutoValue::Value(Paint::Solid(BLUE))),
+            CaretVisibility(true),
+        ),
+    );
+    let label = text(&mut ui, root, "hello");
+
+    let mut f = Fixture::default();
+    let fragment_root = f.build(&ui, root);
+    let glyphs = format!("glyphs {BLUE:?}");
+
+    // No caret without a collapsed selection.
+    assert_eq!(colored_commands(&f.draw(&ui)), [glyphs.as_str()]);
+    f.select(&ui, Some(selection((label, 0), (label, 2))));
+    assert!(
+        !colored_commands(&f.draw(&ui))
+            .iter()
+            .any(|command| command == &format!("fill {BLUE:?}"))
+    );
+
+    // Without a caret color, the caret follows the text color.
+    f.select(&ui, caret_at(label, 2));
+    assert_eq!(
+        colored_commands(&f.draw(&ui)),
+        [glyphs.clone(), format!("fill {BLUE:?}")]
+    );
+
+    ui.set_props(root, (CaretColor(RED),));
+    f.mark(root);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    f.select(&ui, caret_at(label, 2));
+    assert_eq!(
+        colored_commands(&f.draw(&ui)),
+        [glyphs.clone(), format!("fill {RED:?}")]
+    );
+
+    // Turned off, no caret paints.
+    ui.set_props(root, (CaretVisibility(false),));
+    f.mark(root);
+    f.resolve(&ui, fragment_root).unwrap();
+    f.clear_flags();
+    f.select(&ui, caret_at(label, 2));
+    assert_eq!(colored_commands(&f.draw(&ui)), [glyphs]);
+}
+
+#[test]
+fn caret_snaps_to_physical_pixels() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (
+            bx::Padding(LayoutRect::new_all(StyleUnit::Px(3.0))),
+            CaretVisibility(true),
+        ),
+    );
+    let label = text(&mut ui, root, "hello");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    f.select(&ui, caret_at(label, 3));
+    let caret = f.caret.get().copied().unwrap();
+
+    for scale_factor in [1.0, 1.5, 2.0] {
+        let scene = f.draw_scaled(&ui, scale_factor);
+        let fill = scene
+            .commands
+            .iter()
+            .rev()
+            .find_map(|command| match command {
+                RenderCommand::Fill(fill) => Some(
+                    fill.transform
+                        .transform_rect_bbox(fill.shape.bounding_box()),
+                ),
+                _ => None,
+            })
+            .unwrap();
+
+        // At the caret, past the padding, whole physical pixels wide.
+        let expected = (caret.rect + Vec2::new(3.0, 3.0)).scale_from_origin(scale_factor);
+        assert!(
+            (fill.x0 - expected.x0).abs() <= 0.5,
+            "{fill:?} {expected:?}"
+        );
+        assert!((fill.y0 - expected.y0).abs() <= 0.5);
+        assert_eq!(fill.x0, fill.x0.round());
+        assert_eq!(fill.width(), (CARET_WIDTH * scale_factor).round().max(1.0));
+    }
+}
+
+#[test]
+fn caret_paints_inside_the_clip_of_its_owner() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let field = ui.create(
+        Node::Box,
+        (fixed(60.0, 30.0), hidden(), CaretVisibility(true)),
+    );
+    ui.append(root, field);
+    let label = text(&mut ui, field, "hello");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    f.select(&ui, caret_at(label, 1));
+
+    assert_eq!(
+        colored_commands(&f.draw(&ui)),
+        [
+            "clip".to_owned(),
+            format!("glyphs {:?}", Color::BLACK),
+            format!("fill {:?}", Color::BLACK),
+            "pop".into(),
+        ]
+    );
+}
+
+#[test]
+fn caret_paints_in_empty_text() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (fixed(60.0, 30.0), CaretVisibility(true), CaretColor(GREEN)),
+    );
+    let empty = text(&mut ui, root, "");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    f.select(&ui, caret_at(empty, 0));
+
+    assert_eq!(colored_commands(&f.draw(&ui)), [format!("fill {GREEN:?}")]);
 }

@@ -65,6 +65,21 @@ define_style_props!(
     #[derive(Debug, Clone, PartialEq)]
     pub SelectionFill: AutoValue<Paint> = AutoValue::Auto;
 
+    // Caret
+    /// Whether a caret is drawn in the text of a node and its descendants,
+    /// at the extent of a collapsed selection in it. A node without it
+    /// follows its parent, no caret at the root. Resolved into
+    /// [`LayoutInputData::caret_visible`](crate::LayoutInputData::caret_visible).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub CaretVisibility: bool;
+
+    /// Color of the caret drawn in the text of a node and its descendants.
+    /// A node without it follows its parent, and the caret is drawn in the
+    /// [`Color`] of its text when no node sets one. Resolved into
+    /// [`LayoutInputData::caret_color`](crate::LayoutInputData::caret_color).
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub CaretColor: peniko::Color;
+
 );
 
 /// How the text of a node and its descendants can be selected, set with

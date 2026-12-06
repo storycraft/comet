@@ -32,7 +32,10 @@ use comet_layer::{
     tree::{PaintLayerTree, layer_owner},
 };
 use comet_prepaint::{
-    fragment::BoxRole, selection::rects::SelectionRects, shape::BoxShape, tree::PrepaintTree,
+    fragment::BoxRole,
+    selection::{caret::Caret, rects::SelectionRects},
+    shape::BoxShape,
+    tree::PrepaintTree,
 };
 
 /// Which part of a layer's contents a surface holds.
@@ -257,6 +260,8 @@ struct Sources<'a> {
     prepaint: &'a PrepaintTree,
     /// Rectangles behind the selected text.
     selection: &'a SelectionRects,
+    /// The caret drawn over its text.
+    caret: &'a Caret,
     /// Contents drawn by content paints and content boxes.
     contents: &'a ContentManager,
     layers: &'a PaintLayerTree,

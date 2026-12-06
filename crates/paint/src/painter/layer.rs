@@ -59,6 +59,15 @@ enum Visit {
     },
     /// Pop the clip layer of a fragment's contents.
     PopClip,
+    /// Paint the caret over the inline layout of the box `owner`, after its
+    /// items, inside its clip.
+    Caret {
+        owner: BoxFragmentKey,
+        /// Maps the coordinates of the contents of `owner` to scene
+        /// coordinates.
+        parent: Transforms,
+        clip: Option<Rect>,
+    },
 }
 
 impl CometLayerPainter {
@@ -203,6 +212,14 @@ impl CometLayerPainter {
                     scene.pop_layer();
                     continue;
                 }
+                Visit::Caret {
+                    owner,
+                    parent,
+                    clip,
+                } => {
+                    draw_caret(sources, owner, parent, clip, scene);
+                    continue;
+                }
             };
 
             // Child layers paint on their own, and the layer of an inline
@@ -317,6 +334,18 @@ impl CometLayerPainter {
         parent: Transforms,
         clip: Option<Rect>,
     ) {
+        // The caret paints over the items of the box owning its inline
+        // layout: queued first, it is popped after them.
+        if let FragmentRef::Box(key) = fragment
+            && sources.caret.get().is_some_and(|caret| caret.owner == key)
+        {
+            self.pending.push(Visit::Caret {
+                owner: key,
+                parent,
+                clip,
+            });
+        }
+
         let start = self.pending.len();
         let ink = self.ink_margin;
 
@@ -468,6 +497,60 @@ impl CometLayerPainter {
 
         Some(())
     }
+}
+
+/// Paint the caret of `sources`, held by the inline layout of `owner`, in
+/// the coordinates of the contents of `owner`, which `parent` maps to the
+/// scene. A caret only scaled and moved to the scene is snapped to physical
+/// pixels, at least one wide. Nothing is drawn out of view, or for a text
+/// item without resolved data.
+fn draw_caret(
+    sources: Sources<'_>,
+    owner: BoxFragmentKey,
+    parent: Transforms,
+    clip: Option<Rect>,
+    scene: &mut impl PaintScene,
+) -> Option<()> {
+    let caret = sources.caret.get().filter(|caret| caret.owner == owner)?;
+    let inline = sources.tree.inline_layout(owner)?;
+    let rect = caret.rect + inline.origin();
+
+    if !sources.visible(parent.transform, rect, clip) {
+        return None;
+    }
+
+    let data = sources.prepaint.get(caret.item)?;
+    let anti_aliasing = paint_props(sources.ui, sources.inputs, caret.item)
+        .map_or(AntiAliasing::Enabled, anti_aliasing);
+    let color = data.caret_paint();
+
+    let [a, b, c, d, _, _] = parent.transform.as_coeffs();
+    if b == 0.0 && c == 0.0 && a > 0.0 && d > 0.0 {
+        let scene_rect = parent.transform.transform_rect_bbox(rect);
+        let x0 = scene_rect.x0.round();
+        let width = scene_rect.width().round().max(1.0);
+        let snapped = Rect::new(x0, scene_rect.y0.round(), x0 + width, scene_rect.y1.round());
+
+        scene.fill(
+            peniko::Fill::NonZero,
+            Affine::IDENTITY,
+            color,
+            None,
+            &snapped,
+            anti_aliasing,
+        );
+    } else {
+        scene.fill(
+            peniko::Fill::NonZero,
+            parent.transform,
+            color,
+            None,
+            &rect,
+            anti_aliasing,
+        );
+    }
+
+    Some(())
 }
 
 /// Draw `glyphs` of `font` filled with `paint`, with `transform`.

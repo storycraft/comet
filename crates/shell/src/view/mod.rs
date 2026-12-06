@@ -241,7 +241,8 @@ impl View {
 
     /// Run the bindings woken by the events so far, and apply focus and
     /// selection changes made through [`ViewState::focused_node`] and
-    /// [`ViewState::selection`], and take [`ViewState::reveal`]. Call it after each batch of events,
+    /// [`ViewState::selection`], and take [`ViewState::reveal`] and
+    /// [`ViewState::reveal_caret`]. Call it after each batch of events,
     /// without borrows of the tree.
     pub fn poll(&mut self) {
         self.ui.poll();
@@ -262,10 +263,18 @@ impl View {
             self.focus.reveal = Some(node);
             self.request_redraw();
         }
+        if self.state.reveal_caret.get_untracked() {
+            self.state.reveal_caret.set(false);
+            self.selection.reveal_caret = true;
+            self.request_redraw();
+        }
         // Cursors bound to signals change without the pointer moving.
         self.update_cursor();
 
         self.ui.poll();
+        // Bindings woken by the focus or the selection may select, such as
+        // a field placing its caret when it gains the focus.
+        self.sync_selection();
     }
 
     /// Move animations and transitions to the time of this frame, then lay
@@ -301,6 +310,9 @@ impl View {
         // is painted in the next frame, which the change requests.
         if laid_out {
             self.reveal_focus();
+            if core::mem::take(&mut self.selection.reveal_caret) {
+                self.reveal_extent(true);
+            }
             // Followers run with the next poll, and lay out again if they
             // change the tree.
             self.measures.update(&self.pipeline.trees);
