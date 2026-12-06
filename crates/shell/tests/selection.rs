@@ -175,6 +175,45 @@ fn press_places_a_caret() {
     );
 }
 
+/// A touch with id `id`, `PointerId::PRIMARY` for 1.
+fn touch(id: u64) -> PointerInfo {
+    PointerInfo {
+        pointer_id: PointerId::new(id),
+        persistent_device_id: None,
+        pointer_type: PointerType::Touch,
+    }
+}
+
+fn touch_down(window: &mut View, id: u64, x: f64, y: f64) {
+    window.pointer_event(&PointerEvent::Down(PointerButtonEvent {
+        button: None,
+        pointer: touch(id),
+        state: state(x, y, 1, Modifiers::empty()),
+    }));
+}
+
+#[test]
+fn primary_touch_places_a_caret() {
+    let (mut window, nodes) = window();
+    open(&mut window);
+    let first = nodes.borrow().first.unwrap();
+
+    touch_down(&mut window, 1, 1.0, 40.0);
+
+    let selection = window.selection().expect("a caret");
+    assert_eq!(ends(selection), [(first, 0), (first, 0)]);
+}
+
+#[test]
+fn other_touches_do_not_select() {
+    let (mut window, _) = window();
+    open(&mut window);
+
+    touch_down(&mut window, 2, 1.0, 40.0);
+
+    assert_eq!(window.selection(), None);
+}
+
 #[test]
 fn drag_extends_from_the_anchor() {
     let (mut window, nodes) = window();

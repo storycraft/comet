@@ -302,6 +302,73 @@ fn hover_enters_and_leaves() {
     );
 }
 
+const TOUCH: PointerInfo = PointerInfo {
+    pointer_id: Some(PointerId::PRIMARY),
+    persistent_device_id: None,
+    pointer_type: PointerType::Touch,
+};
+
+fn touch(event: PointerEvent) -> PointerEvent {
+    match event {
+        PointerEvent::Down(event) => PointerEvent::Down(PointerButtonEvent {
+            button: None,
+            pointer: TOUCH,
+            ..event
+        }),
+        PointerEvent::Up(event) => PointerEvent::Up(PointerButtonEvent {
+            button: None,
+            pointer: TOUCH,
+            ..event
+        }),
+        PointerEvent::Move(event) => PointerEvent::Move(PointerUpdate {
+            pointer: TOUCH,
+            ..event
+        }),
+        event => event,
+    }
+}
+
+#[test]
+fn tap_enters_clicks_and_leaves() {
+    let log = Log::default();
+    let (mut window, _) = window(&log);
+    open(&mut window);
+
+    window.pointer_event(&touch(down(10.0, 10.0)));
+    assert!(
+        window.state().pointer_inside.get_untracked(),
+        "inside when down"
+    );
+    window.pointer_event(&touch(up(10.0, 10.0)));
+
+    assert_eq!(
+        *log.borrow(),
+        ["inner:enter", "inner:click", "outer:click", "inner:leave"].map(String::from),
+        "entered when down, left after the click"
+    );
+    assert!(
+        !window.state().pointer_inside.get_untracked(),
+        "outside when up"
+    );
+}
+
+#[test]
+fn cancelled_touch_leaves() {
+    let log = Log::default();
+    let (mut window, _) = window(&log);
+    open(&mut window);
+
+    window.pointer_event(&touch(down(10.0, 10.0)));
+    window.pointer_event(&touch(moved(20.0, 20.0)));
+    window.pointer_event(&PointerEvent::Cancel(TOUCH));
+
+    assert_eq!(
+        *log.borrow(),
+        ["inner:enter", "inner:leave"].map(String::from)
+    );
+    assert!(!window.state().pointer_inside.get_untracked());
+}
+
 #[test]
 fn press_focuses_the_nearest_focusable_node() {
     let log = Log::default();

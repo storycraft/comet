@@ -9,7 +9,7 @@ use taffy::Overflow as OverflowKind;
 use ui_events::{
     ScrollDelta,
     keyboard::Modifiers,
-    pointer::{PointerButton, PointerEvent, PointerInfo},
+    pointer::{PointerButton, PointerButtonEvent, PointerEvent, PointerInfo, PointerType},
 };
 
 use super::{View, state::update};
@@ -24,6 +24,13 @@ use crate::{
 };
 
 /// What the window knows of the pointer.
+///
+/// TODO: This tracks a single pointer, so simultaneous touches share it: a
+/// second finger down replaces [`pressed`](Self::pressed), the first finger
+/// up releases [`capture`](Self::capture) and may click the second finger's
+/// node, and the moves of either drive a capture. Keep `pressed` and
+/// `capture` per [`PointerId`](ui_events::pointer::PointerId), or follow only the first touch down and
+/// ignore the others until it is up.
 #[derive(Default)]
 pub(super) struct PointerState {
     /// Pointer position in logical units, the units of the layout.
@@ -70,6 +77,12 @@ impl View {
                 let position = button.state.logical_point();
                 self.pointer.info = Some(button.pointer);
                 self.hit_test(Some(position));
+                // A touch enters the window and the nodes under it only when
+                // it is down, without moves or an enter event before.
+                if is_touch(&button.pointer) {
+                    self.set_pointer_inside(true);
+                    self.update_hover();
+                }
 
                 let (path, local) = self.target_path();
                 let prevented = self.dispatch_pointer::<OnPointerDown>(
@@ -93,7 +106,7 @@ impl View {
                     };
                     self.set_focus(focus);
 
-                    if button.button == Some(PointerButton::Primary) {
+                    if is_primary_press(button) {
                         let extend = button.state.modifiers.contains(Modifiers::SHIFT);
                         self.start_selection(button.state.count, extend);
                     }
@@ -126,12 +139,20 @@ impl View {
                     };
                     self.dispatch::<OnClick>(&path, Some(position), None, &click);
                 }
+
+                // A touch up leaves, without a leave event after.
+                if is_touch(&button.pointer) {
+                    self.leave();
+                }
             }
             PointerEvent::Cancel(pointer) => {
                 self.pointer.info = Some(*pointer);
                 self.pointer.pressed = None;
                 self.pointer.capture = None;
                 self.selection.selecting = false;
+                if is_touch(pointer) {
+                    self.leave();
+                }
                 self.window_pointer(event, None);
             }
             PointerEvent::Enter(pointer) => {
@@ -141,9 +162,7 @@ impl View {
             }
             PointerEvent::Leave(pointer) => {
                 self.pointer.info = Some(*pointer);
-                self.hit_test(None);
-                self.set_pointer_inside(false);
-                self.update_hover();
+                self.leave();
                 self.window_pointer(event, None);
             }
             PointerEvent::Scroll(scroll) => {
@@ -178,6 +197,13 @@ impl View {
             Some(position) => self.pipeline.hit_path(position, &mut self.pointer.path),
             None => self.pointer.path.clear(),
         }
+    }
+
+    /// Move the pointer out of the window, leaving the nodes it was over.
+    fn leave(&mut self) {
+        self.hit_test(None);
+        self.set_pointer_inside(false);
+        self.update_hover();
     }
 
     /// The node under the pointer and its ancestors, innermost first.
@@ -298,5 +324,20 @@ impl View {
             self.hit_ancestors(),
             self.pointer.path.last().map(|hit| hit.position),
         )
+    }
+}
+
+/// Whether `pointer` is a touch, which has no enter or leave events and is
+/// over the window only while down.
+fn is_touch(pointer: &PointerInfo) -> bool {
+    pointer.pointer_type == PointerType::Touch
+}
+
+/// Whether a press is of the primary input: the primary button, or a press
+/// without a button, as of a touch, of the [`PointerId::PRIMARY`](ui_events::pointer::PointerId::PRIMARY) pointer.
+fn is_primary_press(event: &PointerButtonEvent) -> bool {
+    match event.button {
+        Some(button) => button == PointerButton::Primary,
+        None => event.pointer.is_primary_pointer(),
     }
 }
