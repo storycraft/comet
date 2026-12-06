@@ -106,7 +106,7 @@ fn window() -> (View, Rc<RefCell<Nodes>>) {
             };
             let paragraph = |cx: &UiCx, text: NodeKey| {
                 let cx = cx.within(cx.div().size(size(px(400), px(30))).append());
-                adopt(&cx, text);
+                adopt(&cx, [text]);
                 cx.parent()
             };
 
@@ -370,7 +370,7 @@ fn tab_without_focus_moves_around_the_selection() {
             };
             let paragraph = |cx: &UiCx, text: NodeKey| {
                 let cx = cx.within(cx.div().size(size(px(400), px(30))).append());
-                adopt(&cx, text);
+                adopt(&cx, [text]);
                 cx.parent()
             };
             let (first, second) = (cx.text(FIRST).append(), cx.text(SECOND).append());
@@ -496,7 +496,7 @@ fn auto_keeps_whether_the_node_above_is_selectable() {
                         .selectable(selectable);
                     let built_key = built.append();
                     let cx = &cx.within(built_key);
-                    adopt(cx, node);
+                    adopt(cx, [node]);
                     built_key
                 }
             };
@@ -728,7 +728,7 @@ fn the_highlight_goes_into_and_out_of_inline_boxes_in_order() {
                 .build();
             {
                 let cx = &cx.within(inline_box);
-                adopt(cx, inner);
+                adopt(cx, [inner]);
             }
             let paragraph = cx.div().size(size(px(400), px(30))).build();
             {
@@ -824,7 +824,7 @@ fn positions_are_offsets_into_their_own_text_node() {
                 .build();
             {
                 let cx = &cx.within(span);
-                adopt(cx, world);
+                adopt(cx, [world]);
             }
             let paragraph = cx.div().size(size(px(400), px(30))).build();
             {
@@ -1053,7 +1053,7 @@ fn selection_follows_the_scroll_of_the_box_holding_the_text() {
                 .build();
             {
                 let cx = &cx.within(paragraph);
-                adopt(cx, text);
+                adopt(cx, [text]);
             }
             *nodes.borrow_mut() = Some((paragraph, text));
             {
@@ -1136,7 +1136,7 @@ fn selected_text_reads_boxes_out_of_flow_once_after_the_text() {
             let next = cx.div().size(size(px(400), px(30))).build();
             {
                 let cx = &cx.within(next);
-                adopt(cx, after);
+                adopt(cx, [after]);
             }
             *nodes.borrow_mut() = Some((hello, after));
             {
@@ -1239,7 +1239,7 @@ fn selections_starting_in_a_contain_node_stay_in_it() {
                     .build();
                 {
                     let cx = &cx.within(node);
-                    adopt(cx, text);
+                    adopt(cx, [text]);
                 }
                 (node, text)
             };
