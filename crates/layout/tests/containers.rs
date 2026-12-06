@@ -6,7 +6,7 @@ use std::sync::{
 
 use comet_geom::{AutoValue, Size, StyleUnit};
 use comet_layout::{
-    container::{ContainerContext, ContainerAlgorithm},
+    container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
     dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, ChildLayoutType, NodeLayoutBits, builder::FragmentTreeBuilder,
@@ -87,11 +87,11 @@ impl ContainerAlgorithm for Row {
     }
 }
 
-fn row(width: &Arc<AtomicU32>, calls: &Arc<AtomicU32>) -> DisplayInner {
-    DisplayInner::Container(Arc::new(Row {
+fn row(width: &Arc<AtomicU32>, calls: &Arc<AtomicU32>) -> ContainerLayout {
+    ContainerLayout::new(Row {
         width: width.clone(),
         calls: calls.clone(),
-    }))
+    })
 }
 
 #[derive(Default)]
@@ -158,7 +158,7 @@ fn custom_layout_runs_again_when_its_box_is_dirty() {
     let calls = Arc::new(AtomicU32::new(0));
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
-    let custom = ui.create(Node::Box, (row(&width, &calls),));
+    let custom = ui.create(Node::Box, (DisplayInner::Container, row(&width, &calls)));
     let text = ui.create(
         Node::Text,
         (Text("many words wrapping across several lines".into()),),
@@ -223,8 +223,15 @@ fn nested_inline_containers_measure_and_emit_their_own_descendants() {
     let calls = Arc::new(AtomicU32::new(0));
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
-    let outer = ui.create(Node::Box, (DisplayOuter::Inline, row(&width, &calls)));
-    let inner = ui.create(Node::Box, (row(&width, &calls),));
+    let outer = ui.create(
+        Node::Box,
+        (
+            DisplayOuter::Inline,
+            DisplayInner::Container,
+            row(&width, &calls),
+        ),
+    );
+    let inner = ui.create(Node::Box, (DisplayInner::Container, row(&width, &calls)));
     let text = ui.create(Node::Text, (Text("nested custom layout".into()),));
 
     ui.append(root, outer);
@@ -270,7 +277,7 @@ fn container_children_follow_reorders_and_removals() {
     let width = Arc::new(AtomicU32::new(50));
     let calls = Arc::new(AtomicU32::new(0));
     let mut ui = Ui::new();
-    let root = ui.create(Node::Box, (row(&width, &calls),));
+    let root = ui.create(Node::Box, (DisplayInner::Container, row(&width, &calls)));
     let children: Vec<_> = ["a", "b", "c"]
         .into_iter()
         .map(|text| {
@@ -294,8 +301,7 @@ fn container_children_follow_reorders_and_removals() {
 
     ui.prepend(root, children[2]);
     ui.delete(children[0]);
-    f.dirty
-        .mark_node(&f.inputs, root, DirtyFlags::CHILDREN);
+    f.dirty.mark_node(&f.inputs, root, DirtyFlags::CHILDREN);
     f.build(&ui, root, 400.0);
 
     // Box fragments of kept children are reused in their new order,
@@ -372,9 +378,12 @@ fn size_probes_do_not_leave_probe_geometry_in_cached_final_layouts() {
     let root = ui.create(Node::Box, ());
     let custom = ui.create(
         Node::Box,
-        (DisplayInner::Container(Arc::new(Probe {
-            probe: probe.clone(),
-        })),),
+        (
+            DisplayInner::Container,
+            ContainerLayout::new(Probe {
+                probe: probe.clone(),
+            }),
+        ),
     );
     // Block container whose size query lays out its children in full.
     let wrapper = ui.create(Node::Box, ());
@@ -479,16 +488,72 @@ fn children_gaining_or_losing_boxes_with_their_parents_layout_match_a_fresh_buil
     };
 
     // The span gains a box, holding its own content.
-    ui.set_props(root, (row(&width, &calls),));
+    ui.set_props(root, (DisplayInner::Container, row(&width, &calls)));
     check(&mut f, &ui);
     assert!(f.has_glyphs(f.box_fragment(span)));
 
     // And loses it again, its content joining the root's.
-    drop(ui.remove_prop::<DisplayInner>(root));
+    ui.remove_prop::<DisplayInner>(root);
     check(&mut f, &ui);
     assert!(
         f.fragments
             .box_fragment(f.inputs.item_for_node(span).unwrap())
             .is_none()
     );
+}
+
+#[test]
+fn swapping_or_removing_only_the_container_layout_lays_out_the_box_again() {
+    let narrow = Arc::new(AtomicU32::new(40));
+    let wide = Arc::new(AtomicU32::new(90));
+    let calls = Arc::new(AtomicU32::new(0));
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let custom = ui.create(Node::Box, (DisplayInner::Container, row(&narrow, &calls)));
+    let a = ui.create(Node::Text, (Text("first".into()),));
+    let b = ui.create(Node::Text, (Text("second".into()),));
+    ui.append(root, custom);
+    ui.append(custom, a);
+    ui.append(custom, b);
+
+    let mut f = Fixture::default();
+    f.build(&ui, root, 400.0);
+    assert_eq!(f.geometry(f.box_fragment(b)).location.x, 40.0);
+
+    // What a `ContainerLayout` change marks: swapping it only lays the box
+    // out again, while adding or removing it builds its child boxes again.
+    let check = |f: &mut Fixture, ui: &Ui, flags: DirtyFlags| {
+        f.dirty.mark_node(&f.inputs, custom, flags);
+        let fragment = f.build(ui, root, 400.0);
+
+        let mut fresh = Fixture::default();
+        let fresh_fragment = fresh.build(ui, root, 400.0);
+        assert_eq!(outlined(f, fragment), outlined(&fresh, fresh_fragment));
+    };
+
+    // Another algorithm lays the children out.
+    calls.store(0, Ordering::Relaxed);
+    ui.set_props(custom, (row(&wide, &calls),));
+    check(&mut f, &ui, DirtyFlags::BOX_LAYOUT);
+    assert!(calls.load(Ordering::Relaxed) > 0);
+    assert_eq!(f.geometry(f.box_fragment(b)).location.x, 90.0);
+
+    // Without an algorithm, the container is an empty leaf.
+    let rebuild = DirtyFlags::CHILDREN.union(DirtyFlags::BOX_LAYOUT);
+    calls.store(0, Ordering::Relaxed);
+    ui.remove_prop::<ContainerLayout>(custom);
+    check(&mut f, &ui, rebuild);
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    let custom_fragment = f.box_fragment(custom);
+    assert!(matches!(
+        f.fragments.boxes[custom_fragment].child_layout,
+        ChildLayoutType::Content
+    ));
+    assert_eq!(f.fragments.boxes.children(custom_fragment).count(), 0);
+
+    // And lays its children out again with one.
+    ui.set_props(custom, (row(&narrow, &calls),));
+    check(&mut f, &ui, rebuild);
+    assert!(calls.load(Ordering::Relaxed) > 0);
+    assert_eq!(f.geometry(f.box_fragment(b)).location.x, 40.0);
 }

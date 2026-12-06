@@ -3,7 +3,7 @@
 use bitflags::bitflags;
 use comet_content::style as content;
 use comet_layer::style as layer;
-use comet_layout::{dirty::DirtyFlags, style::bx};
+use comet_layout::{container::ContainerLayout, dirty::DirtyFlags, style::bx};
 use comet_layout_flex::style as flex;
 use comet_prepaint::style as paint;
 use comet_tree::{node::Text, style::StyleProp};
@@ -240,6 +240,18 @@ impl ReactiveProp for bx::Position {
             BOX
         } else {
             SHAPE
+        }
+    }
+}
+
+impl ReactiveProp for ContainerLayout {
+    fn hint(&self, other: Option<&Self>) -> PropHint {
+        match other {
+            // Another algorithm lays out the same child boxes.
+            Some(_) => BOX,
+            // A container without an algorithm is an empty leaf: its child
+            // boxes are built again, with the layers they start.
+            None => PropHint::CHILDREN.union(BOX).union(LAYER),
         }
     }
 }

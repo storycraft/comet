@@ -14,7 +14,7 @@
 use comet_content::style as content;
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
 use comet_layer::style as layer;
-use comet_layout::style::bx;
+use comet_layout::{container::ContainerLayout, style::bx};
 use comet_layout_flex::{flex, style as flex_style};
 use comet_prepaint::style as paint;
 use reactive_graph::{traits::Get, wrappers::read::Signal};
@@ -54,6 +54,9 @@ pub trait Styled: Sized {
         // Display
         display_outer: bx::DisplayOuter => bx::DisplayOuter;
         display_inner: bx::DisplayInner => bx::DisplayInner;
+        /// The algorithm laying out the children of a box with
+        /// [`bx::DisplayInner::Container`].
+        container_layout: ContainerLayout => ContainerLayout;
 
         // Position
         position: bx::Position => taffy::Position;
@@ -138,7 +141,8 @@ pub trait Styled: Sized {
 pub trait FlexStyled: Styled {
     /// Lay out the children with flexbox.
     fn flex(self) -> Self {
-        self.display_inner(bx::DisplayInner::Container(flex()))
+        self.display_inner(bx::DisplayInner::Container)
+            .container_layout(flex())
     }
 
     style_helpers! {

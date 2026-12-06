@@ -4,6 +4,7 @@
 use taffy::style::CoreStyle;
 
 use crate::{
+    container::ContainerLayout,
     fragment::{
         BoxFragmentType, ChildLayoutType,
         inline::collect::{InlineBuildContext, has_block_in_flow},
@@ -30,12 +31,17 @@ impl ChildKind {
     /// A block flow box does too when any child is not block level. Inline
     /// content holding a block level box in flow, even inside inline
     /// elements, is mixed: split into runs around its block level boxes.
+    /// A container without a [`ContainerLayout`] is an empty leaf, laid out
+    /// like a box displaying a content: its children generate no boxes.
     pub fn of_item(cx: &InlineBuildContext<'_>, key: LayoutInputKey) -> Self {
         let tree = cx.tree;
         let item = &tree.items[key];
 
         let inline = match item.child_layout {
-            ChildLayout::Container => return Self::Container,
+            ChildLayout::Container if cx.ui.prop::<ContainerLayout>(item.node).is_some() => {
+                return Self::Container;
+            }
+            ChildLayout::Container => return Self::Content,
             ChildLayout::None if item.kind == LayoutInputKind::Text => return Self::Inline,
             ChildLayout::None => return Self::Content,
             ChildLayout::Inline => true,

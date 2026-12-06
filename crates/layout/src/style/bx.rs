@@ -1,12 +1,9 @@
-use std::sync::Arc;
-
 use comet_content::ContentId;
 use comet_tree::style::{StyleProp, define_style_props};
 use kurbo;
 use parley;
 use taffy;
 
-use crate::container::ContainerAlgorithm;
 use comet_geom as geometry;
 use comet_geom::{AutoValue, Point, Rect, StyleUnit};
 
@@ -20,13 +17,15 @@ pub enum DisplayOuter {
 }
 impl StyleProp for DisplayOuter {}
 
-#[derive(Default, Clone)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum DisplayInner {
     #[default]
     /// Generate layout boxes and display children using Flow layout.
     Flow,
-    /// Lay out independent child boxes using a custom algorithm.
-    Container(Arc<dyn ContainerAlgorithm>),
+    /// Lay out independent child boxes using the custom algorithm of the
+    /// node's `ContainerLayout` prop, from `comet-layout`. Without one, the
+    /// box is an empty leaf.
+    Container,
     /// Establish a new flow context and layout children inside.
     FlowRoot,
     /// Display the external content of the id inside, sized and drawn by
@@ -34,18 +33,6 @@ pub enum DisplayInner {
     Content(ContentId),
 }
 impl StyleProp for DisplayInner {}
-
-/// Containers are equal when they share the same algorithm instance, and
-/// contents when they show the same content.
-impl PartialEq for DisplayInner {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Container(a), Self::Container(b)) => Arc::ptr_eq(a, b),
-            (Self::Content(a), Self::Content(b)) => a == b,
-            _ => core::mem::discriminant(self) == core::mem::discriminant(other),
-        }
-    }
-}
 
 define_style_props!(
     // Position

@@ -14,7 +14,7 @@ use comet_tree::{
 
 use super::builder::{Fixture, text};
 use crate::{
-    container::{ContainerContext, ContainerAlgorithm},
+    container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
@@ -42,8 +42,8 @@ impl ContainerAlgorithm for Counted {
     }
 }
 
-fn counted(calls: &Arc<AtomicU32>, bits: NodeLayoutBits) -> bx::DisplayInner {
-    bx::DisplayInner::Container(Arc::new(Counted(calls.clone(), bits)))
+fn counted(calls: &Arc<AtomicU32>, bits: NodeLayoutBits) -> ContainerLayout {
+    ContainerLayout::new(Counted(calls.clone(), bits))
 }
 
 fn fixed(width: f64, height: f64) -> bx::Size {
@@ -110,9 +110,18 @@ fn containers_add_the_bits_their_layout_returns() {
     let wrapper = ui.create(Node::Box, ());
     let dependent = ui.create(
         Node::Box,
-        (counted(&calls, NodeLayoutBits::DEPENDS_VIEWPORT),),
+        (
+            bx::DisplayInner::Container,
+            counted(&calls, NodeLayoutBits::DEPENDS_VIEWPORT),
+        ),
     );
-    let independent = ui.create(Node::Box, (counted(&calls, NodeLayoutBits::empty()),));
+    let independent = ui.create(
+        Node::Box,
+        (
+            bx::DisplayInner::Container,
+            counted(&calls, NodeLayoutBits::empty()),
+        ),
+    );
 
     ui.append(root, wrapper);
     ui.append(wrapper, dependent);
@@ -138,7 +147,10 @@ fn viewport_changes_skip_cached_layouts_of_viewport_dependent_boxes() {
     // As if it resolved a length of its own in `vw`.
     let container = ui.create(
         Node::Box,
-        (counted(&calls, NodeLayoutBits::DEPENDS_VIEWPORT),),
+        (
+            bx::DisplayInner::Container,
+            counted(&calls, NodeLayoutBits::DEPENDS_VIEWPORT),
+        ),
     );
     ui.append(root, wrapper);
     ui.append(wrapper, container);
@@ -166,7 +178,11 @@ fn percentage_descendants_keep_fixed_size_containers_cached() {
     // Fixed size, so it lays out the same whatever the root's size.
     let container = ui.create(
         Node::Box,
-        (fixed(100.0, 50.0), counted(&calls, NodeLayoutBits::empty())),
+        (
+            fixed(100.0, 50.0),
+            bx::DisplayInner::Container,
+            counted(&calls, NodeLayoutBits::empty()),
+        ),
     );
     // Resolves against the container, not the root.
     let child = ui.create(
@@ -199,7 +215,13 @@ fn percentage_descendants_keep_fixed_size_containers_cached() {
 fn text_children_of_containers_get_anonymous_boxes() {
     let calls = Arc::new(AtomicU32::new(0));
     let mut ui = Ui::new();
-    let root = ui.create(Node::Box, (counted(&calls, NodeLayoutBits::empty()),));
+    let root = ui.create(
+        Node::Box,
+        (
+            bx::DisplayInner::Container,
+            counted(&calls, NodeLayoutBits::empty()),
+        ),
+    );
     let leaf = text(&mut ui, "one");
     ui.append(root, leaf);
 

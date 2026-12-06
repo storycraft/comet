@@ -1,6 +1,6 @@
 //! Flexbox containers for Comet.
 //!
-//! Attach `DisplayInner::Container(flex())` to a node, then set
+//! Attach `DisplayInner::Container` and [`flex()`] to a node, then set
 //! properties from [`styles`] on the container and its children.
 //!
 //! ```
@@ -11,7 +11,8 @@
 //!
 //! let mut ui = Ui::new();
 //! let row = ui.create(Node::Box, (
-//!     DisplayInner::Container(flex()),
+//!     DisplayInner::Container,
+//!     flex(),
 //!     Gap(Size::new(StyleUnit::Px(12.0), StyleUnit::ZERO)),
 //! ));
 //! let child = ui.create(Node::Box, (FlexGrow(1.0),));
@@ -26,19 +27,20 @@ pub mod style;
 use std::sync::{Arc, LazyLock};
 
 use comet_layout::{
-    container::{ContainerContext, ContainerAlgorithm},
+    container::{ContainerAlgorithm, ContainerContext, ContainerLayout},
     fragment::NodeLayoutBits,
 };
 
 /// The flexbox algorithm, shared by every flex container.
-static FLEX: LazyLock<Arc<dyn ContainerAlgorithm>> = LazyLock::new(|| Arc::new(Flex));
+static FLEX: LazyLock<ContainerLayout> = LazyLock::new(|| ContainerLayout(Arc::new(Flex)));
 
-/// The flexbox container algorithm, for [`DisplayInner::Container`].
-/// Configure each container and its children with the properties in
-/// [`styles`]. Every call returns the same shared instance.
+/// The flexbox container algorithm, for boxes with
+/// [`DisplayInner::Container`]. Configure each container and its children
+/// with the properties in [`styles`]. Every call returns the same shared
+/// instance.
 ///
 /// [`DisplayInner::Container`]: comet_layout::style::bx::DisplayInner::Container
-pub fn flex() -> Arc<dyn ContainerAlgorithm> {
+pub fn flex() -> ContainerLayout {
     FLEX.clone()
 }
 

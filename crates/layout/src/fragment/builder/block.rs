@@ -14,7 +14,7 @@ use super::{
     taffy::{BoxTree, node_id},
 };
 use crate::{
-    container::ContainerContext,
+    container::{ContainerContext, ContainerLayout},
     fragment::{BoxFragmentKey, BoxFragmentType, NodeLayoutBits},
     style::bx::DisplayInner,
     taffy::conv,
@@ -94,7 +94,7 @@ impl Engine<'_> {
 
     /// Lay out a container with its custom algorithm, through a
     /// [`ContainerContext`] over its child boxes. Containers without an
-    /// algorithm are empty leaves.
+    /// algorithm, a [`ContainerLayout`] prop, are empty leaves.
     fn layout_container(
         &mut self,
         key: BoxFragmentKey,
@@ -106,11 +106,10 @@ impl Engine<'_> {
         let algorithm = match self
             .cx
             .ui
-            .prop::<DisplayInner>(self.cx.tree.items[source].node)
-            .as_deref()
+            .prop::<ContainerLayout>(self.cx.tree.items[source].node)
         {
-            Some(DisplayInner::Container(algorithm)) => algorithm.clone(),
-            _ => return self.layout_leaf(key, input),
+            Some(layout) => layout.0.clone(),
+            None => return self.layout_leaf(key, input),
         };
 
         let mut context = ContainerContext {
