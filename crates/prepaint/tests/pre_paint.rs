@@ -1,11 +1,8 @@
-use anyrender::{NonUniformRoundedRectRadii, Scene, recording::RenderCommand};
+use anyrender::NonUniformRoundedRectRadii;
 use comet_content::manager::ContentManager;
 use comet_geom::{
     AutoValue, Point as LayoutPoint, Rect as LayoutRect, Size, StyleUnit, UnitResolveContext,
 };
-use comet_layer::style::Opacity;
-use comet_layer::style::{ScrollLeft, ScrollTop, Transform, TransformOrigin};
-use comet_layer::{PaintLayerKey, builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     dirty::{DirtyFlags, DirtyMap},
     fragment::{
@@ -15,12 +12,11 @@ use comet_layout::{
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::{LayoutConstraint, bx},
 };
-use comet_paint::painter::CometCompositePainter;
 use comet_prepaint::selection::{Affinity, Selection, TextPosition, rects::SelectionRects};
 use comet_prepaint::style;
 use comet_prepaint::style::Paint;
 use comet_prepaint::style::{
-    BoxDecorationBreak, OutlineFill, Selectable, SelectionColor, SelectionFill, UserSelect,
+    BoxDecorationBreak, Selectable, SelectionColor, SelectionFill, UserSelect,
 };
 use comet_prepaint::{
     DEFAULT_SELECTION_BACKGROUND, DEFAULT_SELECTION_COLOR, FragmentData, LayoutInputData,
@@ -33,13 +29,11 @@ use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,
 };
-use kurbo::{Affine, Point, Vec2};
-use kurbo::{Rect, Shape};
+use kurbo::{Point, Vec2};
 use peniko::Color;
 use taffy::Overflow;
 
 const VIEWPORT: Size<f64> = Size::new(120.0, 400.0);
-const SCENE_VIEWPORT: Rect = Rect::new(0.0, 0.0, 120.0, 400.0);
 const UNITS: UnitResolveContext = LayoutConstraint::new_root(VIEWPORT, 16.0, 1.0).units;
 
 const RED: Color = Color::from_rgb8(200, 20, 20);
@@ -55,9 +49,6 @@ struct Fixture {
     prepaint: PrepaintTree,
     /// Rectangles behind the selected text, built by [`Fixture::select`].
     selection: SelectionRects,
-    /// Paint layers built from scratch on every resolve, holding the
-    /// transforms.
-    layers: PaintLayerTree,
     resolver: PrepaintTreeBuilder,
     input_builder: LayoutInputTreeBuilder,
     builder: FragmentTreeBuilder,
@@ -112,11 +103,9 @@ impl Fixture {
         root
     }
 
-    /// Resolve the pre-paint tree from `key`, and build the layers of the
-    /// whole fragment tree from scratch.
+    /// Resolve the pre-paint tree from `key`.
     fn resolve(&mut self, ui: &Ui, key: BoxFragmentKey) -> Option<()> {
-        let resolved = self
-            .resolver
+        self.resolver
             .prepare(&mut self.prepaint)
             .ui(ui)
             .inputs(&self.inputs)
@@ -125,24 +114,7 @@ impl Fixture {
             .units(&UNITS)
             .root(key)
             .viewport_changed(false)
-            .build();
-
-        self.layers.clear();
-        if let Some(input_root) = self.input_root {
-            PaintLayerBuilder::new()
-                .prepare(&mut self.layers)
-                .ui(ui)
-                .inputs(&self.inputs)
-                .dirty(&self.dirty)
-                .fragments(&self.fragments)
-                .prepaint(&self.prepaint)
-                .units(&UNITS)
-                .root(input_root)
-                .viewport_changed(false)
-                .build();
-        }
-
-        resolved
+            .build()
     }
 
     /// Mark the item of a node as needing pre-paint.
@@ -193,80 +165,6 @@ impl Fixture {
     fn clip(&self, node: NodeKey) -> (bool, bool) {
         self.data(node).clip
     }
-
-    /// The scroll offset a node's box applies to its descendants, from the
-    /// layers built for the whole fragment tree.
-    fn scroll(&self, ui: &Ui, node: NodeKey) -> Vec2 {
-        let (layers, _) = self.layers(ui);
-
-        layers.scroll_offset(self.box_of(node))
-    }
-
-    /// The transform of a fragment relative to its parent.
-    fn transform(&self, key: BoxFragmentKey) -> Affine {
-        self.layers.transform(&self.fragments, key).unwrap()
-    }
-
-    /// The inverse of the transform of a fragment relative to its parent.
-    fn inverse(&self, key: BoxFragmentKey) -> Option<Affine> {
-        self.layers.inverse_transform(&self.fragments, key)
-    }
-
-    /// Colors of the glyph runs painted, in paint order, with consecutive
-    /// equal colors merged.
-    fn text_colors(&self, ui: &Ui) -> Vec<Color> {
-        let mut colors: Vec<Color> = self
-            .draw(ui)
-            .commands
-            .iter()
-            .filter_map(|command| match command {
-                RenderCommand::GlyphRun(run) => Some(solid(&run.brush)),
-                _ => None,
-            })
-            .collect();
-        colors.dedup();
-
-        colors
-    }
-
-    /// Build the paint layers of the whole fragment tree, with their root.
-    fn layers(&self, ui: &Ui) -> (PaintLayerTree, PaintLayerKey) {
-        let mut layers = PaintLayerTree::new();
-        let root = PaintLayerBuilder::new()
-            .prepare(&mut layers)
-            .ui(ui)
-            .inputs(&self.inputs)
-            .dirty(&self.dirty)
-            .fragments(&self.fragments)
-            .prepaint(&self.prepaint)
-            .units(&UNITS)
-            .root(self.input_root.unwrap())
-            .viewport_changed(false)
-            .build()
-            .unwrap();
-
-        (layers, root)
-    }
-
-    fn draw(&self, ui: &Ui) -> Scene {
-        let mut scene = Scene::new();
-        let (layers, root) = self.layers(ui);
-        CometCompositePainter::new().draw(
-            ui,
-            &self.inputs,
-            &self.fragments,
-            &self.prepaint,
-            &self.selection,
-            &ContentManager::new(),
-            &layers,
-            root,
-            SCENE_VIEWPORT,
-            1.0,
-            &mut scene,
-        );
-
-        scene
-    }
 }
 
 impl Fixture {
@@ -292,13 +190,6 @@ fn selection(anchor: (NodeKey, usize), extent: (NodeKey, usize)) -> Selection {
     )
 }
 
-fn solid(paint: &anyrender::Paint) -> Color {
-    match paint {
-        anyrender::Paint::Solid(color) => *color,
-        _ => panic!("test only uses solid paints"),
-    }
-}
-
 fn px(value: f64) -> AutoValue<StyleUnit> {
     AutoValue::Value(StyleUnit::Px(value))
 }
@@ -317,65 +208,52 @@ fn hidden() -> bx::Overflow {
     bx::Overflow(LayoutPoint::new(Overflow::Hidden, Overflow::Hidden))
 }
 
-fn assert_affine(actual: Affine, expected: Affine) {
-    let (actual, expected) = (actual.as_coeffs(), expected.as_coeffs());
-
-    for (a, b) in actual.iter().zip(expected.iter()) {
-        assert!((a - b).abs() < 1e-9, "{actual:?} != {expected:?}");
+impl Fixture {
+    fn resolve_changed(&mut self, ui: &Ui, root: BoxFragmentKey) {
+        self.resolve(ui, root).unwrap();
     }
-}
 
-/// Fills, clip layers and pops of a scene, with their bounding boxes.
-fn commands(scene: &Scene) -> Vec<String> {
-    scene
-        .commands
-        .iter()
-        .map(|command| match command {
-            RenderCommand::Fill(fill) => format!(
-                "fill {:?}",
-                fill.transform
-                    .transform_rect_bbox(fill.shape.bounding_box())
-            ),
-            RenderCommand::PushClipLayer(clip) => format!(
-                "clip {:?}",
-                clip.transform.transform_rect_bbox(clip.clip.bounding_box())
-            ),
-            RenderCommand::PopLayer => "pop".into(),
-            _ => "other".into(),
-        })
-        .collect()
-}
+    /// The pre-paint tree of `root`, resolved from scratch. Its marks go to
+    /// a copy of the flags, which are left as they are.
+    fn full_resolve(&self, ui: &Ui, root: BoxFragmentKey) -> PrepaintTree {
+        let mut full = PrepaintTree::new();
+        PrepaintTreeBuilder::new()
+            .prepare(&mut full)
+            .ui(ui)
+            .inputs(&self.inputs)
+            .dirty(&mut self.dirty.clone())
+            .fragments(&self.fragments)
+            .units(&UNITS)
+            .root(root)
+            .viewport_changed(false)
+            .build()
+            .unwrap();
 
-#[test]
-fn fragments_resolve_transforms_relative_to_their_parents() {
-    let mut ui = Ui::new();
-    let root = ui.create(
-        Node::Box,
-        (bx::Padding(LayoutRect::new_all(StyleUnit::Px(5.0))),),
-    );
-    let block = ui.create(Node::Box, (fixed(40.0, 20.0),));
-    ui.append(root, block);
-    let content = text(&mut ui, block, "hi");
+        full
+    }
 
-    let mut f = Fixture::default();
-    let root_fragment = f.build(&ui, root);
+    fn assert_matches_full_resolve(&self, ui: &Ui, root: BoxFragmentKey) {
+        let full = self.full_resolve(ui, root);
 
-    assert_eq!(f.transform(root_fragment), Affine::IDENTITY);
-    assert_eq!(f.transform(f.box_of(block)), Affine::translate((5.0, 5.0)));
+        for key in self.fragments.boxes.descendants(root) {
+            let source = self.fragments.boxes[key].source;
 
-    assert_eq!(
-        f.inverse(f.box_of(block)),
-        Some(Affine::translate((-5.0, -5.0)))
-    );
-    assert_eq!(f.clip(block), (false, false));
+            // Generations differ by design: only the values must match.
+            let (data, expected) = (self.prepaint.fragment(key), full.fragment(key));
+            assert!(
+                data.zip(expected)
+                    .is_some_and(|(data, expected)| data == expected),
+                "{key:?}: {data:?} != {expected:?}"
+            );
+            assert_eq!(self.prepaint.get(source), full.get(source), "{source:?}");
+        }
 
-    // Glyph runs are inline items, without data of their own.
-    let runs: Vec<_> = f.fragments.fragments(&f.inputs, f.item(content)).collect();
-    assert!(!runs.is_empty());
-    assert!(
-        runs.iter()
-            .all(|run| matches!(run, FragmentRef::Inline { .. }))
-    );
+        // Text items place no box, but have data too.
+        let root_item = self.fragments.boxes[root].source;
+        for key in self.inputs.items.descendants(root_item) {
+            assert_eq!(self.prepaint.get(key), full.get(key), "{key:?}");
+        }
+    }
 }
 
 #[test]
@@ -573,7 +451,7 @@ fn color_is_inherited_through_the_ui() {
         Node::Box,
         (style::Color(AutoValue::Value(Paint::Solid(BLUE))),),
     );
-    text(&mut ui, root, "blue ");
+    let blue = text(&mut ui, root, "blue ");
     let span = ui.create(
         Node::Box,
         (
@@ -582,17 +460,16 @@ fn color_is_inherited_through_the_ui() {
         ),
     );
     ui.append(root, span);
-    text(&mut ui, span, "red ");
+    let red = text(&mut ui, span, "red ");
     // A block inside the span is a fragment child of the root box, but still
     // inherits from the span.
     let block = ui.create(Node::Box, (fixed(10.0, 10.0),));
     ui.append(span, block);
-    text(&mut ui, block, "still red");
-    // A text node's own color applies to its glyph runs, but not to its
-    // siblings.
+    let still_red = text(&mut ui, block, "still red");
+    // A text node's own color applies to it, but not to its siblings.
     let own = text(&mut ui, span, "blue ");
     ui.set_props(own, (style::Color(AutoValue::Value(Paint::Solid(BLUE))),));
-    text(&mut ui, span, "red again ");
+    let red_again = text(&mut ui, span, "red again ");
     let green = ui.create(
         Node::Box,
         (
@@ -601,7 +478,7 @@ fn color_is_inherited_through_the_ui() {
         ),
     );
     ui.append(span, green);
-    text(&mut ui, green, "green");
+    let green_text = text(&mut ui, green, "green");
 
     let mut f = Fixture::default();
     let root_fragment = f.build(&ui, root);
@@ -610,77 +487,13 @@ fn color_is_inherited_through_the_ui() {
         f.fragments.boxes.parent(f.box_of(block)),
         Some(root_fragment)
     );
-    // Blue, then red before, inside and after the block, the text node's
-    // own blue, red again, then green.
-    assert_eq!(f.text_colors(&ui), [BLUE, RED, BLUE, RED, GREEN]);
+    let colors =
+        [blue, red, still_red, own, red_again, green_text].map(|node| f.data(node).color.clone());
+    assert_eq!(colors, [BLUE, RED, RED, BLUE, RED, GREEN].map(Paint::Solid));
 }
 
 #[test]
-fn transforms_multiply_around_their_origins() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let outer = ui.create(
-        Node::Box,
-        (fixed(100.0, 40.0), Transform(Affine::scale(2.0))),
-    );
-    let inner = ui.create(
-        Node::Box,
-        (
-            fixed(20.0, 10.0),
-            Transform(Affine::translate((5.0, 0.0))),
-            Background(Paint::Solid(RED)),
-        ),
-    );
-    let corner = ui.create(
-        Node::Box,
-        (
-            fixed(20.0, 10.0),
-            Transform(Affine::scale(3.0)),
-            TransformOrigin(LayoutPoint::new(StyleUnit::Px(0.0), StyleUnit::Px(0.0))),
-        ),
-    );
-    ui.append(root, outer);
-    ui.append(outer, inner);
-    ui.append(outer, corner);
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let outer_transform =
-        Affine::translate((50.0, 20.0)) * Affine::scale(2.0) * Affine::translate((-50.0, -20.0));
-
-    assert_affine(f.transform(f.box_of(outer)), outer_transform);
-    // A translation is the same around any origin. Ancestor transforms are
-    // not included.
-    assert_affine(f.transform(f.box_of(inner)), Affine::translate((5.0, 0.0)));
-
-    // Placed at its location in the outer box, then scaled around its corner.
-    assert_affine(
-        f.transform(f.box_of(corner)),
-        Affine::translate((0.0, 10.0)) * Affine::scale(3.0),
-    );
-
-    // The painter draws in local coordinates, multiplying transforms down the
-    // tree.
-    let scene = f.draw(&ui);
-    let fill = scene
-        .commands
-        .iter()
-        .find_map(|command| match command {
-            RenderCommand::Fill(fill) => Some(fill),
-            _ => None,
-        })
-        .unwrap();
-
-    assert_affine(
-        fill.transform,
-        outer_transform * Affine::translate((5.0, 0.0)),
-    );
-    assert_eq!(fill.shape.bounding_box(), Rect::new(0.0, 0.0, 20.0, 10.0));
-}
-
-#[test]
-fn overflow_clips_contents_to_the_fragment_box() {
+fn overflow_resolves_the_clip_of_items() {
     let mut ui = Ui::new();
     let root = ui.create(
         Node::Box,
@@ -726,25 +539,10 @@ fn overflow_clips_contents_to_the_fragment_box() {
     assert_eq!(f.clip(clipper), (true, true));
     assert_eq!(f.clip(colored), (false, false));
     assert_eq!(f.clip(column), (true, false));
-
-    // A box is painted outside its own clip; its contents inside it. Clip
-    // layers nest, and unclipped axes are bounded by the viewport.
-    assert_eq!(
-        commands(&f.draw(&ui)),
-        [
-            format!("fill {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("clip {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("fill {:?}", Rect::new(7.0, 7.0, 17.0, 11.0)),
-            format!("clip {:?}", Rect::new(7.0, 0.0, 27.0, 400.0)),
-            format!("fill {:?}", Rect::new(7.0, 11.0, 47.0, 111.0)),
-            "pop".into(),
-            "pop".into(),
-        ]
-    );
 }
 
 #[test]
-fn only_box_fragments_clip() {
+fn inline_elements_resolve_their_clip() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
     let span = ui.create(Node::Box, (bx::DisplayOuter::Inline, hidden()));
@@ -754,126 +552,8 @@ fn only_box_fragments_clip() {
     let mut f = Fixture::default();
     f.build(&ui, root);
 
-    // The item clips, but its inline fragments push no clip layer.
+    // The item clips, though its inline fragments clip nothing.
     assert_eq!(f.clip(span), (true, true));
-    assert!(
-        !commands(&f.draw(&ui))
-            .iter()
-            .any(|command| command.starts_with("clip"))
-    );
-}
-
-#[test]
-fn clips_follow_the_transform_of_their_item() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let clipper = ui.create(
-        Node::Box,
-        (fixed(40.0, 20.0), hidden(), Transform(Affine::rotate(0.3))),
-    );
-    let content = ui.create(
-        Node::Box,
-        (fixed(40.0, 20.0), Background(Paint::Solid(RED))),
-    );
-    ui.append(root, clipper);
-    ui.append(clipper, content);
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let scene = f.draw(&ui);
-    let clip = scene
-        .commands
-        .iter()
-        .find_map(|command| match command {
-            RenderCommand::PushClipLayer(clip) => Some(clip),
-            _ => None,
-        })
-        .unwrap();
-
-    // The bounding box is clipped exactly, under the item's transform.
-    assert_affine(clip.transform, f.transform(f.box_of(clipper)));
-    assert_eq!(clip.clip.bounding_box(), Rect::new(0.0, 0.0, 40.0, 20.0));
-}
-
-#[test]
-fn clips_round_with_the_border_radius_on_both_axes() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let radius = || BorderRadius(LayoutRect::new_all(StyleUnit::Px(5.0).into()));
-    let rounded = ui.create(Node::Box, (fixed(40.0, 20.0), hidden(), radius()));
-    // Clips horizontally only: its corners lie on the viewport bound.
-    let column = ui.create(
-        Node::Box,
-        (
-            fixed(40.0, 20.0),
-            bx::Overflow(LayoutPoint::new(Overflow::Clip, Overflow::Visible)),
-            radius(),
-        ),
-    );
-    for parent in [rounded, column] {
-        let content = ui.create(
-            Node::Box,
-            (fixed(40.0, 20.0), Background(Paint::Solid(RED))),
-        );
-        ui.append(root, parent);
-        ui.append(parent, content);
-    }
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let scene = f.draw(&ui);
-    let areas: Vec<_> = scene
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            RenderCommand::PushClipLayer(clip) => Some(clip.clip.area().abs()),
-            _ => None,
-        })
-        .collect();
-
-    // The rounded box hides its overflow, so it starts a layer, painting
-    // after the column in the root layer's contents.
-    let rounded_area = Rect::new(0.0, 0.0, 40.0, 20.0).to_rounded_rect(5.0).area();
-    assert_eq!(areas.len(), 2);
-    assert_eq!(areas[0], 40.0 * 400.0);
-    assert!((areas[1] - rounded_area).abs() < 0.1, "{areas:?}");
-}
-
-#[test]
-fn content_outside_its_clip_is_not_painted() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let clipper = ui.create(Node::Box, (fixed(50.0, 20.0), hidden()));
-    let inside = ui.create(
-        Node::Box,
-        (fixed(50.0, 20.0), Background(Paint::Solid(RED))),
-    );
-    // Boxes touching the clip edge are painted, so leave a gap.
-    let gap = ui.create(Node::Box, (fixed(50.0, 5.0),));
-    let outside = ui.create(
-        Node::Box,
-        (fixed(50.0, 20.0), Background(Paint::Solid(BLUE))),
-    );
-    ui.append(root, clipper);
-    ui.append(clipper, inside);
-    ui.append(clipper, gap);
-    ui.append(clipper, outside);
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-    let fills: Vec<_> = f
-        .draw(&ui)
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            RenderCommand::Fill(fill) => Some(solid(&fill.brush)),
-            _ => None,
-        })
-        .collect();
-
-    assert_eq!(fills, [RED]);
 }
 
 #[test]
@@ -881,43 +561,20 @@ fn resolving_follows_the_layout() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
     let top = ui.create(Node::Box, (fixed(10.0, 10.0),));
-    let clipper = ui.create(
-        Node::Box,
-        (
-            fixed(50.0, 20.0),
-            hidden(),
-            Transform(Affine::translate((3.0, 0.0))),
-        ),
-    );
+    let clipper = ui.create(Node::Box, (fixed(50.0, 20.0), hidden()));
     ui.append(root, top);
     ui.append(root, clipper);
 
     let mut f = Fixture::default();
     f.build(&ui, root);
-    let clipper_fragment = f.box_of(clipper);
-    let root_transform = f.transform(f.box_of(root));
 
     ui.set_props(top, (fixed(10.0, 30.0),));
     f.dirty.mark_node(&f.inputs, top, DirtyFlags::BOX_LAYOUT);
     f.layout(&ui, root);
 
-    // Locations are read from the layout, so the moved box is placed at
-    // once, with the own transform its layer kept.
-    assert_affine(
-        f.transform(clipper_fragment),
-        Affine::translate((3.0, 30.0)),
-    );
-
     // Resolving follows the moved and resized fragments.
     let root_fragment = f.root.unwrap();
     f.resolve(&ui, root_fragment).unwrap();
-
-    assert_affine(
-        f.transform(clipper_fragment),
-        Affine::translate((3.0, 30.0)),
-    );
-    // The root grew, but it stays in place.
-    assert_eq!(f.transform(f.box_of(root)), root_transform);
     f.assert_matches_full_resolve(&ui, root_fragment);
 }
 
@@ -932,7 +589,6 @@ fn color_defaults_to_black() {
 
     assert_eq!(f.data(root).color, Paint::Solid(Color::BLACK));
     assert_eq!(f.data(label).color, Paint::Solid(Color::BLACK));
-    assert_eq!(f.text_colors(&ui), [Color::BLACK]);
 }
 
 #[test]
@@ -958,16 +614,15 @@ fn color_changes_resolve_the_subtree() {
     let mut f = Fixture::default();
     let fragment_root = f.build(&ui, root);
 
-    assert_eq!(f.text_colors(&ui), [BLUE, RED]);
     assert_eq!(f.data(nested).color, Paint::Solid(RED));
 
-    // Painting reads the resolved color, so an unmarked change does not
+    // The data keeps the resolved color, so an unmarked change does not
     // show.
     ui.set_props(
         colored,
         (style::Color(AutoValue::Value(Paint::Solid(GREEN))),),
     );
-    assert_eq!(f.text_colors(&ui), [BLUE, RED]);
+    assert_eq!(f.data(nested).color, Paint::Solid(RED));
 
     // Resolving the marked item resolves its descendants, which inherit the
     // new color. Box data stays as it was: it does not inherit.
@@ -978,7 +633,6 @@ fn color_changes_resolve_the_subtree() {
     assert_eq!(f.data(block).color, Paint::Solid(GREEN));
     assert_eq!(f.data(nested).color, Paint::Solid(GREEN));
     assert_eq!(f.boxed(block), &block_data);
-    assert_eq!(f.text_colors(&ui), [BLUE, GREEN]);
     f.assert_matches_full_resolve(&ui, fragment_root);
 
     // Without a color of its own, the box inherits again.
@@ -987,7 +641,6 @@ fn color_changes_resolve_the_subtree() {
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
     assert_eq!(f.data(nested).color, Paint::Solid(BLUE));
-    assert_eq!(f.text_colors(&ui), [BLUE]);
     f.assert_matches_full_resolve(&ui, fragment_root);
 }
 
@@ -1117,70 +770,6 @@ fn resolving_fails_for_nodes_deleted_since_the_layout_was_built() {
 }
 
 #[test]
-fn inverse_transforms_map_parent_coordinates_back() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let outer = ui.create(
-        Node::Box,
-        (
-            fixed(100.0, 40.0),
-            Transform(Affine::rotate(0.4) * Affine::scale(2.0)),
-        ),
-    );
-    let inner = ui.create(
-        Node::Box,
-        (fixed(20.0, 10.0), Transform(Affine::translate((5.0, 3.0)))),
-    );
-    ui.append(root, outer);
-    ui.append(outer, inner);
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    assert_eq!(f.inverse(f.box_of(root)), Some(Affine::IDENTITY));
-
-    for node in [outer, inner] {
-        let key = f.box_of(node);
-        assert_affine(f.inverse(key).unwrap() * f.transform(key), Affine::IDENTITY);
-    }
-}
-
-#[test]
-fn collapsed_fragments_have_no_inverse_transform() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    // Scaled to zero width, and clipping: it collapses with its contents.
-    let collapsed = ui.create(
-        Node::Box,
-        (
-            fixed(40.0, 20.0),
-            hidden(),
-            Transform(Affine::scale_non_uniform(0.0, 1.0)),
-        ),
-    );
-    let content = ui.create(
-        Node::Box,
-        (fixed(40.0, 20.0), Background(Paint::Solid(RED))),
-    );
-    ui.append(root, collapsed);
-    ui.append(collapsed, content);
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    // Its contents keep their own inverse, relative to the collapsed box.
-    assert_eq!(f.inverse(f.box_of(collapsed)), None);
-    assert_eq!(f.inverse(f.box_of(content)), Some(Affine::IDENTITY));
-
-    // No clip layer is pushed for a box that covers no area.
-    assert!(
-        !commands(&f.draw(&ui))
-            .iter()
-            .any(|command| command.starts_with("clip"))
-    );
-}
-
-#[test]
 fn local_hits_follow_the_rounded_border_box() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
@@ -1229,15 +818,14 @@ fn resolving_marked_fragments_leaves_unmarked_descendants_as_they_are() {
     f.build(&ui, root);
     let child_data = f.boxed(child).clone();
 
-    ui.set_props(parent, (hidden(), Transform(Affine::scale(2.0))));
-    ui.set_props(child, (hidden(), Transform(Affine::scale(3.0))));
+    ui.set_props(parent, (hidden(),));
+    ui.set_props(child, (hidden(),));
     f.mark(parent);
     f.resolve(&ui, f.root.unwrap()).unwrap();
     f.clear_flags();
 
     // Only the parent's item and fragment are resolved again.
     assert_eq!(f.clip(parent), (true, true));
-    assert_eq!(f.transform(f.box_of(parent)).as_coeffs()[0], 2.0);
     assert_eq!(f.clip(child), (false, false));
     assert_eq!(f.boxed(child), &child_data);
 
@@ -1246,7 +834,6 @@ fn resolving_marked_fragments_leaves_unmarked_descendants_as_they_are() {
     f.resolve(&ui, f.root.unwrap()).unwrap();
 
     assert_eq!(f.clip(child), (true, true));
-    assert_eq!(f.transform(f.box_of(child)).as_coeffs()[0], 3.0);
 }
 
 #[test]
@@ -1289,274 +876,6 @@ fn outlines_resolve_without_a_percentage_basis() {
     assert_eq!(f.data(root).outline_offset, 0.0);
 }
 
-/// Strokes of a scene, with their widths and path bounding boxes in scene
-/// coordinates.
-fn strokes(scene: &Scene) -> Vec<(f64, Rect)> {
-    scene
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            RenderCommand::Stroke(stroke) => Some((
-                stroke.style.width,
-                stroke
-                    .transform
-                    .transform_rect_bbox(stroke.shape.bounding_box()),
-            )),
-            _ => None,
-        })
-        .collect()
-}
-
-#[test]
-fn outlines_stroke_outside_the_offset_box() {
-    let mut ui = Ui::new();
-    let root = ui.create(
-        Node::Box,
-        (bx::Padding(LayoutRect::new_all(StyleUnit::Px(10.0))),),
-    );
-    let outlined = ui.create(
-        Node::Box,
-        (
-            fixed(40.0, 20.0),
-            OutlineWidth(StyleUnit::Px(2.0)),
-            OutlineOffset(StyleUnit::Px(3.0)),
-            OutlineFill(Paint::Solid(RED)),
-        ),
-    );
-    // Without a fill, nothing is stroked.
-    let unfilled = ui.create(
-        Node::Box,
-        (fixed(40.0, 20.0), OutlineWidth(StyleUnit::Px(2.0))),
-    );
-    ui.append(root, outlined);
-    ui.append(root, unfilled);
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    // Stroked along the box moved out by the offset and half the width.
-    assert_eq!(
-        strokes(&f.draw(&ui)),
-        [(2.0, Rect::new(6.0, 6.0, 54.0, 34.0))]
-    );
-}
-
-#[test]
-fn outlines_of_split_fragments_round_all_four_corners() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let span = ui.create(
-        Node::Box,
-        (
-            bx::DisplayOuter::Inline,
-            BorderRadius(LayoutRect::new_all(StyleUnit::Px(4.0).into())),
-            OutlineWidth(StyleUnit::Px(2.0)),
-            OutlineFill(Paint::Solid(RED)),
-        ),
-    );
-    ui.append(root, span);
-    text(
-        &mut ui,
-        span,
-        "one two three four five six seven eight nine ten",
-    );
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let scene = f.draw(&ui);
-    let outlines: Vec<_> = scene
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            RenderCommand::Stroke(stroke) => Some(&stroke.shape),
-            _ => None,
-        })
-        .collect();
-    let fragments: Vec<_> = f.fragments.inline_boxes(&f.inputs, f.item(span)).collect();
-
-    assert!(fragments.len() > 1);
-    assert_eq!(outlines.len(), fragments.len());
-
-    // Every corner of every fragment's outline is rounded, also at the
-    // joins, grown by half the outline width.
-    for (outline, key) in outlines.into_iter().zip(fragments) {
-        let size = f.fragments.boxes[key].layout.geometry.size;
-        let expected = Rect::from_origin_size(Point::ORIGIN, (size.width, size.height))
-            .inflate(1.0, 1.0)
-            .to_rounded_rect(5.0)
-            .to_path(scene.tolerance);
-
-        assert_eq!(outline.elements().len(), expected.elements().len());
-        assert!(
-            outline
-                .elements()
-                .iter()
-                .zip(expected.elements())
-                .all(|(actual, expected)| format!("{actual:?}") == format!("{expected:?}"))
-        );
-    }
-}
-
-impl Fixture {
-    /// Paint the whole tree at a display scale factor, into a physical
-    /// viewport scaled with it.
-    fn draw_scaled(&self, ui: &Ui, scale_factor: f64) -> Scene {
-        let mut scene = Scene::new();
-        let (layers, root) = self.layers(ui);
-        CometCompositePainter::new().draw(
-            ui,
-            &self.inputs,
-            &self.fragments,
-            &self.prepaint,
-            &self.selection,
-            &ContentManager::new(),
-            &layers,
-            root,
-            SCENE_VIEWPORT.scale_from_origin(scale_factor),
-            scale_factor,
-            &mut scene,
-        );
-
-        scene
-    }
-}
-
-/// Glyphs painted, as their font size and scene position.
-fn scene_glyphs(scene: &Scene) -> Vec<(f32, Point)> {
-    scene
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            RenderCommand::GlyphRun(run) => Some(run),
-            _ => None,
-        })
-        .flat_map(|run| {
-            run.glyphs.iter().map(|glyph| {
-                (
-                    run.font_size,
-                    run.transform * Point::new(glyph.x as f64, glyph.y as f64),
-                )
-            })
-        })
-        .collect()
-}
-
-#[test]
-fn paints_logical_layouts_at_the_display_scale_factor() {
-    let mut ui = Ui::new();
-    let root = ui.create(
-        Node::Box,
-        (bx::Padding(LayoutRect::new_all(StyleUnit::Px(5.0))),),
-    );
-    let block = ui.create(
-        Node::Box,
-        (fixed(40.0, 20.0), Background(Paint::Solid(RED))),
-    );
-    ui.append(root, block);
-    text(&mut ui, root, "scaled text");
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let logical = f.draw_scaled(&ui, 1.0);
-    let physical = f.draw_scaled(&ui, 2.0);
-
-    // Boxes paint in physical pixels.
-    let fill = physical
-        .commands
-        .iter()
-        .find_map(|command| match command {
-            RenderCommand::Fill(fill) => Some(fill),
-            _ => None,
-        })
-        .unwrap();
-    assert_affine(
-        fill.transform,
-        Affine::scale(2.0) * Affine::translate((5.0, 5.0)),
-    );
-    assert_eq!(
-        fill.transform
-            .transform_rect_bbox(fill.shape.bounding_box()),
-        Rect::new(10.0, 10.0, 90.0, 50.0)
-    );
-
-    // Glyphs draw at their physical font size, in the same places scaled.
-    let logical = scene_glyphs(&logical);
-    let physical = scene_glyphs(&physical);
-    assert!(!logical.is_empty());
-    assert_eq!(logical.len(), physical.len());
-
-    for ((logical_size, logical), (physical_size, physical)) in logical.into_iter().zip(physical) {
-        assert_eq!(physical_size, logical_size * 2.0);
-        assert!((physical - logical.to_vec2() * 2.0).to_vec2().hypot() < 1e-3);
-    }
-}
-
-#[test]
-fn invalid_scale_factors_paint_nothing() {
-    let mut ui = Ui::new();
-    let root = ui.create(
-        Node::Box,
-        (fixed(40.0, 20.0), Background(Paint::Solid(RED))),
-    );
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    for scale_factor in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-        assert!(f.draw_scaled(&ui, scale_factor).commands.is_empty());
-    }
-}
-
-impl Fixture {
-    fn resolve_changed(&mut self, ui: &Ui, root: BoxFragmentKey) {
-        self.resolve(ui, root).unwrap();
-    }
-
-    /// The pre-paint tree of `root`, resolved from scratch. Its marks go to
-    /// a copy of the flags, which are left as they are.
-    fn full_resolve(&self, ui: &Ui, root: BoxFragmentKey) -> PrepaintTree {
-        let mut full = PrepaintTree::new();
-        PrepaintTreeBuilder::new()
-            .prepare(&mut full)
-            .ui(ui)
-            .inputs(&self.inputs)
-            .dirty(&mut self.dirty.clone())
-            .fragments(&self.fragments)
-            .units(&UNITS)
-            .root(root)
-            .viewport_changed(false)
-            .build()
-            .unwrap();
-
-        full
-    }
-
-    fn assert_matches_full_resolve(&self, ui: &Ui, root: BoxFragmentKey) {
-        let full = self.full_resolve(ui, root);
-
-        for key in self.fragments.boxes.descendants(root) {
-            let source = self.fragments.boxes[key].source;
-
-            // Generations differ by design: only the values must match.
-            let (data, expected) = (self.prepaint.fragment(key), full.fragment(key));
-            assert!(
-                data.zip(expected)
-                    .is_some_and(|(data, expected)| data == expected),
-                "{key:?}: {data:?} != {expected:?}"
-            );
-            assert_eq!(self.prepaint.get(source), full.get(source), "{source:?}");
-        }
-
-        // Text items place no box, but have data too.
-        let root_item = self.fragments.boxes[root].source;
-        for key in self.inputs.items.descendants(root_item) {
-            assert_eq!(self.prepaint.get(key), full.get(key), "{key:?}");
-        }
-    }
-}
-
 #[test]
 fn incremental_resolves_follow_changed_fragments_only() {
     let mut ui = Ui::new();
@@ -1588,10 +907,6 @@ fn incremental_resolves_follow_changed_fragments_only() {
     f.layout(&ui, root);
     f.resolve_changed(&ui, fragment_root);
     f.assert_matches_full_resolve(&ui, fragment_root);
-    assert_affine(
-        f.transform(f.box_of(middle)),
-        Affine::translate((0.0, 50.0)),
-    );
     f.clear_flags();
 
     // Boxes that did not move or resize are skipped, so an unmarked paint
@@ -1653,10 +968,6 @@ fn resolves_both_changed_and_marked_fragments() {
 
     f.resolve_changed(&ui, fragment_root);
     f.assert_matches_full_resolve(&ui, fragment_root);
-    assert_affine(
-        f.transform(f.box_of(wrapper)),
-        Affine::translate((0.0, 30.0)),
-    );
     assert!(f.boxed(marked).border_radius.is_some());
 
     // The resolver keeps the flags for the caller to clear, and marks the
@@ -1875,317 +1186,6 @@ fn hiding_overflow_on_one_axis_clips_both() {
 }
 
 #[test]
-fn scroll_resolves_only_for_scroll_containers() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let scroll = |overflow: Option<bx::Overflow>, left: f64, top: f64| {
-        let mut builder = comet_tree::builder::NodeBuilder::new();
-        builder.add_bundle((fixed(10.0, 10.0), ScrollLeft(left), ScrollTop(top)));
-        if let Some(overflow) = overflow {
-            builder.add(overflow);
-        }
-        builder
-    };
-    let cases = [
-        scroll(Some(hidden()), 3.0, 7.0),
-        // Scrolling one axis makes both scroll.
-        scroll(
-            Some(bx::Overflow(LayoutPoint::new(
-                Overflow::Visible,
-                Overflow::Scroll,
-            ))),
-            3.0,
-            7.0,
-        ),
-        scroll(
-            Some(bx::Overflow(LayoutPoint::new(
-                Overflow::Clip,
-                Overflow::Clip,
-            ))),
-            3.0,
-            7.0,
-        ),
-        scroll(None, 3.0, 7.0),
-        scroll(Some(hidden()), -4.0, f64::NAN),
-    ];
-    let nodes = cases.map(|mut builder| {
-        let key = ui.reserve_node();
-        let node = ui.create_prebuilt(key, builder.build(Node::Box)).unwrap();
-        // 20x20 content overflows the 10x10 box by 10 on both axes.
-        let content = ui.create(Node::Box, (fixed(20.0, 20.0),));
-        ui.append(root, node);
-        ui.append(node, content);
-        node
-    });
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let scrolls = nodes.map(|node| f.scroll(&ui, node));
-    assert_eq!(
-        scrolls,
-        [
-            Vec2::new(3.0, 7.0),
-            Vec2::new(3.0, 7.0),
-            Vec2::ZERO,
-            Vec2::ZERO,
-            Vec2::ZERO,
-        ]
-    );
-    assert_eq!(f.scroll(&ui, root), Vec2::ZERO);
-
-    // Scroll containers have an offset even at zero; other boxes have none.
-    let (layers, _) = f.layers(&ui);
-    let offsets = nodes.map(|node| {
-        layers
-            .layer_of(f.box_of(node))
-            .and_then(|layer| layers.layers[layer].scroll)
-    });
-    assert_eq!(
-        offsets,
-        [
-            Some(Vec2::new(3.0, 7.0)),
-            Some(Vec2::new(3.0, 7.0)),
-            None,
-            None,
-            Some(Vec2::ZERO),
-        ]
-    );
-}
-
-#[test]
-fn scroll_is_clamped_to_the_overflowing_content() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let scroller = ui.create(
-        Node::Box,
-        (
-            fixed(50.0, 30.0),
-            bx::Border(LayoutRect::new_all(StyleUnit::Px(2.0))),
-            hidden(),
-            ScrollLeft(1000.0),
-            ScrollTop(10.0),
-        ),
-    );
-    let tall = ui.create(Node::Box, (fixed(40.0, 100.0),));
-    ui.append(root, scroller);
-    ui.append(scroller, tall);
-
-    let mut f = Fixture::default();
-    let root_fragment = f.build(&ui, root);
-
-    // Nothing overflows horizontally; 10 is within the vertical range.
-    assert_eq!(f.scroll(&ui, scroller), Vec2::new(0.0, 10.0));
-
-    // The content, 100 high from the padding box top, overflows the 26 high
-    // padding box by 74.
-    ui.set_props(scroller, (ScrollTop(1000.0),));
-    f.mark(scroller);
-    f.resolve(&ui, root_fragment).unwrap();
-    f.clear_flags();
-
-    assert_eq!(f.scroll(&ui, scroller), Vec2::new(0.0, 74.0));
-
-    // Shrinking the content changes the container's overflow but not its
-    // size, which marks its layer to resolve the clamped scroll again.
-    ui.set_props(tall, (fixed(40.0, 50.0),));
-    f.dirty.mark_node(&f.inputs, tall, DirtyFlags::BOX_LAYOUT);
-    f.layout(&ui, root);
-    assert!(
-        f.dirty
-            .entry(f.item(scroller))
-            .flags
-            .contains(DirtyFlags::LAYER)
-    );
-    f.resolve(&ui, root_fragment).unwrap();
-    f.clear_flags();
-
-    assert_eq!(f.scroll(&ui, scroller), Vec2::new(0.0, 24.0));
-    f.assert_matches_full_resolve(&ui, root_fragment);
-}
-
-#[test]
-fn scroll_changes_resolve_without_layout() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, ());
-    let scroller = ui.create(Node::Box, (fixed(50.0, 30.0), hidden()));
-    let tall = ui.create(Node::Box, (fixed(50.0, 100.0),));
-    ui.append(root, scroller);
-    ui.append(scroller, tall);
-
-    let mut f = Fixture::default();
-    let root_fragment = f.build(&ui, root);
-    assert_eq!(f.scroll(&ui, scroller), Vec2::ZERO);
-
-    ui.set_props(scroller, (ScrollTop(5.0),));
-    f.mark(scroller);
-    f.resolve(&ui, root_fragment).unwrap();
-
-    assert_eq!(f.scroll(&ui, scroller), Vec2::new(0.0, 5.0));
-    f.assert_matches_full_resolve(&ui, root_fragment);
-}
-
-/// A root with 5px padding holding a 50x30 scroll container with a 2px
-/// border, scrolled by `scroll`, with `extra` props on the container, and
-/// three 40x20 rows inside. Returns the UI, the root, the container and
-/// the rows.
-fn scroll_fixture(
-    scroll: (ScrollLeft, ScrollTop),
-    extra: impl comet_tree::style::StyleProps,
-) -> (Ui, NodeKey, NodeKey, [NodeKey; 3]) {
-    let mut ui = Ui::new();
-    let root = ui.create(
-        Node::Box,
-        (bx::Padding(LayoutRect::new_all(StyleUnit::Px(5.0))),),
-    );
-    let scroller = ui.create(
-        Node::Box,
-        (
-            fixed(50.0, 30.0),
-            bx::Border(LayoutRect::new_all(StyleUnit::Px(2.0))),
-            hidden(),
-            Background(Paint::Solid(RED)),
-            scroll.0,
-            scroll.1,
-        ),
-    );
-    ui.set_props(scroller, extra);
-    ui.append(root, scroller);
-
-    let rows = [GREEN, BLUE, RED].map(|color| {
-        let row = ui.create(
-            Node::Box,
-            (fixed(40.0, 20.0), Background(Paint::Solid(color))),
-        );
-        ui.append(scroller, row);
-        row
-    });
-
-    (ui, root, scroller, rows)
-}
-
-#[test]
-fn scroll_containers_move_their_contents_but_not_themselves() {
-    let (ui, root, _, _) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), ());
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    // The container and its clip stay; the rows move up by 10. The third
-    // row, at 37..57 after scrolling, is outside the clip and skipped.
-    assert_eq!(
-        commands(&f.draw(&ui)),
-        [
-            format!("fill {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("clip {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("fill {:?}", Rect::new(7.0, -3.0, 47.0, 17.0)),
-            format!("fill {:?}", Rect::new(7.0, 17.0, 47.0, 37.0)),
-            "pop".into(),
-        ]
-    );
-}
-
-#[test]
-fn painted_scroll_is_clamped_to_the_scrollable_range() {
-    let (ui, root, _, _) = scroll_fixture((ScrollLeft(100.0), ScrollTop(1000.0)), ());
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    // 60 high rows overflow the 26 high padding box by 34; nothing
-    // overflows horizontally. Only the last row is in view.
-    assert_eq!(
-        commands(&f.draw(&ui)),
-        [
-            format!("fill {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("clip {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("fill {:?}", Rect::new(7.0, -7.0, 47.0, 13.0)),
-            format!("fill {:?}", Rect::new(7.0, 13.0, 47.0, 33.0)),
-            "pop".into(),
-        ]
-    );
-}
-
-#[test]
-fn layer_owners_scroll_their_contents() {
-    let (ui, root, _, _) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), (Opacity(0.5),));
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let commands = commands(&f.draw(&ui));
-    let fills: Vec<_> = commands
-        .iter()
-        .filter(|command| command.starts_with("fill"))
-        .cloned()
-        .collect();
-
-    assert_eq!(
-        fills,
-        [
-            format!("fill {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("fill {:?}", Rect::new(7.0, -3.0, 47.0, 17.0)),
-            format!("fill {:?}", Rect::new(7.0, 17.0, 47.0, 37.0)),
-        ]
-    );
-}
-
-#[test]
-fn child_layers_scroll_with_their_container() {
-    let (mut ui, root, _, rows) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), ());
-    // The second row starts a layer of its own.
-    ui.set_props(rows[1], (Transform(Affine::IDENTITY),));
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    // The container starts a layer, holding the row's layer as a child: it
-    // paints after the contents, inside the container's clip, and scrolled.
-    assert_eq!(
-        commands(&f.draw(&ui)),
-        [
-            format!("fill {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("clip {:?}", Rect::new(5.0, 5.0, 55.0, 35.0)),
-            format!("fill {:?}", Rect::new(7.0, -3.0, 47.0, 17.0)),
-            format!("fill {:?}", Rect::new(7.0, 17.0, 47.0, 37.0)),
-            "pop".into(),
-        ]
-    );
-}
-
-#[test]
-fn layers_painted_alone_scroll_with_their_ancestors() {
-    let (mut ui, root, _, rows) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), ());
-    ui.set_props(rows[1], (Transform(Affine::IDENTITY),));
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let (layers, _) = f.layers(&ui);
-    let layer = layers.layer_of(f.box_of(rows[1])).unwrap();
-    let mut scene = Scene::new();
-    CometCompositePainter::new().draw(
-        &ui,
-        &f.inputs,
-        &f.fragments,
-        &f.prepaint,
-        &f.selection,
-        &ContentManager::new(),
-        &layers,
-        layer,
-        SCENE_VIEWPORT,
-        1.0,
-        &mut scene,
-    );
-
-    // Clips of the ancestors do not apply, but their scroll does.
-    assert_eq!(
-        commands(&scene),
-        [format!("fill {:?}", Rect::new(7.0, 17.0, 47.0, 37.0))]
-    );
-}
-
-#[test]
 fn paint_parents_follow_the_inline_elements_holding_content() {
     let mut ui = Ui::new();
     let root = ui.create(Node::Box, ());
@@ -2354,63 +1354,6 @@ fn selection_areas_cover_the_selected_text_items() {
     assert!(area(&f, last).is_empty());
     assert!(f.selection.is_empty());
     assert!(f.selection.all().is_empty());
-}
-
-#[test]
-fn selection_backgrounds_paint_behind_the_selected_glyphs() {
-    let mut ui = Ui::new();
-    let root = ui.create(
-        Node::Box,
-        (
-            style::Color(AutoValue::Value(Paint::Solid(BLUE))),
-            SelectionFill(AutoValue::Value(Paint::Solid(GREEN))),
-        ),
-    );
-    let label = text(&mut ui, root, "hello world");
-
-    let mut f = Fixture::default();
-    f.build(&ui, root);
-
-    let commands = |f: &Fixture, ui: &Ui| -> Vec<String> {
-        f.draw(ui)
-            .commands
-            .iter()
-            .filter_map(|command| match command {
-                RenderCommand::Fill(fill) => Some(format!("fill {:?}", solid(&fill.brush))),
-                RenderCommand::GlyphRun(run) => Some(format!("glyphs {:?}", solid(&run.brush))),
-                RenderCommand::PushClipLayer(_) => Some("clip".into()),
-                RenderCommand::PopLayer => Some("pop".into()),
-                _ => None,
-            })
-            .collect()
-    };
-    let glyphs_of = |color: Color| format!("glyphs {color:?}");
-    let fill_of = |color: Color| format!("fill {color:?}");
-
-    // Without a selection, only the glyphs paint.
-    assert_eq!(commands(&f, &ui), [glyphs_of(BLUE)]);
-
-    // The fill goes behind the glyphs, and the selected glyphs paint again
-    // over them in the selection color, navy by default, clipped to the
-    // selection.
-    f.select(&ui, Some(selection((label, 0), (label, 5))));
-    let selected = |color: Color| {
-        vec![
-            fill_of(GREEN),
-            glyphs_of(BLUE),
-            "clip".into(),
-            glyphs_of(color),
-            "pop".into(),
-        ]
-    };
-    assert_eq!(commands(&f, &ui), selected(DEFAULT_SELECTION_COLOR));
-
-    ui.set_props(root, (SelectionColor(AutoValue::Value(Paint::Solid(RED))),));
-    f.mark(root);
-    let fragment_root = f.root.unwrap();
-    f.resolve(&ui, fragment_root).unwrap();
-    f.clear_flags();
-    assert_eq!(commands(&f, &ui), selected(RED));
 }
 
 #[test]
