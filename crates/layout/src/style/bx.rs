@@ -6,7 +6,7 @@ use kurbo;
 use parley;
 use taffy;
 
-use crate::container::ContainerLayout;
+use crate::container::ContainerAlgorithm;
 use comet_geom as geometry;
 use comet_geom::{AutoValue, Point, Rect, StyleUnit};
 
@@ -26,7 +26,7 @@ pub enum DisplayInner {
     /// Generate layout boxes and display children using Flow layout.
     Flow,
     /// Lay out independent child boxes using a custom algorithm.
-    Container(Arc<dyn ContainerLayout>),
+    Container(Arc<dyn ContainerAlgorithm>),
     /// Establish a new flow context and layout children inside.
     FlowRoot,
     /// Display the external content of the id inside, sized and drawn by

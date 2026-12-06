@@ -6,7 +6,7 @@ use std::sync::{
 
 use comet_geom::{AutoValue, Size, StyleUnit};
 use comet_layout::{
-    container::{ContainerContext, ContainerLayout},
+    container::{ContainerContext, ContainerAlgorithm},
     dirty::{DirtyFlags, DirtyMap},
     fragment::{
         BoxFragmentKey, ChildLayoutType, NodeLayoutBits, builder::FragmentTreeBuilder,
@@ -30,7 +30,7 @@ struct Row {
     calls: Arc<AtomicU32>,
 }
 
-impl ContainerLayout for Row {
+impl ContainerAlgorithm for Row {
     fn layout(
         &self,
         context: &mut ContainerContext<'_, '_>,
@@ -319,7 +319,7 @@ struct Probe {
     probe: Arc<AtomicU32>,
 }
 
-impl ContainerLayout for Probe {
+impl ContainerAlgorithm for Probe {
     fn layout(
         &self,
         context: &mut ContainerContext<'_, '_>,

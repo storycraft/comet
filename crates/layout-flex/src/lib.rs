@@ -26,26 +26,26 @@ pub mod style;
 use std::sync::{Arc, LazyLock};
 
 use comet_layout::{
-    container::{ContainerContext, ContainerLayout},
+    container::{ContainerContext, ContainerAlgorithm},
     fragment::NodeLayoutBits,
 };
 
 /// The flexbox algorithm, shared by every flex container.
-static FLEX: LazyLock<Arc<dyn ContainerLayout>> = LazyLock::new(|| Arc::new(Flex));
+static FLEX: LazyLock<Arc<dyn ContainerAlgorithm>> = LazyLock::new(|| Arc::new(Flex));
 
 /// The flexbox container algorithm, for [`DisplayInner::Container`].
 /// Configure each container and its children with the properties in
 /// [`styles`]. Every call returns the same shared instance.
 ///
 /// [`DisplayInner::Container`]: comet_layout::style::bx::DisplayInner::Container
-pub fn flex() -> Arc<dyn ContainerLayout> {
+pub fn flex() -> Arc<dyn ContainerAlgorithm> {
     FLEX.clone()
 }
 
 /// A flexbox algorithm with configuration supplied by node style properties.
 struct Flex;
 
-impl ContainerLayout for Flex {
+impl ContainerAlgorithm for Flex {
     fn layout(
         &self,
         context: &mut ContainerContext<'_, '_>,

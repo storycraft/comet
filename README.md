@@ -28,7 +28,7 @@ Composed with multiple prop types, including unresolved styles and other data.
 - Flow layout(Block + Inline) is builtin.
   - Flow layout requires complex integration between `parley` and `taffy`.
   - Most of rich text styling can be done seamlessly using only boxes and texts.
-- Custom container layout algorithm can be defined via `ContainerLayout` trait.
+- Custom container layout algorithm can be defined via `ContainerAlgorithm` trait.
 
 ### Content
 

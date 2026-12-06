@@ -14,7 +14,7 @@ use comet_tree::{
 
 use super::builder::{Fixture, text};
 use crate::{
-    container::{ContainerContext, ContainerLayout},
+    container::{ContainerContext, ContainerAlgorithm},
     dirty::{DirtyFlags, DirtyMap},
     fragment::{BoxFragmentType, NodeLayoutBits, builder::FragmentTreeBuilder, tree::FragmentTree},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
@@ -26,7 +26,7 @@ use comet_geom::{AutoValue, Size, StyleUnit};
 /// dimensions, and returns the given bits.
 struct Counted(Arc<AtomicU32>, NodeLayoutBits);
 
-impl ContainerLayout for Counted {
+impl ContainerAlgorithm for Counted {
     fn layout(
         &self,
         _: &mut ContainerContext<'_, '_>,

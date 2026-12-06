@@ -14,7 +14,7 @@ use crate::{
 use comet_geom::StyleUnit;
 
 /// A custom layout algorithm for one box and its direct children.
-pub trait ContainerLayout: Send + Sync {
+pub trait ContainerAlgorithm: Send + Sync {
     /// Lay out this container using the original Taffy input and return its
     /// border-box size and layout metadata. The algorithm owns its sizing
     /// constraints, padding and border, available through `context.style()`.
