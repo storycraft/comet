@@ -857,6 +857,7 @@ version = "0.1.0"
 dependencies = [
  "anyrender",
  "bon",
+ "comet-content",
  "comet-geom",
  "comet-layout",
  "comet-prepaint",
@@ -866,6 +867,7 @@ dependencies = [
  "parley",
  "peniko",
  "slotmap",
+ "taffy",
 ]
 
 [[package]]

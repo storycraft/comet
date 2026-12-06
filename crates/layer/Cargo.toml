@@ -19,3 +19,7 @@ peniko = { workspace = true }
 kurbo = { workspace = true }
 anyrender = { workspace = true }
 slotmap = { workspace = true }
+
+[dev-dependencies]
+comet-content = { workspace = true }
+taffy = { workspace = true }
