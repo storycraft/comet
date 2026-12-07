@@ -16,7 +16,7 @@ use crate::{
     fragment::{BoxRole, boxes_of, paint_props},
     style::{
         self, BorderRadius, CaretColor, CaretVisibility, OutlineOffset, OutlineWidth, Paint,
-        Selectable, SelectionColor, SelectionFill, TextDecorationColor, UserSelect,
+        Selectable, SelectionColor, SelectionFill, TextDecorationColor, UserSelect, ZIndex2,
     },
     tree::PrepaintTree,
 };
@@ -401,6 +401,12 @@ impl Sources<'_> {
 
         let box_decoration_break = props.get_cloned().unwrap_or_default();
 
+        let ZIndex2(z_index) = props.get_or_default();
+        let z_index = match z_index {
+            AutoValue::Value(z_index) => Some(z_index),
+            AutoValue::Auto => None,
+        };
+
         // As in CSS and Taffy, a box scrolling or hiding its overflow on one
         // axis clips both, while `clip` only clips its own axis. Layout
         // overflow stops at the same clips.
@@ -429,6 +435,7 @@ impl Sources<'_> {
             caret_visible,
             caret_color,
             text_decoration_color,
+            z_index,
         })
     }
 }

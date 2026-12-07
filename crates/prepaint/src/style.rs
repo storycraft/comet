@@ -89,6 +89,14 @@ define_style_props!(
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub TextDecorationColor: AutoValue<peniko::Color> = AutoValue::Auto;
 
+    // Stacking
+    /// Stacking order of a box among its siblings: higher values paint
+    /// above lower ones, and negative values paint below the parent's own
+    /// content. Auto stacks in tree order. Not inherited. Resolved into
+    /// [`LayoutInputData::z_index`](crate::LayoutInputData::z_index).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub ZIndex2: AutoValue<i32> = AutoValue::Auto;
+
 );
 
 /// How the text of a node and its descendants can be selected, set with
