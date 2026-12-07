@@ -1,0 +1,377 @@
+use comet_content::manager::ContentManager;
+use comet_geom::{AutoValue, Size, StyleUnit, UnitResolveContext};
+use comet_layout::{
+    fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
+    style::LayoutConstraint,
+};
+use comet_paint2::walk::{PaintStep, PaintWalker};
+use comet_prelayout::{
+    dirty::DirtyMap,
+    input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
+    style::bx,
+};
+use comet_prepaint::{builder::PrepaintTreeBuilder, style::ZIndex2, tree::PrepaintTree};
+use comet_tree::{
+    node::{Node, NodeKey, Text},
+    ui::Ui,
+};
+
+const VIEWPORT: Size<f64> = Size::new(120.0, 400.0);
+const UNITS: UnitResolveContext = LayoutConstraint::new_root(VIEWPORT, 16.0, 1.0).units;
+
+/// Input, fragment and pre-paint trees of one UI root.
+#[derive(Default)]
+struct Fixture {
+    inputs: LayoutInputTree,
+    dirty: DirtyMap,
+    fragments: FragmentTree,
+    prepaint: PrepaintTree,
+    resolver: PrepaintTreeBuilder,
+    input_builder: LayoutInputTreeBuilder,
+    builder: FragmentTreeBuilder,
+    fonts: parley::FontContext,
+    walker: PaintWalker,
+}
+
+impl Fixture {
+    fn build(&mut self, ui: &Ui, node: NodeKey) -> BoxFragmentKey {
+        let input_root = self
+            .input_builder
+            .prepare(&mut self.inputs, &mut self.dirty)
+            .ui(ui)
+            .source(node)
+            .root_font_size(16.0)
+            .viewport(VIEWPORT)
+            .build()
+            .unwrap();
+        let root = self
+            .builder
+            .prepare(&mut self.fragments, &mut self.dirty)
+            .ui(ui)
+            .tree(&self.inputs)
+            .contents(&ContentManager::new())
+            .fonts(&mut self.fonts)
+            .root(input_root)
+            .constraint(&LayoutConstraint::new_root(VIEWPORT, 16.0, 1.0))
+            .build()
+            .unwrap();
+        self.resolver
+            .prepare(&mut self.prepaint)
+            .ui(ui)
+            .inputs(&self.inputs)
+            .dirty(&mut self.dirty)
+            .fragments(&self.fragments)
+            .units(&UNITS)
+            .root(root)
+            .viewport_changed(false)
+            .build()
+            .unwrap();
+        self.dirty.clear(&self.inputs, input_root);
+
+        root
+    }
+
+    fn box_of(&self, node: NodeKey) -> BoxFragmentKey {
+        self.fragments
+            .box_fragment(self.inputs.item_for_node(node).unwrap())
+            .unwrap()
+    }
+
+    /// The node generating `fragment`.
+    fn node(&self, fragment: FragmentRef) -> NodeKey {
+        let source = match fragment {
+            FragmentRef::Box(key) => self.fragments.boxes[key].source,
+            FragmentRef::Inline { owner, index } => {
+                self.fragments.inline_layout(owner).unwrap().items[index as usize].source
+            }
+        };
+
+        self.inputs.items.get(source).unwrap().node
+    }
+
+    /// The steps of a walk from `start`, as entered or left nodes.
+    fn steps(&mut self, start: BoxFragmentKey) -> Vec<Step> {
+        let walk = self.walker.walk(&self.fragments, &self.prepaint, start);
+        let steps: Vec<_> = walk.collect();
+
+        steps.into_iter().map(|step| self.step(step)).collect()
+    }
+
+    fn step(&self, step: PaintStep) -> Step {
+        match step {
+            PaintStep::Enter(fragment) => Step::Enter(self.node(fragment)),
+            PaintStep::Leave(fragment) => Step::Leave(self.node(fragment)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Enter(NodeKey),
+    Leave(NodeKey),
+}
+
+use Step::{Enter, Leave};
+
+fn fixed(width: f64, height: f64) -> bx::Size {
+    let px = |value| AutoValue::Value(StyleUnit::Px(value));
+    bx::Size(Size::new(px(width), px(height)))
+}
+
+fn z(value: i32) -> ZIndex2 {
+    ZIndex2(AutoValue::Value(value))
+}
+
+fn block(ui: &mut Ui, parent: NodeKey, z_index: Option<i32>) -> NodeKey {
+    let node = match z_index {
+        Some(value) => ui.create(Node::Box, (fixed(10.0, 10.0), z(value))),
+        None => ui.create(Node::Box, (fixed(10.0, 10.0),)),
+    };
+    ui.append(parent, node);
+    node
+}
+
+/// Enter and leave `node` with nothing inside.
+fn leaf(node: NodeKey) -> [Step; 2] {
+    [Enter(node), Leave(node)]
+}
+
+#[test]
+fn walks_in_tree_order_without_z_index() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = ui.create(Node::Box, ());
+    ui.append(root, a);
+    let a1 = block(&mut ui, a, None);
+    let b = block(&mut ui, root, None);
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+
+    assert_eq!(
+        f.steps(start),
+        [
+            vec![Enter(root), Enter(a)],
+            leaf(a1).to_vec(),
+            vec![Leave(a)],
+            leaf(b).to_vec(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn stacking_contexts_paint_around_the_flow_by_z_index() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = block(&mut ui, root, Some(1));
+    let b = ui.create(Node::Box, ());
+    ui.append(root, b);
+    let c = block(&mut ui, b, Some(-1));
+    let d = block(&mut ui, b, Some(0));
+    let e = block(&mut ui, root, Some(1));
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+
+    // Negative contexts, the flow, then the others, stable at equal z.
+    assert_eq!(
+        f.steps(start),
+        [
+            vec![Enter(root)],
+            leaf(c).to_vec(),
+            leaf(b).to_vec(),
+            leaf(d).to_vec(),
+            leaf(a).to_vec(),
+            leaf(e).to_vec(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn nested_stacking_contexts_stay_in_their_context() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = ui.create(Node::Box, (z(1),));
+    ui.append(root, a);
+    let inner = block(&mut ui, a, Some(-5));
+    let plain = block(&mut ui, a, None);
+    let b = block(&mut ui, root, None);
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+
+    // `inner` paints below the flow of `a`, not below the root's.
+    assert_eq!(
+        f.steps(start),
+        [
+            vec![Enter(root)],
+            leaf(b).to_vec(),
+            vec![Enter(a)],
+            leaf(inner).to_vec(),
+            leaf(plain).to_vec(),
+            vec![Leave(a)],
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn starting_box_is_a_stacking_context_whatever_its_z_index() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = ui.create(Node::Box, ());
+    ui.append(root, a);
+    let raised = block(&mut ui, a, Some(2));
+    let plain = block(&mut ui, a, None);
+    let sibling = block(&mut ui, root, Some(-1));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let start = f.box_of(a);
+
+    assert_eq!(
+        f.steps(start),
+        [
+            vec![Enter(a)],
+            leaf(plain).to_vec(),
+            leaf(raised).to_vec(),
+            vec![Leave(a)],
+        ]
+        .concat()
+    );
+    assert!(!f.steps(start).contains(&Enter(sibling)));
+
+    // A start setting a z index walks the same.
+    let start = f.box_of(raised);
+    assert_eq!(f.steps(start), leaf(raised));
+}
+
+#[test]
+fn skipping_children_keeps_the_stacking_contexts_they_hold() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = ui.create(Node::Box, ());
+    ui.append(root, a);
+    let hidden = block(&mut ui, a, None);
+    let raised = block(&mut ui, a, Some(1));
+    let b = ui.create(Node::Box, (z(2),));
+    ui.append(root, b);
+    let inside = block(&mut ui, b, Some(-1));
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+    let skipped = [FragmentRef::Box(f.box_of(a)), FragmentRef::Box(f.box_of(b))];
+    let mut steps = vec![];
+    let mut walk = f.walker.walk(&f.fragments, &f.prepaint, start);
+    while let Some(step) = walk.next() {
+        steps.push(step);
+        if let PaintStep::Enter(fragment) = step
+            && skipped.contains(&fragment)
+        {
+            walk.skip_children();
+        }
+    }
+    let steps: Vec<_> = steps.into_iter().map(|step| f.step(step)).collect();
+
+    // `raised` paints apart from `a`, but `inside` is in the context of `b`.
+    assert_eq!(
+        steps,
+        [
+            vec![Enter(root)],
+            leaf(a).to_vec(),
+            leaf(raised).to_vec(),
+            leaf(b).to_vec(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+    assert!(!steps.contains(&Enter(hidden)));
+    assert!(!steps.contains(&Enter(inside)));
+}
+
+#[test]
+fn walker_is_reused_across_walks() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = block(&mut ui, root, Some(1));
+    let b = block(&mut ui, root, None);
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+
+    // A walk dropped halfway leaves nothing behind.
+    f.walker
+        .walk(&f.fragments, &f.prepaint, start)
+        .next()
+        .unwrap();
+    let expected = [
+        vec![Enter(root)],
+        leaf(b).to_vec(),
+        leaf(a).to_vec(),
+        vec![Leave(root)],
+    ]
+    .concat();
+    assert_eq!(f.steps(start), expected);
+    assert_eq!(f.steps(start), expected);
+}
+
+#[test]
+fn pieces_of_inline_elements_start_stacking_contexts() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let before = ui.create(Node::Text, (Text("before".into()),));
+    ui.append(root, before);
+    let span = ui.create(Node::Box, (bx::DisplayOuter::Inline, z(-1)));
+    ui.append(root, span);
+    let inside = ui.create(Node::Text, (Text("inside".into()),));
+    ui.append(span, inside);
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+    let steps = f.steps(start);
+
+    let first = |step: Step| steps.iter().position(|&other| other == step).unwrap();
+    // The piece and its text paint below the text before it.
+    assert_eq!(steps[0], Enter(root));
+    assert!(first(Enter(span)) < first(Enter(inside)));
+    assert!(first(Leave(inside)) < first(Leave(span)));
+    assert!(first(Leave(span)) < first(Enter(before)));
+    assert_eq!(steps.last(), Some(&Leave(root)));
+}
+
+#[test]
+fn skipping_after_stepping_out_does_nothing() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = block(&mut ui, root, None);
+    let b = block(&mut ui, root, None);
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+    let mut steps = vec![];
+    let mut walk = f.walker.walk(&f.fragments, &f.prepaint, start);
+    while let Some(step) = walk.next() {
+        steps.push(step);
+        if let PaintStep::Leave(_) = step {
+            walk.skip_children();
+        }
+    }
+    let steps: Vec<_> = steps.into_iter().map(|step| f.step(step)).collect();
+
+    // Leaving `a` keeps its sibling `b`.
+    assert_eq!(
+        steps,
+        [
+            vec![Enter(root)],
+            leaf(a).to_vec(),
+            leaf(b).to_vec(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+}

@@ -1,0 +1,25 @@
+[package]
+name = "comet-paint2"
+description = "Incremental paint engine for comet"
+version = { workspace = true }
+edition = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+
+[dependencies]
+comet-content = { workspace = true }
+comet-tree = { workspace = true }
+comet-layout = { workspace = true }
+comet-prelayout = { workspace = true }
+comet-prepaint = { workspace = true }
+comet-layer = { workspace = true }
+
+bytemuck = "1.25.2"
+parley = { workspace = true, features = ["bytemuck"] }
+peniko = { workspace = true }
+kurbo = { workspace = true }
+anyrender = { workspace = true }
+
+[dev-dependencies]
+comet-geom = { workspace = true }
+taffy = { workspace = true }

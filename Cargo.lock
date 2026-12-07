@@ -939,6 +939,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "comet-paint2"
+version = "0.1.0"
+dependencies = [
+ "anyrender",
+ "bytemuck",
+ "comet-content",
+ "comet-geom",
+ "comet-layer",
+ "comet-layout",
+ "comet-prelayout",
+ "comet-prepaint",
+ "comet-tree",
+ "kurbo",
+ "parley",
+ "peniko",
+ "taffy",
+]
+
+[[package]]
 name = "comet-prelayout"
 version = "0.1.0"
 dependencies = [
