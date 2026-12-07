@@ -511,6 +511,37 @@ impl CometLayerPainter {
             x: (offset_x + pen + glyph.x) * scale,
             y: (offset_y + baseline + glyph.y) * scale,
         };
+        // The underline spans the whole run, under selected glyphs too, in
+        // the decoration color of the run's item. Its offset is from the
+        // baseline up to its top.
+        let decoration = (side == GlyphSide::Unselected)
+            .then(|| glyph_run.style().underline.as_ref())
+            .flatten()
+            .map(|underline| (underline, data.text_decoration_paint()));
+        if let Some((underline, decoration)) = &decoration
+            && let Some(line_paint) = scene_paint(decoration)
+        {
+            let metrics = font_run.font_metrics();
+            let offset = underline.offset.unwrap_or(metrics.underline_offset);
+            let size = underline.size.unwrap_or(metrics.underline_size);
+            let x0 = offset_x + glyph_run.offset();
+            let y0 = offset_y + baseline - offset;
+            let line = Rect::new(
+                f64::from(x0),
+                f64::from(y0),
+                f64::from(x0 + glyph_run.advance()),
+                f64::from(y0 + size),
+            );
+            scene.fill(
+                peniko::Fill::NonZero,
+                parent.transform,
+                line_paint,
+                None,
+                &line,
+                anti_aliasing,
+            );
+        }
+
         let want = side == GlyphSide::Selected;
         let mut pen = glyph_run.offset();
         let mut selected = false;

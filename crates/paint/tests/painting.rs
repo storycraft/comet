@@ -1317,3 +1317,81 @@ fn caret_paints_in_empty_text() {
 
     assert_eq!(colored_commands(&f.draw(&ui)), [format!("fill {GREEN:?}")]);
 }
+
+#[test]
+fn underlined_runs_paint_a_line_under_their_glyphs() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (style::Color(AutoValue::Value(Paint::Solid(RED))),),
+    );
+    text(&mut ui, root, "plain ");
+    let under = text(&mut ui, root, "under");
+    ui.set_props(under, (bx::Underline(true),));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let scene = f.draw(&ui);
+
+    let lines: Vec<_> = scene
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::Fill(fill) if solid(&fill.brush) == RED => Some(
+                fill.transform
+                    .transform_rect_bbox(fill.shape.bounding_box()),
+            ),
+            _ => None,
+        })
+        .collect();
+    let glyphs: Vec<_> = scene_glyphs(&scene)
+        .into_iter()
+        .map(|(_, point)| point)
+        .collect();
+
+    // One line, under the second run only, below the baseline.
+    let [line] = lines[..] else {
+        panic!("one underline: {lines:?}");
+    };
+    let baseline = glyphs[0].y;
+    assert!(
+        line.x0 > glyphs[0].x,
+        "starts after the plain run: {line:?}"
+    );
+    assert!(
+        line.y0 >= baseline,
+        "below the baseline {baseline}: {line:?}"
+    );
+    assert!(line.height() > 0.0 && line.height() < 4.0, "thin: {line:?}");
+}
+
+#[test]
+fn underlines_paint_with_the_inherited_decoration_color() {
+    let mut ui = Ui::new();
+    let root = ui.create(
+        Node::Box,
+        (
+            style::Color(AutoValue::Value(Paint::Solid(RED))),
+            style::TextDecorationColor(AutoValue::Value(GREEN)),
+        ),
+    );
+    let under = text(&mut ui, root, "under");
+    ui.set_props(under, (bx::Underline(true),));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let scene = f.draw(&ui);
+
+    let fills: Vec<_> = scene
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            RenderCommand::Fill(fill) => Some(solid(&fill.brush)),
+            _ => None,
+        })
+        .collect();
+
+    // The text keeps its color, and its underline takes the root's.
+    assert_eq!(fills, [GREEN]);
+    assert_eq!(f.text_colors(&ui), [RED]);
+}
