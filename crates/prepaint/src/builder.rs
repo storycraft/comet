@@ -379,14 +379,19 @@ impl Sources<'_> {
                 }),
         };
 
-        let caret_visible = props.get_cloned().map_or_else(
-            || parent.is_some_and(|parent| parent.caret_visible),
-            |CaretVisibility(visible)| visible,
-        );
-        let caret_color = props
-            .get_cloned()
-            .map(|CaretColor(color)| color)
-            .or_else(|| parent.and_then(|parent| parent.caret_color));
+        let CaretVisibility(caret_visible) = props.get_cloned().unwrap_or_default();
+        let caret_visible = match caret_visible {
+            AutoValue::Value(visible) => visible,
+            AutoValue::Auto => parent
+                .map(|parent| parent.caret_visible)
+                .unwrap_or_default(),
+        };
+
+        let CaretColor(caret_color) = props.get_cloned().unwrap_or_default();
+        let caret_color = match caret_color {
+            AutoValue::Value(color) => Some(color),
+            AutoValue::Auto => parent.and_then(|parent| parent.caret_color),
+        };
 
         let TextDecorationColor(text_decoration_color) = props.get_cloned().unwrap_or_default();
         let text_decoration_color = match text_decoration_color {

@@ -1710,7 +1710,7 @@ fn caret_styles_inherit_from_the_parent() {
         Node::Box,
         (style::Color(AutoValue::Value(Paint::Solid(BLUE))),),
     );
-    let field = ui.create(Node::Box, (CaretVisibility(true),));
+    let field = ui.create(Node::Box, (CaretVisibility(AutoValue::Value(true)),));
     ui.append(root, field);
     let plain = text(&mut ui, field, "plain");
     let span = ui.create(
@@ -1738,7 +1738,7 @@ fn caret_styles_inherit_from_the_parent() {
     assert_eq!(f.data(colored).caret_paint(), GREEN);
 
     // A caret color reaches every item below it.
-    ui.set_props(field, (CaretColor(RED),));
+    ui.set_props(field, (CaretColor(AutoValue::Value(RED)),));
     f.mark(field);
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
@@ -1746,7 +1746,7 @@ fn caret_styles_inherit_from_the_parent() {
     assert_eq!(f.data(colored).caret_paint(), RED);
 
     // Turned off below the field.
-    ui.set_props(span, (CaretVisibility(false),));
+    ui.set_props(span, (CaretVisibility(AutoValue::Value(false)),));
     f.mark(span);
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
@@ -1767,7 +1767,7 @@ fn caret_styles_inherit_from_the_parent() {
 #[test]
 fn caret_sits_at_the_extent_of_a_collapsed_selection() {
     let mut ui = Ui::new();
-    let root = ui.create(Node::Box, (CaretVisibility(true),));
+    let root = ui.create(Node::Box, (CaretVisibility(AutoValue::Value(true)),));
     let first = text(&mut ui, root, "hello ");
     let second = text(&mut ui, root, "world");
 
@@ -1815,7 +1815,7 @@ fn caret_needs_selectable_text_showing_a_caret() {
             .is_none()
     );
 
-    ui.set_props(root, (CaretVisibility(true),));
+    ui.set_props(root, (CaretVisibility(AutoValue::Value(true)),));
     f.mark(root);
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
@@ -1839,7 +1839,7 @@ fn caret_needs_selectable_text_showing_a_caret() {
 #[test]
 fn caret_in_empty_text_takes_the_line() {
     let mut ui = Ui::new();
-    let root = ui.create(Node::Box, (CaretVisibility(true),));
+    let root = ui.create(Node::Box, (CaretVisibility(AutoValue::Value(true)),));
     let empty = text(&mut ui, root, "");
 
     let mut f = Fixture::default();
@@ -1856,7 +1856,10 @@ fn caret_in_empty_text_takes_the_line() {
 #[test]
 fn caret_follows_affinity_at_a_soft_line_break() {
     let mut ui = Ui::new();
-    let root = ui.create(Node::Box, (CaretVisibility(true), fixed(40.0, 200.0)));
+    let root = ui.create(
+        Node::Box,
+        (CaretVisibility(AutoValue::Value(true)), fixed(40.0, 200.0)),
+    );
     let value = text(&mut ui, root, "aaaa bbbb cccc dddd");
 
     let mut f = Fixture::default();

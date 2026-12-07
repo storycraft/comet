@@ -71,14 +71,14 @@ define_style_props!(
     /// follows its parent, no caret at the root. Resolved into
     /// [`LayoutInputData::caret_visible`](crate::LayoutInputData::caret_visible).
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub CaretVisibility: bool;
+    pub CaretVisibility: AutoValue<bool> = AutoValue::Auto;
 
     /// Color of the caret drawn in the text of a node and its descendants.
     /// A node without it follows its parent, and the caret is drawn in the
     /// [`Color`] of its text when no node sets one. Resolved into
     /// [`LayoutInputData::caret_color`](crate::LayoutInputData::caret_color).
     #[derive(Debug, Clone, Copy, PartialEq)]
-    pub CaretColor: peniko::Color;
+    pub CaretColor: AutoValue<peniko::Color> = AutoValue::Auto;
 
     // Text decoration
     /// Color of the decorations, such as underlines, of the text of a node

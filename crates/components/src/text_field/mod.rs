@@ -404,9 +404,9 @@ pub fn text_field<'a>(
     // Only a collapsed selection has one.
     let node = node
         .caret_visibility(Signal::derive(move || {
-            state.focused.get() && blink.get() < 0.5
+            AutoValue::Value(state.focused.get() && blink.get() < 0.5)
         }))
-        .caret_color(palette::TEXT);
+        .caret_color(AutoValue::Value(palette::TEXT));
 
     // Holds a line open while the text is empty, as tall as the caret was
     // when it was a box, reaching below the baseline.
