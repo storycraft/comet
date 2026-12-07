@@ -103,6 +103,9 @@ define_style_props!(
     pub Locale: parley::Language;
 
     // Underline
+    /// Whether text is underlined, in its color.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub Underline: bool;
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub UnderlineOffset: StyleUnit;
     #[derive(Debug, Clone, Copy, PartialEq)]

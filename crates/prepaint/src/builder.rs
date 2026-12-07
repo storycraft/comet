@@ -16,7 +16,7 @@ use crate::{
     fragment::{BoxRole, boxes_of, paint_props},
     style::{
         self, BorderRadius, CaretColor, CaretVisibility, OutlineOffset, OutlineWidth, Paint,
-        Selectable, SelectionColor, SelectionFill, UserSelect,
+        Selectable, SelectionColor, SelectionFill, TextDecorationColor, UserSelect,
     },
     tree::PrepaintTree,
 };
@@ -388,6 +388,12 @@ impl Sources<'_> {
             .map(|CaretColor(color)| color)
             .or_else(|| parent.and_then(|parent| parent.caret_color));
 
+        let TextDecorationColor(text_decoration_color) = props.get_cloned().unwrap_or_default();
+        let text_decoration_color = match text_decoration_color {
+            AutoValue::Value(color) => Some(color),
+            AutoValue::Auto => parent.and_then(|parent| parent.text_decoration_color),
+        };
+
         let box_decoration_break = props.get_cloned().unwrap_or_default();
 
         // As in CSS and Taffy, a box scrolling or hiding its overflow on one
@@ -417,6 +423,7 @@ impl Sources<'_> {
             selection_background,
             caret_visible,
             caret_color,
+            text_decoration_color,
         })
     }
 }

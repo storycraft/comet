@@ -125,6 +125,13 @@ pub struct LayoutInputData {
     /// follows the item's own [color](Self::color), see
     /// [`Self::caret_paint`].
     pub caret_color: Option<Color>,
+
+    /// Color of the decorations, such as underlines, of the item's text:
+    /// its [`TextDecorationColor`](crate::style::TextDecorationColor), or
+    /// the parent item's when auto. `None` if no item up to the root sets
+    /// one: the decorations then follow the item's own
+    /// [color](Self::color), see [`Self::text_decoration_paint`].
+    pub text_decoration_color: Option<Color>,
 }
 
 /// The [selection color](LayoutInputData::selection_color) of the root: a
@@ -162,6 +169,16 @@ impl LayoutInputData {
         })
     }
 
+    /// Paint the decorations of the item's text, such as underlines, are
+    /// drawn with: its [decoration color](Self::text_decoration_color), or
+    /// else its [color](Self::color), like `currentColor`.
+    pub fn text_decoration_paint(&self) -> Paint {
+        match self.text_decoration_color {
+            Some(color) => Paint::Solid(color),
+            None => self.color.clone(),
+        }
+    }
+
     /// Whether `self` and `other` pass the same values down to the children
     /// of their item: those the children resolve with.
     pub fn inherits_same(&self, other: &Self) -> bool {
@@ -172,6 +189,7 @@ impl LayoutInputData {
             && self.selection_background == other.selection_background
             && self.caret_visible == other.caret_visible
             && self.caret_color == other.caret_color
+            && self.text_decoration_color == other.text_decoration_color
             && self.outline_width == other.outline_width
             && self.outline_offset == other.outline_offset
     }

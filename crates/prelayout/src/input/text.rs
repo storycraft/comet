@@ -130,6 +130,9 @@ pub fn resolve_text_style(
     inherit!(TextWrapMode, text_wrap_mode);
     inherit!(WordSpacing, word_spacing, length);
     inherit!(LetterSpacing, letter_spacing, length);
+    if let Some(value) = props.get::<bx::Underline>() {
+        set!(span.has_underline, value.0);
+    }
     inherit!(UnderlineOffset, underline_offset, optional);
     inherit!(UnderlineSize, underline_size, optional);
     inherit!(StrikethroughOffset, strikethrough_offset, optional);

@@ -80,6 +80,15 @@ define_style_props!(
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub CaretColor: peniko::Color;
 
+    // Text decoration
+    /// Color of the decorations, such as underlines, of the text of a node
+    /// and its descendants. Auto follows the parent's, and the decorations
+    /// are drawn in the [`Color`] of their text when no node sets one, like
+    /// `currentColor`. Resolved into
+    /// [`LayoutInputData::text_decoration_color`](crate::LayoutInputData::text_decoration_color).
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    pub TextDecorationColor: AutoValue<peniko::Color> = AutoValue::Auto;
+
 );
 
 /// How the text of a node and its descendants can be selected, set with
