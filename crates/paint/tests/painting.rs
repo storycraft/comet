@@ -1188,7 +1188,7 @@ fn caret_paints_over_the_glyphs_in_its_caret_paint() {
         Node::Box,
         (
             style::Color(AutoValue::Value(Paint::Solid(BLUE))),
-            CaretVisibility(true),
+            CaretVisibility(AutoValue::Value(true)),
         ),
     );
     let label = text(&mut ui, root, "hello");
@@ -1213,7 +1213,7 @@ fn caret_paints_over_the_glyphs_in_its_caret_paint() {
         [glyphs.clone(), format!("fill {BLUE:?}")]
     );
 
-    ui.set_props(root, (CaretColor(RED),));
+    ui.set_props(root, (CaretColor(AutoValue::Value(RED)),));
     f.mark(root);
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
@@ -1224,7 +1224,7 @@ fn caret_paints_over_the_glyphs_in_its_caret_paint() {
     );
 
     // Turned off, no caret paints.
-    ui.set_props(root, (CaretVisibility(false),));
+    ui.set_props(root, (CaretVisibility(AutoValue::Value(false)),));
     f.mark(root);
     f.resolve(&ui, fragment_root).unwrap();
     f.clear_flags();
@@ -1239,7 +1239,7 @@ fn caret_snaps_to_physical_pixels() {
         Node::Box,
         (
             bx::Padding(LayoutRect::new_all(StyleUnit::Px(3.0))),
-            CaretVisibility(true),
+            CaretVisibility(AutoValue::Value(true)),
         ),
     );
     let label = text(&mut ui, root, "hello");
@@ -1282,7 +1282,11 @@ fn caret_paints_inside_the_clip_of_its_owner() {
     let root = ui.create(Node::Box, ());
     let field = ui.create(
         Node::Box,
-        (fixed(60.0, 30.0), hidden(), CaretVisibility(true)),
+        (
+            fixed(60.0, 30.0),
+            hidden(),
+            CaretVisibility(AutoValue::Value(true)),
+        ),
     );
     ui.append(root, field);
     let label = text(&mut ui, field, "hello");
@@ -1307,7 +1311,11 @@ fn caret_paints_in_empty_text() {
     let mut ui = Ui::new();
     let root = ui.create(
         Node::Box,
-        (fixed(60.0, 30.0), CaretVisibility(true), CaretColor(GREEN)),
+        (
+            fixed(60.0, 30.0),
+            CaretVisibility(AutoValue::Value(true)),
+            CaretColor(AutoValue::Value(GREEN)),
+        ),
     );
     let empty = text(&mut ui, root, "");
 
