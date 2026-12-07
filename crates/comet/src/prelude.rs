@@ -14,7 +14,7 @@ pub use comet_accesskit::reactivity::AxStyled;
 pub use comet_shell::{
     animation::{animate, animate_while},
     event::{ClickEvent, EventCx, FocusEvent, Handler},
-    listeners::{Phase, WindowListener, on_window_key, on_window_pointer},
+    listeners::{Phase, WindowListener, on_window_key, on_window_pointer, on_window_text_input},
     style::*,
     view::state::{ViewState, use_view},
 };

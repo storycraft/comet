@@ -3,6 +3,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use comet_components::prelude::*;
+use comet_prepaint::selection::{Affinity, Selection, TextPosition};
 use comet_reactivity::cx::UiCx;
 use comet_shell::view::View;
 use comet_tree::node::NodeKey;
@@ -17,6 +18,7 @@ use ui_events::{
         PointerButton, PointerButtonEvent, PointerEvent, PointerId, PointerInfo, PointerState,
         PointerType,
     },
+    text::TextInputEvent,
 };
 
 /// A laid out window showing `control`, focused, with what it returned.
@@ -299,4 +301,95 @@ fn select_toggles_once_with_enter() {
 
     named(&mut window, NamedKey::Enter);
     assert_eq!(children(&window), closed, "Enter closes it again");
+}
+
+fn text_input(window: &mut View, event: TextInputEvent) {
+    window.text_input_event(&event);
+    window.poll();
+}
+
+/// The text nodes of the field `node`: before the composition, the
+/// composition, and after it.
+fn parts(window: &View, node: NodeKey) -> [NodeKey; 3] {
+    let tree = window.ui().tree().borrow();
+    let mut children = tree.ui.children(node);
+    std::array::from_fn(|_| children.next().expect("the field's text"))
+}
+
+/// The text shown by the field `node`, with any composition in it.
+fn shown(window: &View, node: NodeKey) -> String {
+    let [before, _, after] = parts(window, node);
+    window.selected_text(Selection::new(
+        TextPosition::new(before, 0, Affinity::Downstream),
+        TextPosition::new(after, usize::MAX, Affinity::Upstream),
+    ))
+}
+
+#[test]
+fn text_field_composes_with_an_input_method() {
+    let (mut window, (node, value)) = focused(|cx| {
+        let value = RwSignal::new("ab".to_owned());
+        let node = text_field(cx).value(value).build(|node| node);
+        (node, (node, value))
+    });
+    assert!(
+        window.state().ime.get_untracked(),
+        "focusing enables input methods"
+    );
+
+    named(&mut window, NamedKey::ArrowLeft);
+    text_input(&mut window, TextInputEvent::composition("ㅎ"));
+    text_input(&mut window, TextInputEvent::composition("하"));
+    window.layout();
+    // Shown at the caret, but not part of the value yet, with the caret at
+    // its end.
+    assert_eq!(value.get_untracked(), "ab");
+    assert_eq!(shown(&window, node), "a하b");
+    let [_, composing, _] = parts(&window, node);
+    let caret = window.selection().expect("the caret").extent;
+    assert_eq!((caret.node, caret.index), (composing, "하".len()));
+
+    // Keys belong to the input method while it composes.
+    named(&mut window, NamedKey::Backspace);
+    assert_eq!(value.get_untracked(), "ab");
+
+    text_input(&mut window, TextInputEvent::CompositionEnd);
+    text_input(&mut window, TextInputEvent::insert("한"));
+    window.layout();
+    assert_eq!(value.get_untracked(), "a한b");
+    assert_eq!(shown(&window, node), "a한b");
+
+    // The caret is after the commit.
+    typed(&mut window, "!");
+    assert_eq!(value.get_untracked(), "a한!b");
+
+    // A composition replaces the selected range, and is dropped when
+    // cancelled.
+    press(&mut window, Key::Character("a".into()), Modifiers::CONTROL);
+    text_input(&mut window, TextInputEvent::composition("ㄱ"));
+    assert_eq!(value.get_untracked(), "");
+    text_input(&mut window, TextInputEvent::CompositionEnd);
+    assert_eq!(value.get_untracked(), "");
+
+    text_input(&mut window, TextInputEvent::insert("ok"));
+    text_input(&mut window, TextInputEvent::DeleteBackward);
+    assert_eq!(value.get_untracked(), "o");
+}
+
+#[test]
+fn text_field_commits_the_composition_on_blur() {
+    let (mut window, value) = focused(|cx| {
+        let value = RwSignal::new(String::new());
+        (text_field(cx).value(value).build(|node| node), value)
+    });
+
+    text_input(&mut window, TextInputEvent::composition("한"));
+    window.state().focused_node.set(None);
+    window.poll();
+
+    assert_eq!(value.get_untracked(), "한");
+    assert!(
+        !window.state().ime.get_untracked(),
+        "blurring disables input methods"
+    );
 }

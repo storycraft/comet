@@ -6,6 +6,11 @@
 //! Pointer selection is the window's: a press in the field selects in its
 //! text node, which the field takes as its caret, and a drag selects a
 //! range the next edit replaces.
+//!
+//! Input methods are enabled while the field is focused. Their composition
+//! shows underlined in the text at the caret, with the caret at its end,
+//! without being part of the value until it is committed. The text is then
+//! split around it, in a text node before and one after.
 
 use comet_accesskit::reactivity::AxStyled;
 use std::rc::Rc;
@@ -28,10 +33,13 @@ use comet_tree::node::NodeKey;
 use reactive_graph::{
     effect::RenderEffect,
     signal::{RwSignal, signal},
-    traits::{Get, GetUntracked, Set, Track as _, Update},
+    traits::{Get, GetUntracked, Set, Track as _, Update, With, WithUntracked},
     wrappers::read::Signal,
 };
-use ui_events::keyboard::{Key, Modifiers, NamedKey};
+use ui_events::{
+    keyboard::{Key, Modifiers, NamedKey},
+    text::{TextInputAction, TextInputEvent},
+};
 
 use crate::common::{
     Track, emit, fade, focus_ring, interaction, keep, mark_disabled,
@@ -47,7 +55,9 @@ const PADDING_X: f64 = 10.0;
 /// A field editing the text of `value`, showing `placeholder` while empty.
 /// Typing inserts at the caret, replacing the selected range; Backspace and
 /// Delete erase, the arrow keys, Home and End move the caret, Ctrl+A
-/// selects everything, and Enter calls `on_submit` with the text.
+/// selects everything, and Enter calls `on_submit` with the text. Input
+/// methods compose at the caret, replacing the selected range, and insert
+/// what they commit.
 ///
 /// The node is an inline block 200px wide, showing its text on one line
 /// that scrolls horizontally to keep the caret in view.
@@ -76,13 +86,46 @@ pub fn text_field<'a>(
     // The range selected in the field with the pointer, if any.
     let range = RwSignal::new(None::<(usize, usize)>);
     let (blink, set_blink) = signal(0.0);
+    // The composition of an input method, shown in the text.
+    let composition = RwSignal::new(None::<Composition>);
 
     // Children are built detached, before the node, whose handlers refer to
     // them, and placed in it once it is built.
-    let field = cx.text_with(move || text.get()).append();
+    // The text, or its part before the composition.
+    let field = cx
+        .text_with(move || {
+            let text = text.get();
+            match composition.with(|composition| composition.as_ref().map(|c| c.at)) {
+                Some(at) => text[..boundary(&text, at)].to_owned(),
+                None => text,
+            }
+        })
+        .append();
+    let composing = cx
+        .text_with(move || {
+            composition.with(|composition| {
+                composition
+                    .as_ref()
+                    .map(|composition| composition.text.clone())
+                    .unwrap_or_default()
+            })
+        })
+        .underline(true)
+        .append();
+    // The part of the text after the composition.
+    let after = cx
+        .text_with(move || {
+            match composition.with(|composition| composition.as_ref().map(|c| c.at)) {
+                Some(at) => text.with(|text| text[boundary(text, at)..].to_owned()),
+                None => String::new(),
+            }
+        })
+        .append();
     let hint = cx
         .text_with(move || match placeholder {
-            Some(placeholder) if text.get().is_empty() => placeholder.get(),
+            Some(placeholder) if text.get().is_empty() && composition.with(Option::is_none) => {
+                placeholder.get()
+            }
             _ => String::new(),
         })
         .selectable(AutoValue::Value(UserSelect::None))
@@ -90,13 +133,7 @@ pub fn text_field<'a>(
         .append();
 
     // A collapsed selection at `position` of the text.
-    let at = move |position: usize| {
-        Some(Selection::collapsed(TextPosition::new(
-            field,
-            position,
-            Affinity::Downstream,
-        )))
-    };
+    let at = move |position: usize| at_position(field, position);
 
     // Moves the caret to `position`, collapsing the window's selection
     // there.
@@ -109,15 +146,26 @@ pub fn text_field<'a>(
         }
     });
 
-    // Follow the window's selection while it is in the field.
+    let editor = Editor {
+        text,
+        caret,
+        range,
+        place: place.clone(),
+    };
+
+    // Follow the window's selection while it is in the field, except during
+    // a composition, which places it.
     if let Some(window) = use_view() {
         let effect = RenderEffect::new(move |_| {
             let selection = window.selection.get();
+            if composition.with_untracked(Option::is_some) {
+                return;
+            }
             let length = text.get_untracked().len();
             let offset = |position: TextPosition| {
                 if position.node == field {
                     Some(boundary(&text.get_untracked(), position.index.min(length)))
-                } else if position.node == hint {
+                } else if [composing, after, hint].contains(&position.node) {
                     // After the text, past its end.
                     Some(length)
                 } else {
@@ -166,10 +214,9 @@ pub fn text_field<'a>(
             if !state.focused.get() {
                 return;
             }
-            let inside = window
-                .selection
-                .get_untracked()
-                .is_some_and(|selection| [field, hint].contains(&selection.extent.node));
+            let inside = window.selection.get_untracked().is_some_and(|selection| {
+                [field, composing, after, hint].contains(&selection.extent.node)
+            });
             if !inside {
                 set_blink.set(0.0);
                 window.selection.set(at(caret.get_untracked()));
@@ -183,30 +230,46 @@ pub fn text_field<'a>(
         set_blink.update(|blink| *blink = (*blink + delta.as_secs_f64() / BLINK).fract())
     });
 
-    let model = value;
+    let ime = use_view();
+    let blur_ime = ime.clone();
+    let key_editor = editor.clone();
+    let key_submit = on_submit.clone();
     let node = node
         .focusable(Signal::derive(move || !disabled.get()))
         .cursor(AutoValue::Value(Some(CursorIcon::Text)))
         .selectable(AutoValue::Value(UserSelect::Contain))
         .selection_fill(AutoValue::Value(solid(palette::SELECTION)))
+        .on_focus(move |_, _| {
+            if let Some(window) = &ime
+                && !disabled.get_untracked()
+            {
+                window.ime.set(true);
+            }
+        })
+        .on_blur(move |_, _| {
+            // Commit what is being composed, as the input method no longer
+            // edits the field.
+            if let Some(composing) = composition.get_untracked() {
+                composition.set(None);
+                text.update(|text| *text = composing.splice(text));
+                caret.set(composing.at + composing.text.len());
+                range.set(None);
+            }
+            if let Some(window) = &blur_ime {
+                window.ime.set(false);
+            }
+        })
         .on_key_down(move |cx, event| {
-            if disabled.get_untracked() {
+            // Keys belong to the input method while it composes.
+            if disabled.get_untracked() || composition.with_untracked(Option::is_some) {
                 return;
             }
+            let editor = &key_editor;
             let shortcut = event
                 .modifiers
                 .intersects(Modifiers::CONTROL | Modifiers::META);
-            let current = model.get_untracked();
+            let (current, start, end) = editor.target();
             let at = boundary(&current, caret.get_untracked());
-            let (start, end) = range.get_untracked().unwrap_or((at, at));
-            let replace = |with: &str, start: usize, end: usize| {
-                let mut edited = String::with_capacity(current.len() + with.len());
-                edited.push_str(&current[..start]);
-                edited.push_str(with);
-                edited.push_str(&current[end..]);
-                model.set(edited);
-                place(start + with.len());
-            };
 
             match &event.key {
                 Key::Character(typed) if shortcut => {
@@ -223,22 +286,10 @@ pub fn text_field<'a>(
                     }
                 }
                 Key::Character(typed) if !typed.chars().any(char::is_control) => {
-                    replace(typed, start, end)
+                    editor.replace(&current, typed, start, end)
                 }
-                Key::Named(NamedKey::Backspace) => {
-                    if start != end {
-                        replace("", start, end);
-                    } else if let Some(previous) = previous(&current, at) {
-                        replace("", previous, at);
-                    }
-                }
-                Key::Named(NamedKey::Delete) => {
-                    if start != end {
-                        replace("", start, end);
-                    } else if let Some(next) = next(&current, at) {
-                        replace("", at, next);
-                    }
-                }
+                Key::Named(NamedKey::Backspace) => editor.delete_backward(),
+                Key::Named(NamedKey::Delete) => editor.delete_forward(),
                 Key::Named(NamedKey::ArrowLeft) => match range.get_untracked() {
                     Some((start, _)) => place(start),
                     None => place(previous(&current, at).unwrap_or(at)),
@@ -249,7 +300,80 @@ pub fn text_field<'a>(
                 },
                 Key::Named(NamedKey::Home | NamedKey::ArrowUp) => place(0),
                 Key::Named(NamedKey::End | NamedKey::ArrowDown) => place(current.len()),
-                Key::Named(NamedKey::Enter) => emit(&on_submit, cx, &current),
+                Key::Named(NamedKey::Enter) => emit(&key_submit, cx, &current),
+                _ => return,
+            }
+            cx.prevent_default();
+        })
+        .on_text_input(move |cx, event| {
+            if disabled.get_untracked() {
+                return;
+            }
+
+            match event {
+                TextInputEvent::CompositionUpdate(state) => {
+                    // A new composition replaces the selected range.
+                    let at = match composition.get_untracked() {
+                        Some(composing) => composing.at,
+                        None => {
+                            let (current, start, end) = editor.target();
+                            if start != end {
+                                editor.replace(&current, "", start, end);
+                            }
+                            start
+                        }
+                    };
+                    composition.set(Some(Composition {
+                        at,
+                        text: state.text.clone(),
+                    }));
+                    caret.set(at);
+                    range.set(None);
+                    set_blink.set(0.0);
+                    // The caret at the end of the composition, where the
+                    // input method places its candidate window.
+                    if let Some(window) = use_view() {
+                        window
+                            .selection
+                            .set(Some(Selection::collapsed(TextPosition::new(
+                                composing,
+                                state.text.len(),
+                                Affinity::Upstream,
+                            ))));
+                    }
+                }
+                TextInputEvent::CompositionEnd => match composition.get_untracked() {
+                    Some(composing) => {
+                        composition.set(None);
+                        (editor.place)(composing.at);
+                    }
+                    None => return,
+                },
+                TextInputEvent::Insert(insert) => {
+                    if let Some(composing) = composition.get_untracked() {
+                        composition.set(None);
+                        (editor.place)(composing.at);
+                    }
+                    let (current, start, end) = editor.target();
+                    let (start, end) = insert
+                        .replacement_range
+                        .and_then(|range| range.to_range_in(&current))
+                        .map_or((start, end), |range| (range.start, range.end));
+                    // One line: line breaks and other controls are dropped.
+                    let typed: String = insert.text.chars().filter(|c| !c.is_control()).collect();
+                    if typed.is_empty() && start == end {
+                        return;
+                    }
+                    editor.replace(&current, &typed, start, end);
+                }
+                TextInputEvent::DeleteBackward => editor.delete_backward(),
+                TextInputEvent::DeleteForward => editor.delete_forward(),
+                TextInputEvent::Action(
+                    TextInputAction::Done
+                    | TextInputAction::Go
+                    | TextInputAction::Search
+                    | TextInputAction::Send,
+                ) => emit(&on_submit, cx, &text.get_untracked()),
                 _ => return,
             }
             cx.prevent_default();
@@ -301,6 +425,7 @@ pub fn text_field<'a>(
         let effect = RenderEffect::new(move |_| {
             caret.track();
             text.track();
+            composition.track();
             if state.focused.get() {
                 window.reveal_caret.set(true);
             }
@@ -311,7 +436,7 @@ pub fn text_field<'a>(
     let node = style(node);
     let node_key = node.append();
     let cx = &cx.within(node_key);
-    for node in [field, hint, strut] {
+    for node in [field, composing, after, hint, strut] {
         cx.append(node);
     }
     node_key
@@ -337,4 +462,88 @@ fn previous(text: &str, index: usize) -> Option<usize> {
 /// The boundary after the character at `index`, if any.
 fn next(text: &str, index: usize) -> Option<usize> {
     text[index..].chars().next().map(|c| index + c.len_utf8())
+}
+
+/// A collapsed selection at `position` of the text node `field`.
+fn at_position(field: NodeKey, position: usize) -> Option<Selection> {
+    Some(Selection::collapsed(TextPosition::new(
+        field,
+        position,
+        Affinity::Downstream,
+    )))
+}
+
+/// The composition of an input method, shown in the field's text without
+/// being part of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Composition {
+    /// Byte offset into the text where it shows.
+    at: usize,
+    text: String,
+}
+
+impl Composition {
+    /// `text` with the composition shown in it.
+    fn splice(&self, text: &str) -> String {
+        let at = boundary(text, self.at);
+        let mut spliced = String::with_capacity(text.len() + self.text.len());
+        spliced.push_str(&text[..at]);
+        spliced.push_str(&self.text);
+        spliced.push_str(&text[at..]);
+        spliced
+    }
+}
+
+/// Edits of the field's text, shared by its key and text input handlers.
+#[derive(Clone)]
+struct Editor {
+    text: RwSignal<String>,
+    /// The caret, a byte offset into the text.
+    caret: RwSignal<usize>,
+    /// The range selected in the field, if any.
+    range: RwSignal<Option<(usize, usize)>>,
+    /// Moves the caret, collapsing the window's selection there.
+    place: Rc<dyn Fn(usize)>,
+}
+
+impl Editor {
+    /// The text, and the range the next edit replaces: the selected range,
+    /// or the empty range at the caret.
+    fn target(&self) -> (String, usize, usize) {
+        let text = self.text.get_untracked();
+        let at = boundary(&text, self.caret.get_untracked());
+        let (start, end) = self.range.get_untracked().unwrap_or((at, at));
+        (text, start, end)
+    }
+
+    /// Replace `start..end` of `current`, the text, with `with`, placing the
+    /// caret after it.
+    fn replace(&self, current: &str, with: &str, start: usize, end: usize) {
+        let mut edited = String::with_capacity(current.len() + with.len());
+        edited.push_str(&current[..start]);
+        edited.push_str(with);
+        edited.push_str(&current[end..]);
+        self.text.set(edited);
+        (self.place)(start + with.len());
+    }
+
+    /// Erase the selected range, or the character before the caret.
+    fn delete_backward(&self) {
+        let (current, start, end) = self.target();
+        if start != end {
+            self.replace(&current, "", start, end);
+        } else if let Some(previous) = previous(&current, start) {
+            self.replace(&current, "", previous, start);
+        }
+    }
+
+    /// Erase the selected range, or the character after the caret.
+    fn delete_forward(&self) {
+        let (current, start, end) = self.target();
+        if start != end {
+            self.replace(&current, "", start, end);
+        } else if let Some(next) = next(&current, start) {
+            self.replace(&current, "", start, next);
+        }
+    }
 }

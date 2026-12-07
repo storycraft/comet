@@ -20,7 +20,7 @@ mod layers;
 pub mod prelude;
 
 use core::error::Error;
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use accesskit_winit::{Adapter, WindowEvent as AccessKitEvent};
 use anyrender::WindowRenderer;
@@ -47,7 +47,7 @@ pub use comet_reactivity as reactivity;
 pub use comet_shell as shell;
 pub use comet_shell::{
     animation::{animate, animate_while},
-    listeners::{on_window_key, on_window_pointer},
+    listeners::{on_window_key, on_window_pointer, on_window_text_input},
     runtime::UiRoot,
     view::state::use_view,
 };
@@ -77,6 +77,7 @@ pub fn run<R>(
         redraw: None,
         renderer: VelloGpuWindowRenderer::new(),
         layers: LayerCompositor::default(),
+        first_instant: None,
     })?)
 }
 
@@ -102,6 +103,7 @@ struct App {
     renderer: VelloGpuWindowRenderer,
     /// Textures of the window's layers, on the renderer's device.
     layers: LayerCompositor,
+    first_instant: Option<Instant>,
 }
 
 impl ApplicationHandler<accesskit_winit::Event> for App {
@@ -212,6 +214,10 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
             adapter.process_event(&win, &event);
         }
 
+        let time = Instant::now()
+            .duration_since(*self.first_instant.get_or_insert_with(Instant::now))
+            .as_nanos() as u64;
+
         match &event {
             WindowEvent::Resized(size) => {
                 self.window.resize(*size, win.scale_factor());
@@ -241,9 +247,14 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
                     event_loop.exit();
                 }
             }
-            _ => match self.reducer.reduce(win.scale_factor(), &event) {
+            _ => match self.reducer.reduce(win.scale_factor(), &event, time) {
                 Some(WindowEventTranslation::Pointer(event)) => self.pointer_event(&event),
                 Some(WindowEventTranslation::Keyboard(event)) => self.keyboard_event(&event),
+                Some(WindowEventTranslation::Text(events)) => {
+                    for event in &events {
+                        self.window.text_input_event(event);
+                    }
+                }
                 None => {}
             },
         }
