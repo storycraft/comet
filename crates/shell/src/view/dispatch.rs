@@ -2,7 +2,7 @@
 
 use comet_tree::node::NodeKey;
 use kurbo::Point;
-use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
+use ui_events::pointer::PointerEvent;
 
 use super::View;
 use crate::{
@@ -47,24 +47,25 @@ impl View {
         self.dispatch_pointer::<OnPointerMove>(&[], position, None, event, None);
     }
 
-    /// Dispatch a keyboard event to the capturing window listeners, the
-    /// handlers `P` of `path`, then the bubbling window listeners, like
+    /// Dispatch an event of the focus, such as a keyboard or text input
+    /// event, to the `capture` window listeners, the handlers `P` of `path`,
+    /// then the `bubble` window listeners, like
     /// [`dispatch_pointer`](Self::dispatch_pointer).
-    pub(super) fn dispatch_key<P: HandlerProp<Event = KeyboardEvent>>(
+    pub(super) fn dispatch_focused<P: HandlerProp>(
         &mut self,
         path: &[NodeKey],
-        event: &KeyboardEvent,
+        capture: &[WindowListener<P::Event>],
+        bubble: &[WindowListener<P::Event>],
+        event: &P::Event,
     ) -> bool {
-        let capture = self.listeners.keyboard(Phase::Capture);
-        let bubble = self.listeners.keyboard(Phase::Bubble);
         let mut cx = EventCx::new(path.first().copied(), None, None);
 
-        run_listeners(&capture, &mut cx, event);
+        run_listeners(capture, &mut cx, event);
         if !cx.is_stopped() {
             self.run_nodes::<P>(path, &mut cx, event);
         }
         if !cx.is_stopped() {
-            run_listeners(&bubble, &mut cx, event);
+            run_listeners(bubble, &mut cx, event);
         }
 
         self.finish(cx)

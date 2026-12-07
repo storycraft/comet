@@ -18,7 +18,7 @@ use reactive_graph::{
     owner::{LocalStorage, Owner, StoredValue, WeakOwner, use_context},
     traits::{Dispose, IsDisposed, UpdateValue, WithValue},
 };
-use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
+use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent, text::TextInputEvent};
 
 use crate::event::EventCx;
 
@@ -143,6 +143,7 @@ impl<E, C> fmt::Debug for WindowListener<E, C> {
 struct ListenerSet {
     pointer: Vec<WindowListener<PointerEvent>>,
     keyboard: Vec<WindowListener<KeyboardEvent>>,
+    text_input: Vec<WindowListener<TextInputEvent>>,
 }
 
 /// The listeners of a window, provided as context to its components.
@@ -191,6 +192,10 @@ impl Listeners {
     pub fn keyboard(self, phase: Phase) -> Vec<WindowListener<KeyboardEvent>> {
         self.active(|set| &mut set.keyboard, Some(phase))
     }
+
+    pub fn text_input(self, phase: Phase) -> Vec<WindowListener<TextInputEvent>> {
+        self.active(|set| &mut set.text_input, Some(phase))
+    }
 }
 
 /// Listen to every pointer event of the current window, in `phase`.
@@ -217,4 +222,21 @@ pub fn on_window_key(
     let listeners = use_context::<Listeners>()?;
 
     Some(listeners.add(|set| &mut set.keyboard, WindowListener::new(phase, handler)))
+}
+
+/// Listen to every text input event of the current window, such as text
+/// committed or composed by an input method, in `phase`.
+///
+/// Stored under the current owner. `None` outside a window.
+#[track_caller]
+pub fn on_window_text_input(
+    phase: Phase,
+    handler: impl FnMut(&mut EventCx, &TextInputEvent) + 'static,
+) -> Option<WindowListener<TextInputEvent>> {
+    let listeners = use_context::<Listeners>()?;
+
+    Some(listeners.add(
+        |set| &mut set.text_input,
+        WindowListener::new(phase, handler),
+    ))
 }

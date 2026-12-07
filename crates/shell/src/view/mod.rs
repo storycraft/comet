@@ -28,7 +28,7 @@ use reactive_graph::{
     signal::{Trigger, WriteSignal, signal},
     traits::{GetUntracked, Notify, Set},
 };
-use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
+use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent, text::TextInputEvent};
 
 use self::{
     focus::FocusState,
@@ -406,6 +406,17 @@ impl View {
     /// starting from the extent of the selection without focus.
     pub fn keyboard_event(&mut self, event: &KeyboardEvent) {
         self.handle_key(event);
+    }
+
+    /// Dispatch a text input event, such as text committed or composed by
+    /// an input method, to the focused node, or the root without focus, and
+    /// its ancestors, between the capturing and bubbling window listeners.
+    /// There is no default action: editable nodes apply it themselves.
+    ///
+    /// Input methods only send events while
+    /// [`ViewState::ime`](state::ViewState::ime) is set.
+    pub fn text_input_event(&mut self, event: &TextInputEvent) {
+        self.handle_text_input(event);
     }
 
     /// `node` and its ancestors, innermost first.

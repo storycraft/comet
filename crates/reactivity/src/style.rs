@@ -94,6 +94,7 @@ pub trait Styled: Sized {
         font_style: bx::FontStyle => parley::FontStyle;
         font_weight: bx::FontWeight => parley::FontWeight;
         locale: bx::Locale => parley::Language;
+        underline: bx::Underline => bool;
         underline_offset: bx::UnderlineOffset => StyleUnit;
         underline_size: bx::UnderlineSize => StyleUnit;
         strikethrough_offset: bx::StrikethroughOffset => StyleUnit;
@@ -114,6 +115,7 @@ pub trait Styled: Sized {
         /// the node and its descendants, or not.
         caret_visibility: paint::CaretVisibility => bool;
         caret_color: paint::CaretColor => peniko::Color;
+        text_decoration_color: paint::TextDecorationColor => AutoValue<peniko::Color>;
 
         // Paint
         background: paint::Background => paint::Paint;

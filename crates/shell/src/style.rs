@@ -30,6 +30,7 @@ use reactive_graph::wrappers::read::Signal;
 use ui_events::{
     keyboard::KeyboardEvent,
     pointer::{PointerButtonEvent, PointerInfo, PointerScrollEvent, PointerUpdate},
+    text::TextInputEvent,
 };
 
 use crate::{
@@ -68,6 +69,18 @@ define_style_props!(
     /// A key was released while the node or a descendant has focus.
     #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnKeyUp: Handler<KeyboardEvent>;
+    /// Text input arrived while the node or a descendant has focus: text
+    /// committed by an input method or a soft keyboard, an update or the
+    /// end of an input method's composition, or a deletion it asked for.
+    ///
+    /// Input methods only send events while
+    /// [`ViewState::ime`](crate::view::state::ViewState::ime) is set. A
+    /// commit ending a composition comes as
+    /// [`CompositionEnd`](TextInputEvent::CompositionEnd), then
+    /// [`Insert`](TextInputEvent::Insert). Keys typed outside of a
+    /// composition usually come as [`OnKeyDown`] only.
+    #[derive(Debug, Clone, PartialEq, Eq, Default)]
+    pub OnTextInput: Handler<TextInputEvent>;
     /// The node gained focus. Not propagated.
     #[derive(Debug, Clone, PartialEq, Eq, Default)]
     pub OnFocus: Handler<FocusEvent>;
@@ -132,6 +145,7 @@ handler_props!(
     OnClick => ClickEvent,
     OnKeyDown => KeyboardEvent,
     OnKeyUp => KeyboardEvent,
+    OnTextInput => TextInputEvent,
     OnFocus => FocusEvent,
     OnBlur => FocusEvent,
 );
@@ -204,6 +218,9 @@ pub trait InputStyled: Styled {
         /// Call `handler` when a key is released while the node or a
         /// descendant has focus.
         on_key_up: OnKeyUp => KeyboardEvent;
+        /// Call `handler` when text input, such as from an input method,
+        /// arrives while the node or a descendant has focus.
+        on_text_input: OnTextInput => TextInputEvent;
         /// Call `handler` when the node gains focus.
         on_focus: OnFocus => FocusEvent;
         /// Call `handler` when the node loses focus.
