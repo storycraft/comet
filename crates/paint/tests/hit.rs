@@ -2,7 +2,7 @@
 
 mod common;
 
-use comet_damage::region::DamageRegion;
+use comet_damage::DamageRegion;
 use comet_geom::AutoValue;
 use comet_geom::{Point as LayoutPoint, Rect as LayoutRect, StyleUnit};
 use comet_layout::fragment::FragmentRef;

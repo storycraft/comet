@@ -6,7 +6,7 @@
 
 use accesskit::{NodeId, TreeId, TreeInfo, TreeUpdate};
 use comet_accesskit::{AxKey, ax_key, builder::AxTreeBuilder, node_id, tree::AxTree};
-use comet_damage::region::DamageRegion;
+use comet_damage::DamageRegion;
 use comet_geom::{Size, UnitResolveContext};
 use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
@@ -196,7 +196,7 @@ pub struct Pipeline {
     /// layout succeeds, or after one fails.
     paint_root: Option<BoxFragmentKey>,
     /// Scene area painting differently since the damage was last taken, in
-    /// logical units.
+    /// physical pixels.
     damage: DamageRegion,
     /// Logical viewport of the last successful layout.
     viewport: Option<Size<f64>>,
@@ -241,7 +241,7 @@ impl Pipeline {
     }
 
     /// Take the scene area painting differently since the damage was last
-    /// taken, in logical units: see [`DamageRegion::to_physical`]. All of it
+    /// taken, in physical pixels at the scale factor of the layout. All of it
     /// before the first take.
     pub fn take_damage(&mut self) -> DamageRegion {
         core::mem::take(&mut self.damage)

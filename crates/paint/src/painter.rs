@@ -30,7 +30,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use comet_damage::region::DamageRegion;
+use comet_damage::DamageRegion;
 use comet_layout::fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind};
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
@@ -42,7 +42,7 @@ use kurbo::{Affine, Rect, Vec2};
 use crate::{
     Sources,
     buffer::{HitRecord, PaintBuffer, PaintChunk, PaintChunkType, PaintProperties},
-    damage::{backdrop_rect, scene_rects},
+    damage::{backdrop_rect, damage_rect, scene_rects},
     draw::{Canvas, Drawer, GlyphSide, draw_caret},
     resolve::{anchor, local_rect, location, offset},
     walk::{PaintStep, PaintWalker},
@@ -358,8 +358,8 @@ impl PaintBufferPainter {
     /// for an invalid scale factor.
     ///
     /// Adds the scene area that paints differently since the last paint to
-    /// `damage`, in logical units: see [`DamageRegion::to_physical`]. All of
-    /// it without a last paint of the same root at the same scale factor.
+    /// `damage`, in physical pixels: scaled by the scale factor of `sources`
+    /// and grown out to whole pixels. All of it without a last paint of the same root at the same scale factor.
     ///
     /// `dirty` is only read: clear it once every step consumed it.
     pub fn paint<const N: usize>(
@@ -406,7 +406,7 @@ impl PaintBufferPainter {
 
         self.recorder.finish(buffer);
         if reuse {
-            self.mark_damage(buffer, damage);
+            self.mark_damage(buffer, scale_factor, damage);
         }
     }
 
@@ -472,7 +472,12 @@ impl PaintBufferPainter {
     /// painting with different properties or inside chunks that do, and
     /// painting in a different order. Backdrop filters reading from damaged
     /// areas are damaged too.
-    fn mark_damage<const N: usize>(&mut self, buffer: &PaintBuffer, damage: &mut DamageRegion<N>) {
+    fn mark_damage<const N: usize>(
+        &mut self,
+        buffer: &PaintBuffer,
+        scale_factor: f64,
+        damage: &mut DamageRegion<N>,
+    ) {
         let recorder = &self.recorder;
         let previous = &recorder.previous;
         let scratch = &mut self.damage;
@@ -485,7 +490,10 @@ impl PaintBufferPainter {
 
         let mut add = |rect: Option<Rect>| {
             if let Some(rect) = rect {
-                damage.add(rect);
+                match damage_rect(rect.scale_from_origin(scale_factor)) {
+                    Some(rect) => damage.add(rect),
+                    None => damage.add_full(),
+                }
             }
         };
         let mut last = None;
@@ -530,10 +538,16 @@ impl PaintBufferPainter {
 
         // What is painted behind a backdrop filter shows through it.
         for index in 0..buffer.chunks.len() {
-            if let Some(rect) = backdrop_rect(&buffer.chunks, index)
-                && damage.intersects(rect)
-            {
-                damage.add(rect);
+            let Some(rect) = backdrop_rect(&buffer.chunks, index) else {
+                continue;
+            };
+
+            match damage_rect(rect.scale_from_origin(scale_factor)) {
+                Some(rect) if damage.intersects(rect) => damage.add(rect),
+                Some(_) => {}
+                // Unbounded, so it reads from any damage.
+                None if !damage.is_empty() => damage.add_full(),
+                None => {}
             }
         }
     }

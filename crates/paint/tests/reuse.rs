@@ -3,7 +3,7 @@
 
 mod common;
 
-use comet_damage::region::DamageRegion;
+use comet_damage::{DamageRect, DamageRegion};
 use comet_geom::AutoValue;
 use comet_layout::fragment::FragmentRef;
 use comet_paint::style::ZIndex;
@@ -18,7 +18,7 @@ use comet_tree::{
     node::{Node, NodeKey},
     ui::Ui,
 };
-use kurbo::{Affine, Rect, Vec2};
+use kurbo::{Affine, Vec2};
 
 use common::*;
 
@@ -280,8 +280,8 @@ fn moved_boxes_damage_where_they_were_and_are() {
     assert_eq!(
         t.damage.rects(),
         [
-            Rect::new(3.0, 13.0, 23.0, 23.0),
-            Rect::new(3.0, 33.0, 23.0, 43.0)
+            DamageRect::new(3, 13, 23, 23),
+            DamageRect::new(3, 33, 23, 43)
         ]
     );
 }
@@ -308,7 +308,7 @@ fn recolored_boxes_damage_only_themselves() {
 
     // Both boxes record again in the root chunk, but only the second
     // differs.
-    assert_eq!(t.damage.bounds(), Some(Rect::new(0.0, 0.0, 20.0, 20.0)));
+    assert_eq!(t.damage.bounds(), Some(DamageRect::new(0, 0, 20, 20)));
 }
 
 #[test]
@@ -337,7 +337,7 @@ fn opacity_changes_damage_the_chunks_inside() {
     t.repaint(&ui, root);
 
     // The inner box paints in the outer group; the box after it is kept.
-    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
+    assert_eq!(t.damage.rects(), [DamageRect::new(0, 0, 20, 10)]);
 }
 
 #[test]
@@ -370,7 +370,7 @@ fn scrolling_damages_inside_the_container_only() {
     t.repaint(&ui, root);
 
     // The rows move inside the container's clip, its border box.
-    assert_eq!(t.damage.bounds(), Some(Rect::new(7.0, 5.0, 47.0, 35.0)));
+    assert_eq!(t.damage.bounds(), Some(DamageRect::new(7, 5, 47, 35)));
 }
 
 #[test]
@@ -406,7 +406,7 @@ fn reordered_chunks_damage_where_they_paint() {
     // root. The first records again, as its item changed, to the same
     // commands.
     assert_eq!(t.painter.stats().reused, 2);
-    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
+    assert_eq!(t.damage.rects(), [DamageRect::new(0, 0, 20, 10)]);
 }
 
 #[test]
@@ -429,7 +429,7 @@ fn removed_chunks_damage_where_they_were() {
     t.f.mark(root, DirtyFlags::CHILDREN | DirtyFlags::PAINT);
     t.repaint(&ui, root);
 
-    assert_eq!(t.damage.rects(), [Rect::new(0.0, 10.0, 20.0, 20.0)]);
+    assert_eq!(t.damage.rects(), [DamageRect::new(0, 10, 20, 20)]);
 }
 
 #[test]
@@ -458,7 +458,7 @@ fn backdrop_filters_over_damage_are_damaged() {
     t.repaint(&ui, root);
 
     // The filtered area, grown by the blur's reach of 3.
-    assert_eq!(t.damage.bounds(), Some(Rect::new(-3.0, -3.0, 43.0, 43.0)));
+    assert_eq!(t.damage.bounds(), Some(DamageRect::new(0, 0, 43, 43)));
 }
 
 #[test]
@@ -496,7 +496,7 @@ fn changes_inside_nested_chunks_keep_the_chunks_around_them() {
             reused: 2
         }
     );
-    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
+    assert_eq!(t.damage.rects(), [DamageRect::new(0, 0, 20, 10)]);
 }
 
 #[test]
@@ -557,5 +557,5 @@ fn removing_children_of_scroll_containers_records_their_contents() {
 
     // The contents chunk records again without the removed row, damaging
     // what it painted before and after.
-    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 40.0, 20.0)]);
+    assert_eq!(t.damage.rects(), [DamageRect::new(0, 0, 40, 20)]);
 }

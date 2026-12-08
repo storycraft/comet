@@ -1,5 +1,6 @@
 //! Where chunks paint in the scene, to mark what changed between paints.
 
+use comet_damage::DamageRect;
 use kurbo::{Rect, Vec2};
 
 use crate::buffer::{PaintChunk, PaintChunkType};
@@ -79,4 +80,40 @@ fn grow(rect: Rect, expansion: Rect) -> Rect {
         rect.x1 + expansion.x1.max(0.0),
         rect.y1 + expansion.y1.max(0.0),
     )
+}
+
+/// The smallest rectangle of whole pixels covering `rect`, in physical
+/// pixels, cut to the range of `u32`: negative coordinates become 0. `None`
+/// when `rect` is not finite, as nothing bounds it.
+pub fn damage_rect(rect: Rect) -> Option<DamageRect> {
+    if !(rect.x0.is_finite() && rect.y0.is_finite() && rect.x1.is_finite() && rect.y1.is_finite()) {
+        return None;
+    }
+
+    // Float casts saturate, cutting the coordinates to the range.
+    let rect = rect.abs().expand();
+    Some(DamageRect::new(
+        rect.x0 as u32,
+        rect.y0 as u32,
+        rect.x1 as u32,
+        rect.y1 as u32,
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damage_rects_grow_to_whole_pixels_from_zero() {
+        assert_eq!(
+            damage_rect(Rect::new(-3.5, 0.25, 10.25, 10.75)),
+            Some(DamageRect::new(0, 0, 11, 11))
+        );
+        assert_eq!(
+            damage_rect(Rect::new(10.0, 10.0, 0.0, 0.0)),
+            Some(DamageRect::new(0, 0, 10, 10))
+        );
+        assert_eq!(damage_rect(Rect::new(f64::NAN, 0.0, 1.0, 1.0)), None);
+    }
 }

@@ -41,7 +41,7 @@ impl Fixture {
             &self.dirty,
             self.root.unwrap(),
             &mut buffer,
-            &mut comet_damage::region::DamageRegion::<8>::new(),
+            &mut comet_damage::DamageRegion::<8>::new(),
         );
         buffer
     }

@@ -7,19 +7,4 @@ authors = { workspace = true }
 license = { workspace = true }
 
 [dependencies]
-bon = { workspace = true }
-comet-geom = { workspace = true }
-comet-layout = { workspace = true }
-comet-prelayout = { workspace = true }
-
-anyrender = { workspace = true }
 arrayvec = "0.7.6"
-kurbo = { workspace = true }
-peniko = { workspace = true }
-slotmap = { workspace = true }
-
-[dev-dependencies]
-parley = { workspace = true }
-comet-content = { workspace = true }
-comet-tree = { workspace = true }
-taffy = { workspace = true }
