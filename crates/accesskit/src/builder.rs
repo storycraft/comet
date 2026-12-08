@@ -77,61 +77,6 @@ impl AxTreeBuilder {
     /// `root` that need it, adding the nodes that changed to the tree's
     /// [changed](AxTree::changed) list, sent and cleared by
     /// [`AxTree::take_update`].
-    ///
-    /// The tree follows the layout input tree, in the order of the UI: each
-    /// item has one node, whose children are the nodes of its child items. A
-    /// text item's node also holds a [`TextRun`](accesskit::Role::TextRun)
-    /// node for each of its glyph runs, before them, carrying their text and
-    /// the metrics of their characters. Platform adapters expose text runs
-    /// only through the text's node, always a
-    /// [`Label`](accesskit::Role::Label): text nodes have no
-    /// [`Role`](crate::style::Role) of their own.
-    /// The other [accessibility props](crate::style) of an item's node set
-    /// the matching properties of its node.
-    ///
-    /// An item with a box fragment has the box's border box as bounds, and
-    /// the transform mapping the box into its parent node, from the
-    /// layer transforms. Other items, such as inline elements and texts
-    /// in an inline flow, are in the space of their parent node, with the
-    /// area covering their inline items as bounds: the pieces of an inline
-    /// element, or the glyph runs of a text, across lines and runs. Text runs
-    /// have their glyph run's box as bounds and the transform mapping it into
-    /// the text's node. Inline items are placed in the scrolled contents of
-    /// the box owning their inline layout.
-    ///
-    /// Transforms include the scroll offsets of scroll containers, so nodes
-    /// inside follow the scroll. A box clipping its overflow
-    /// [clips its children](accesskit::Node::clips_children), and a scroll
-    /// container also has its scroll offset and range on both axes.
-    ///
-    /// The node of an item is resolved:
-    /// - when its flags in `dirty` have [`DirtyFlags::LAYER`] or
-    ///   [`DirtyFlags::PRE_PAINT`],
-    /// - when it is [`AxFlags::DIRTY`] in `tree`,
-    /// - when it is new, or has a child item without a node,
-    /// - when its parent node was resolved and its box is not inside the
-    ///   parent's space in the box tree, as its transform depends on both,
-    /// - when the scroll offset of the box whose space it is in changed,
-    ///   along with the items in that space without a box of their own.
-    ///
-    /// Items are visited from the root, going into the children of an item
-    /// only when its flags or child bits in `dirty` have one of those layout
-    /// flags, when it is [`AxFlags::CHILD_DIRTY`], or when its node is new.
-    /// Resolved nodes equal to their previous node are not added to the
-    /// changed list. Nodes of items no longer listed by their parent are
-    /// deleted with it.
-    ///
-    /// When the root item has no resolved node in `tree`, such as on the
-    /// first build or after a new root, the tree is cleared and every node is
-    /// resolved, so the next update sends the whole tree.
-    ///
-    /// Build after resolving `prepaint` and building `layers` for
-    /// `fragments`, and before clearing `dirty`. Returns the root node, the node of `root`, or `None` if
-    /// `root` has no box fragment, or if an item
-    /// no longer matches the UI or a fragment has no pre-paint data. Nodes
-    /// resolved before the failure stay in `tree`, without their flags
-    /// cleared, so the next build resolves them again; build from a
-    /// [cleared](AxTree::clear) tree to send a complete tree again.
     #[builder(finish_fn = build)]
     pub fn prepare(
         &mut self,

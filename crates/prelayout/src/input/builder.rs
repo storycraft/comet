@@ -309,48 +309,6 @@ impl LayoutInputTreeBuilder {
     /// with [`DirtyMap::mark`]. Only subtrees whose
     /// [`DirtyEntry::child_bits`] have [`DirtyFlags::DISPLAY`],
     /// [`DirtyFlags::CHILDREN`] or [`DirtyFlags::TEXT_STYLE`] are visited.
-    /// For each visited item, by its [`DirtyEntry::flags`]:
-    ///
-    /// - [`DirtyFlags::TEXT_STYLE`] resolves its text style again. When it
-    ///   changed, the item is marked [`DirtyFlags::SHAPE`] for later steps,
-    ///   and every child with [`DirtyFlags::TEXT_STYLE`], so the style
-    ///   propagates down until items resolve as before. A changed font size
-    ///   also marks the item [`DirtyFlags::PRE_PAINT`],
-    /// - [`DirtyFlags::DISPLAY`] classifies the item again. When its kind or
-    ///   child layout changed, it is marked [`DirtyFlags::CHILDREN`],
-    ///   [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::LAYER`] for later
-    ///   steps, and with a changed child layout, its children are reconciled,
-    /// - [`DirtyFlags::CHILDREN`] reconciles its children with the source
-    ///   children. The whole subtree of each new child is built at once,
-    ///   every item marked [`DirtyFlags::CHILDREN`],
-    ///   [`DirtyFlags::BOX_LAYOUT`] and [`DirtyFlags::LAYER`], and attached;
-    ///   stale ones are deleted. When any child was added, moved or deleted,
-    ///   the item is marked [`DirtyFlags::CHILDREN`] and
-    ///   [`DirtyFlags::LAYER`]. [`Node::Marker`] children, and their
-    ///   subtrees, get no items.
-    ///
-    /// Items whose text styles depend on the viewport are not resolved again
-    /// when it changes; invalidate them with
-    /// [`LayoutInputTree::invalidate_viewport`] first. Box styles are not
-    /// resolved here, so the fragment builder handles boxes depending on the
-    /// viewport.
-    ///
-    /// Keys are reused, and unmarked source changes are not seen. To insert a
-    /// new node under an existing item, mark its parent
-    /// [`DirtyFlags::CHILDREN`].
-    ///
-    /// Returns the item generated for `source`. Returns `None` and deletes its item
-    /// if `source` is not in the UI, marking its parent
-    /// [`DirtyFlags::CHILDREN`] and [`DirtyFlags::LAYER`]. Also returns `None` without changes when
-    /// `source` has a UI parent but its item has no parent item, since the tree
-    /// no longer mirrors the UI. Build from the UI root first.
-    ///
-    /// Flags are left in `dirty` for later steps, and cleared with
-    /// [`DirtyMap::clear`] once consumed. Use `item_for_node`
-    /// for child results.
-    ///
-    /// The root font size of an existing tree is not tracked:
-    /// [clear](LayoutInputTree::clear) the tree after it changes.
     #[builder(finish_fn = build)]
     pub fn prepare(
         &mut self,
