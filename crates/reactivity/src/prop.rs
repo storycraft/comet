@@ -2,9 +2,9 @@
 
 use bitflags::bitflags;
 use comet_content::style as content;
-use comet_layer::style as layer;
 use comet_layout::style::ContainerLayout;
 use comet_layout_flex::style as flex;
+use comet_paint2::style as paint2;
 use comet_prelayout::{dirty::DirtyFlags, style::bx};
 use comet_prepaint::style as paint;
 use comet_tree::{node::Text, style::StyleProp};
@@ -261,20 +261,26 @@ impl ReactiveProp for ContainerLayout {
     }
 }
 
-// Resolved by the layer build, which also decides stacking. Transforms and
-// scroll offsets are resolved into the layers their boxes start.
+// Resolved by the paint step into the boxes painting apart: transforms,
+// scroll offsets, opacity, filters and blending.
 reactive_props!(LAYER =>
-    layer::Layer,
-    layer::Transform,
-    layer::TransformOrigin,
-    layer::ScrollLeft,
-    layer::ScrollTop,
-    layer::ZIndex,
-    layer::Opacity,
-    layer::Filter,
-    layer::BackdropFilter,
-    layer::MixBlend,
+    paint2::Layer,
+    paint2::Transform,
+    paint2::TransformOrigin,
+    paint2::ScrollLeft,
+    paint2::ScrollTop,
+    paint2::Opacity,
+    paint2::Filter,
+    paint2::BackdropFilter,
+    paint2::MixBlend,
 );
+
+// Resolved by the pre-paint step, and decides stacking.
+impl ReactiveProp for paint::ZIndex2 {
+    fn hint(&self, _: Option<&Self>) -> PropHint {
+        PRE_PAINT.union(LAYER)
+    }
+}
 
 // Read by the painter every frame.
 reactive_props!(REPAINT =>

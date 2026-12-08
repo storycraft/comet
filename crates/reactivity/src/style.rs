@@ -13,9 +13,9 @@
 
 use comet_content::style as content;
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
-use comet_layer::style as layer;
 use comet_layout::style::ContainerLayout;
 use comet_layout_flex::{flex, style as flex_style};
+use comet_paint2::style as paint2;
 use comet_prelayout::style::bx;
 use comet_prepaint::style as paint;
 use reactive_graph::{traits::Get, wrappers::read::Signal};
@@ -124,17 +124,17 @@ pub trait Styled: Sized {
         anti_aliasing: paint::AntiAliasing => bool;
         outline_width: paint::OutlineWidth => StyleUnit;
         outline_offset: paint::OutlineOffset => StyleUnit;
-        // Layer
-        transform: layer::Transform => kurbo::Affine;
-        transform_origin: layer::TransformOrigin => Point<StyleUnit>;
-        layer: layer::Layer => bool;
-        z_index: layer::ZIndex => AutoValue<i32>;
-        opacity: layer::Opacity => f64;
-        filter: layer::Filter => Vec<anyrender::filters::FilterEffect>;
-        backdrop_filter: layer::BackdropFilter => Vec<anyrender::filters::FilterEffect>;
-        mix_blend: layer::MixBlend => peniko::BlendMode;
-        scroll_left: layer::ScrollLeft => f64;
-        scroll_top: layer::ScrollTop => f64;
+        // Painting apart
+        transform: paint2::Transform => kurbo::Affine;
+        transform_origin: paint2::TransformOrigin => Point<StyleUnit>;
+        layer: paint2::Layer => bool;
+        z_index: paint::ZIndex2 => AutoValue<i32>;
+        opacity: paint2::Opacity => f64;
+        filter: paint2::Filter => Vec<anyrender::filters::FilterEffect>;
+        backdrop_filter: paint2::BackdropFilter => Vec<anyrender::filters::FilterEffect>;
+        mix_blend: paint2::MixBlend => peniko::BlendMode;
+        scroll_left: paint2::ScrollLeft => f64;
+        scroll_top: paint2::ScrollTop => f64;
 
         // Content
         object_fit: content::ObjectFit => content::ObjectFit;

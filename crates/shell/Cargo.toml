@@ -14,6 +14,7 @@ comet-layout.workspace = true
 comet-prelayout.workspace = true
 comet-paint.workspace = true
 comet-layer.workspace = true
+comet-paint2.workspace = true
 comet-prepaint.workspace = true
 comet-reactivity.workspace = true
 comet-tree.workspace = true
