@@ -13,6 +13,7 @@ comet-layout = { workspace = true }
 comet-prelayout = { workspace = true }
 comet-prepaint = { workspace = true }
 comet-layer = { workspace = true }
+comet-geom = { workspace = true }
 
 bytemuck = "1.25.2"
 parley = { workspace = true, features = ["bytemuck"] }
@@ -21,5 +22,4 @@ kurbo = { workspace = true }
 anyrender = { workspace = true }
 
 [dev-dependencies]
-comet-geom = { workspace = true }
 taffy = { workspace = true }
