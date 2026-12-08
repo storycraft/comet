@@ -945,6 +945,7 @@ dependencies = [
  "anyrender",
  "bytemuck",
  "comet-content",
+ "comet-damage",
  "comet-geom",
  "comet-layout",
  "comet-prelayout",

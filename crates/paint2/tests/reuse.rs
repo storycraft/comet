@@ -1,20 +1,23 @@
-//! Painting again after changes, reusing the chunks that did not change.
+//! Painting again after changes, reusing the chunks that did not change
+//! and damaging only what paints differently.
 
 mod common;
 
+use comet_damage::region::DamageRegion;
+use comet_geom::AutoValue;
 use comet_layout::fragment::FragmentRef;
 use comet_paint2::{
     buffer::PaintBuffer,
     painter::{PaintBufferPainter, PaintStats},
-    style::{Opacity, ScrollLeft, ScrollTop},
+    style::{BackdropFilter, Opacity, ScrollLeft, ScrollTop, Transform},
 };
 use comet_prelayout::dirty::DirtyFlags;
-use comet_prepaint::style::{Background, Paint};
+use comet_prepaint::style::{Background, Paint, ZIndex2};
 use comet_tree::{
     node::{Node, NodeKey},
     ui::Ui,
 };
-use kurbo::{Affine, Vec2};
+use kurbo::{Affine, Rect, Vec2};
 
 use common::*;
 
@@ -24,6 +27,8 @@ struct Incremental {
     f: Fixture,
     painter: PaintBufferPainter,
     buffer: PaintBuffer,
+    /// What the last paint damaged.
+    damage: DamageRegion,
 }
 
 impl Incremental {
@@ -32,16 +37,19 @@ impl Incremental {
         let mut this = Self::default();
         this.f.update(ui, node);
         this.paint(ui);
+        assert!(this.damage.is_full(), "a first paint damages everything");
         this
     }
 
     /// Paint the fixture as it is, then clear its flags.
     fn paint(&mut self, ui: &Ui) -> PaintStats {
+        self.damage.clear();
         self.painter.paint(
             self.f.sources(ui, 1.0),
             &self.f.dirty,
             self.f.root.unwrap(),
             &mut self.buffer,
+            &mut self.damage,
         );
         self.f.clear_flags();
         self.painter.stats()
@@ -58,6 +66,7 @@ impl Incremental {
             &self.f.dirty,
             self.f.root.unwrap(),
             &mut fresh,
+            &mut DamageRegion::<8>::new(),
         );
 
         let stats = self.paint(ui);
@@ -224,4 +233,227 @@ fn moving_a_box_moves_the_chunks_inside_without_recording_them() {
     assert_eq!(chunk.source, FragmentRef::Box(t.f.box_of(inner)));
     assert_affine(chunk.properties.transform, Affine::translate((3.0, 33.0)));
     assert_eq!(stats.reused, 1, "{stats:?}");
+}
+
+#[test]
+fn unchanged_trees_damage_nothing() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    boxed(
+        &mut ui,
+        root,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    t.repaint(&ui, root);
+
+    assert!(t.damage.is_empty(), "{:?}", t.damage);
+}
+
+#[test]
+fn moved_boxes_damage_where_they_were_and_are() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let spacer = boxed(&mut ui, root, (fixed(10.0, 10.0),));
+    let wrapper = boxed(&mut ui, root, (padding(3.0),));
+    boxed(
+        &mut ui,
+        wrapper,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(spacer, (fixed(10.0, 30.0),));
+    t.f.mark(spacer, DirtyFlags::BOX_LAYOUT);
+    t.repaint(&ui, root);
+
+    assert_eq!(
+        t.damage.rects(),
+        [
+            Rect::new(3.0, 13.0, 23.0, 23.0),
+            Rect::new(3.0, 33.0, 23.0, 43.0)
+        ]
+    );
+}
+
+#[test]
+fn recolored_boxes_damage_only_themselves() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    boxed(
+        &mut ui,
+        root,
+        (fixed(20.0, 10.0), Background(Paint::Solid(GREEN))),
+    );
+    let second = boxed(
+        &mut ui,
+        root,
+        (fixed(20.0, 10.0), Background(Paint::Solid(RED))),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(second, (Background(Paint::Solid(BLUE)),));
+    t.f.mark(second, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    // Both boxes record again in the root chunk, but only the second
+    // differs.
+    assert_eq!(t.damage.bounds(), Some(Rect::new(0.0, 0.0, 20.0, 20.0)));
+}
+
+#[test]
+fn opacity_changes_damage_the_chunks_inside() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let outer = boxed(&mut ui, root, (fixed(40.0, 40.0), Opacity(0.5)));
+    boxed(
+        &mut ui,
+        outer,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    boxed(
+        &mut ui,
+        root,
+        (fixed(20.0, 10.0), Background(Paint::Solid(BLUE))),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(outer, (Opacity(0.8),));
+    t.f.mark(outer, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    // The inner box paints in the outer group; the box after it is kept.
+    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
+}
+
+#[test]
+fn scrolling_damages_inside_the_container_only() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (padding(5.0),));
+    let scroller = boxed(
+        &mut ui,
+        root,
+        (
+            fixed(50.0, 30.0),
+            border(2.0),
+            hidden(),
+            Background(Paint::Solid(RED)),
+            ScrollLeft(0.0),
+            ScrollTop(10.0),
+        ),
+    );
+    for color in [GREEN, BLUE, RED] {
+        boxed(
+            &mut ui,
+            scroller,
+            (fixed(40.0, 20.0), Background(Paint::Solid(color))),
+        );
+    }
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(scroller, (ScrollTop(20.0),));
+    t.f.mark(scroller, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    // The rows move inside the container's clip, its border box.
+    assert_eq!(t.damage.bounds(), Some(Rect::new(7.0, 5.0, 47.0, 35.0)));
+}
+
+#[test]
+fn reordered_chunks_damage_where_they_paint() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let first = boxed(
+        &mut ui,
+        root,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    boxed(
+        &mut ui,
+        root,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(BLUE)),
+        ),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(first, (ZIndex2(AutoValue::Value(1)),));
+    t.f.mark(first, DirtyFlags::PRE_PAINT);
+    t.repaint(&ui, root);
+
+    // The first box now paints after the second, which is kept. The first
+    // records again, as its item changed, to the same commands.
+    assert_eq!(t.painter.stats().reused, 1);
+    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
+}
+
+#[test]
+fn removed_chunks_damage_where_they_were() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    boxed(&mut ui, root, (fixed(20.0, 10.0),));
+    let removed = boxed(
+        &mut ui,
+        root,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.delete(removed);
+    t.f.mark(root, DirtyFlags::CHILDREN | DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    assert_eq!(t.damage.rects(), [Rect::new(0.0, 10.0, 20.0, 20.0)]);
+}
+
+#[test]
+fn backdrop_filters_over_damage_are_damaged() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let behind = boxed(
+        &mut ui,
+        root,
+        (fixed(20.0, 10.0), Background(Paint::Solid(RED))),
+    );
+    // Moved up over the box behind, blurring it.
+    boxed(
+        &mut ui,
+        root,
+        (
+            fixed(40.0, 40.0),
+            Transform(Affine::translate((0.0, -10.0))),
+            BackdropFilter(vec![anyrender::filters::FilterEffect::blur(1.0)]),
+        ),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(behind, (Background(Paint::Solid(BLUE)),));
+    t.f.mark(behind, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    // The filtered area, grown by the blur's reach of 3.
+    assert_eq!(t.damage.bounds(), Some(Rect::new(-3.0, -3.0, 43.0, 43.0)));
 }

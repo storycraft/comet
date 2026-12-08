@@ -8,6 +8,7 @@ license = { workspace = true }
 
 [dependencies]
 comet-content = { workspace = true }
+comet-damage = { workspace = true }
 comet-tree = { workspace = true }
 comet-layout = { workspace = true }
 comet-prelayout = { workspace = true }

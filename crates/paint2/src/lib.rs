@@ -1,5 +1,6 @@
 pub mod buffer;
 pub mod composite;
+pub mod damage;
 pub mod draw;
 pub mod painter;
 pub mod resolve;

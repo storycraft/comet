@@ -29,6 +29,7 @@
 
 use std::collections::HashMap;
 
+use comet_damage::region::DamageRegion;
 use comet_layout::fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind};
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
@@ -40,6 +41,7 @@ use kurbo::{Affine, Rect, Vec2};
 use crate::{
     Sources,
     buffer::{PaintBuffer, PaintChunk, PaintChunkType, PaintProperties},
+    damage::{backdrop_rect, scene_rects},
     draw::{Canvas, Drawer, GlyphSide, draw_caret},
     resolve::{anchor, location},
     walk::{PaintStep, PaintWalker},
@@ -99,6 +101,9 @@ struct Recorder {
     previous: PaintBuffer,
     /// Chunks of [`Self::previous`] by their key.
     old: HashMap<ChunkKey, u32>,
+    /// For each chunk recorded, the index of its match in
+    /// [`Self::previous`], and whether it reused its commands.
+    matches: Vec<(Option<u32>, bool)>,
     stats: PaintStats,
 }
 
@@ -112,6 +117,7 @@ impl Recorder {
         self.segments.clear();
         self.stats = PaintStats::default();
         self.old.clear();
+        self.matches.clear();
 
         std::mem::swap(&mut self.previous, buffer);
         buffer.clear();
@@ -132,10 +138,16 @@ impl Recorder {
     /// The chunk of the last paint that the next chunk of `source` and
     /// `kind` matches.
     fn matching(&self, source: FragmentRef, kind: PaintChunkType) -> Option<&PaintChunk> {
-        let segment = self.segments.get(&(source, kind)).copied().unwrap_or(0);
-        let index = *self.old.get(&(source, kind, segment))?;
+        self.previous
+            .chunks
+            .get(self.matching_index(source, kind)? as usize)
+    }
 
-        self.previous.chunks.get(index as usize)
+    /// Index of [`Self::matching`] in the last paint.
+    fn matching_index(&self, source: FragmentRef, kind: PaintChunkType) -> Option<u32> {
+        let segment = self.segments.get(&(source, kind)).copied().unwrap_or(0);
+
+        self.old.get(&(source, kind, segment)).copied()
     }
 
     /// Open a chunk of `kind` for `source` inside the chunk open innermost,
@@ -192,12 +204,14 @@ impl Recorder {
             parent: scope.parent,
         };
 
+        let matched = self.matching_index(scope.source, scope.kind);
         let old = scope
             .clean
             .then(|| self.matching(scope.source, scope.kind))
             .flatten()
             .map(|old| (old.range.clone(), old.bounds));
         self.reusing = old.is_some();
+        self.matches.push((matched, self.reusing));
         if let Some((range, bounds)) = old {
             chunk.bounds = bounds;
             buffer
@@ -270,6 +284,21 @@ pub struct PaintBufferPainter {
     /// The root and scale factor of the last paint, which chunks are only
     /// reused with.
     last: Option<(BoxFragmentKey, f64)>,
+    damage: DamageScratch,
+}
+
+/// Buffers for marking damage.
+#[derive(Debug, Default)]
+struct DamageScratch {
+    /// Scene areas of the chunks of the last paint.
+    old_rects: Vec<Option<Rect>>,
+    /// Scene areas of the chunks recorded.
+    new_rects: Vec<Option<Rect>>,
+    /// Whether each chunk of the last paint was matched.
+    matched: Vec<bool>,
+    /// Whether each chunk recorded paints with other properties, its own or
+    /// its ancestors'.
+    changed: Vec<bool>,
 }
 
 impl PaintBufferPainter {
@@ -287,19 +316,27 @@ impl PaintBufferPainter {
     /// marks nothing they paint with [`DirtyFlags::PAINT`]. Records nothing
     /// for an invalid scale factor.
     ///
+    /// Adds the scene area that paints differently since the last paint to
+    /// `damage`, in logical units: see [`DamageRegion::to_physical`]. All of
+    /// it without a last paint of the same root at the same scale factor.
+    ///
     /// `dirty` is only read: clear it once every step consumed it.
-    pub fn paint(
+    pub fn paint<const N: usize>(
         &mut self,
         sources: Sources<'_>,
         dirty: &DirtyMap,
         root: BoxFragmentKey,
         buffer: &mut PaintBuffer,
+        damage: &mut DamageRegion<N>,
     ) {
         let scale_factor = sources.scale_factor;
         let reuse = self.last == Some((root, scale_factor));
         self.recorder.start(buffer, reuse);
         self.entered.clear();
         self.last = None;
+        if !reuse {
+            damage.add_full();
+        }
 
         if !(scale_factor > 0.0 && scale_factor.is_finite()) {
             return;
@@ -319,6 +356,80 @@ impl PaintBufferPainter {
         self.walker = walker;
 
         self.recorder.finish(buffer);
+        if reuse {
+            self.mark_damage(buffer, damage);
+        }
+    }
+
+    /// Add to `damage` where `buffer` paints differently from the last
+    /// paint: chunks added or removed, recorded to different commands,
+    /// painting with different properties or inside chunks that do, and
+    /// painting in a different order. Backdrop filters reading from damaged
+    /// areas are damaged too.
+    fn mark_damage<const N: usize>(&mut self, buffer: &PaintBuffer, damage: &mut DamageRegion<N>) {
+        let recorder = &self.recorder;
+        let previous = &recorder.previous;
+        let scratch = &mut self.damage;
+
+        scene_rects(&previous.chunks, &mut scratch.old_rects);
+        scene_rects(&buffer.chunks, &mut scratch.new_rects);
+        scratch.matched.clear();
+        scratch.matched.resize(previous.chunks.len(), false);
+        scratch.changed.clear();
+
+        let mut add = |rect: Option<Rect>| {
+            if let Some(rect) = rect {
+                damage.add(rect);
+            }
+        };
+        let mut last = None;
+
+        for (index, chunk) in buffer.chunks.iter().enumerate() {
+            let new_rect = scratch.new_rects[index];
+            let parent_changed = chunk
+                .parent
+                .is_some_and(|parent| scratch.changed[parent as usize]);
+            let (Some(old_index), reused) = recorder.matches[index] else {
+                scratch.changed.push(true);
+                add(new_rect);
+                continue;
+            };
+
+            let old_index = old_index as usize;
+            let old = &previous.chunks[old_index];
+            scratch.matched[old_index] = true;
+
+            let changed = parent_changed || old.properties != chunk.properties;
+            scratch.changed.push(changed);
+
+            let reordered = last.is_some_and(|last| old_index < last);
+            last = Some(last.map_or(old_index, |last: usize| last.max(old_index)));
+
+            let recorded_differently = !reused
+                && (old.bounds != chunk.bounds
+                    || previous.ops.commands[old.range.clone()]
+                        != buffer.ops.commands[chunk.range.clone()]);
+
+            if changed || reordered || recorded_differently {
+                add(scratch.old_rects[old_index]);
+                add(new_rect);
+            }
+        }
+
+        for (index, matched) in scratch.matched.iter().enumerate() {
+            if !matched {
+                add(scratch.old_rects[index]);
+            }
+        }
+
+        // What is painted behind a backdrop filter shows through it.
+        for index in 0..buffer.chunks.len() {
+            if let Some(rect) = backdrop_rect(&buffer.chunks, index)
+                && damage.intersects(rect)
+            {
+                damage.add(rect);
+            }
+        }
     }
 
     /// Step into `fragment`: open the chunks around it, draw it, and open
