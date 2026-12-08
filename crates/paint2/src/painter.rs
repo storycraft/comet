@@ -36,15 +36,15 @@ use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::LayoutInputKey,
 };
-use comet_prepaint::fragment::{paint_parent, part_of_piece};
+use comet_prepaint::fragment::{BoxRole, paint_parent, part_of_piece};
 use kurbo::{Affine, Rect, Vec2};
 
 use crate::{
     Sources,
-    buffer::{PaintBuffer, PaintChunk, PaintChunkType, PaintProperties},
+    buffer::{HitRecord, PaintBuffer, PaintChunk, PaintChunkType, PaintProperties},
     damage::{backdrop_rect, scene_rects},
     draw::{Canvas, Drawer, GlyphSide, draw_caret},
-    resolve::{anchor, location},
+    resolve::{anchor, local_rect, location},
     walk::{PaintStep, PaintWalker},
 };
 
@@ -96,6 +96,8 @@ struct Recorder {
     reusing: bool,
     /// Bounds of what the recording chunk painted.
     bounds: Option<Rect>,
+    /// Bounds of the areas hitting what the recording chunk drew.
+    hit_bounds: Option<Rect>,
     /// Chunks recorded so far of each source and type.
     segments: HashMap<(FragmentRef, PaintChunkType), u32>,
     /// What the last paint recorded.
@@ -115,6 +117,7 @@ impl Recorder {
         self.recording = false;
         self.reusing = false;
         self.bounds = None;
+        self.hit_bounds = None;
         self.segments.clear();
         self.stats = PaintStats::default();
         self.old.clear();
@@ -196,12 +199,15 @@ impl Recorder {
         };
 
         let start = buffer.ops.commands.len();
+        let hits = buffer.hits.len();
         let mut chunk = PaintChunk {
             source: scope.source,
             kind: scope.kind,
             range: start..start,
             bounds: Rect::ZERO,
             properties: scope.properties.clone(),
+            hits: hits..hits,
+            hit_bounds: Rect::ZERO,
             parent: scope.parent,
         };
 
@@ -210,11 +216,20 @@ impl Recorder {
             .clean
             .then(|| self.matching(scope.source, scope.kind))
             .flatten()
-            .map(|old| (old.range.clone(), old.bounds));
+            .map(|old| {
+                (
+                    old.range.clone(),
+                    old.bounds,
+                    old.hits.clone(),
+                    old.hit_bounds,
+                )
+            });
         self.reusing = old.is_some();
         self.matches.push((matched, self.reusing));
-        if let Some((range, bounds)) = old {
+        if let Some((range, bounds, hits, hit_bounds)) = old {
             chunk.bounds = bounds;
+            chunk.hit_bounds = hit_bounds;
+            buffer.hits.extend_from_slice(&self.previous.hits[hits]);
             buffer
                 .ops
                 .commands
@@ -230,6 +245,7 @@ impl Recorder {
         buffer.chunks.push(chunk);
         self.recording = true;
         self.bounds = None;
+        self.hit_bounds = None;
     }
 
     /// Stop recording the chunk being recorded, if any.
@@ -240,12 +256,31 @@ impl Recorder {
         let end = buffer.ops.commands.len();
         let reused = std::mem::take(&mut self.reusing);
         let bounds = self.bounds.take();
+        let hit_bounds = self.hit_bounds.take();
         if let Some(chunk) = buffer.chunks.last_mut() {
             chunk.range.end = end;
+            chunk.hits.end = buffer.hits.len();
             if !reused {
                 chunk.bounds = bounds.unwrap_or(Rect::ZERO);
+                chunk.hit_bounds = hit_bounds.unwrap_or(Rect::ZERO);
             }
         }
+    }
+
+    /// Record that the chunk being recorded draws a fragment hit in `area`,
+    /// in its local coordinates, continuing the scope open innermost in a
+    /// new chunk if none is. Nothing is recorded while the chunk reuses the
+    /// records of the last paint.
+    fn hit(&mut self, buffer: &mut PaintBuffer, record: HitRecord, area: Rect) {
+        if !self.recording {
+            self.begin(buffer);
+        }
+        if self.reusing {
+            return;
+        }
+
+        buffer.hits.push(record);
+        self.hit_bounds = Some(self.hit_bounds.map_or(area, |bounds| bounds.union(area)));
     }
 
     /// The canvas of the chunk being recorded, continuing the scope open
@@ -634,6 +669,18 @@ impl PaintBufferPainter {
                     return;
                 };
                 let transform = self.place(sources, key);
+                if BoxRole::of(box_fragment).is_principal() {
+                    let offset = transform.translation();
+                    self.recorder.hit(
+                        buffer,
+                        HitRecord {
+                            fragment,
+                            offset,
+                            origin: offset,
+                        },
+                        local_rect(&box_fragment.layout.geometry) + offset,
+                    );
+                }
                 if let Some(mut canvas) = self.recorder.canvas(buffer) {
                     self.drawer.draw_box_fragment(
                         sources,
@@ -655,6 +702,16 @@ impl PaintBufferPainter {
                 match item.kind {
                     InlineItemKind::Run { line, run } => {
                         let transform = self.place(sources, owner);
+                        let origin = transform.translation();
+                        self.recorder.hit(
+                            buffer,
+                            HitRecord {
+                                fragment,
+                                offset: origin,
+                                origin,
+                            },
+                            item_rect(&item.geometry) + origin,
+                        );
                         if let Some(mut canvas) = self.recorder.canvas(buffer) {
                             self.drawer.draw_glyph_run(
                                 sources,
@@ -676,6 +733,16 @@ impl PaintBufferPainter {
                             return;
                         };
                         let transform = self.place(sources, part);
+                        let offset = transform.translation();
+                        self.recorder.hit(
+                            buffer,
+                            HitRecord {
+                                fragment,
+                                offset,
+                                origin: self.place(sources, owner).translation(),
+                            },
+                            local_rect(&part_fragment.layout.geometry) + offset,
+                        );
                         if let Some(mut canvas) = self.recorder.canvas(buffer) {
                             self.drawer.draw_box_fragment(
                                 sources,
@@ -807,4 +874,12 @@ fn offset(sources: Sources<'_>, key: BoxFragmentKey, anchor: Option<BoxFragmentK
     }
 
     offset
+}
+
+/// The border box of an inline item, in the local coordinates of the box
+/// owning its inline layout.
+fn item_rect(geometry: &comet_layout::fragment::FragmentGeometry) -> Rect {
+    let location = Vec2::new(geometry.location.x, geometry.location.y);
+
+    local_rect(geometry) + location
 }

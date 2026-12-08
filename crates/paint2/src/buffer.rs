@@ -13,6 +13,9 @@
 //!
 //! A chunk interrupted by a nested chunk continues in a new chunk with the
 //! same source, type, parent and properties: they composite as one group.
+//!
+//! Each chunk also keeps a [`HitRecord`] of every fragment it draws that
+//! can be hit, in paint order, so the buffer can be hit tested in reverse.
 
 use std::{ops::Range, sync::Arc};
 
@@ -31,6 +34,10 @@ pub struct PaintBuffer {
     /// Chunks of [`Self::ops`], in paint order. Their command ranges follow
     /// one another without overlapping.
     pub chunks: Vec<PaintChunk>,
+
+    /// Fragments the chunks draw that can be hit, back to back in paint
+    /// order.
+    pub hits: Vec<HitRecord>,
 }
 
 impl PaintBuffer {
@@ -42,6 +49,7 @@ impl PaintBuffer {
     pub fn clear(&mut self) {
         self.ops.commands.clear();
         self.chunks.clear();
+        self.hits.clear();
     }
 }
 
@@ -80,9 +88,36 @@ pub struct PaintChunk {
     /// Properties the commands paint with.
     pub properties: PaintProperties,
 
+    /// Range of the records of the fragments the chunk draws in
+    /// [`PaintBuffer::hits`].
+    pub hits: Range<usize>,
+
+    /// Bounds of the areas hitting the fragments of [`Self::hits`], in the
+    /// local coordinates of the chunk. Unlike [`Self::bounds`], it covers
+    /// boxes drawing nothing.
+    pub hit_bounds: Rect,
+
     /// Index of the chunk this one paints inside: the first chunk of the
     /// enclosing chunk's source and type. `None` for the root chunk.
     pub parent: Option<u32>,
+}
+
+/// A fragment a [`PaintChunk`] draws that can be hit: a principal box, a
+/// glyph run, or a piece of an inline element.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HitRecord {
+    /// The fragment drawn.
+    pub fragment: FragmentRef,
+
+    /// Location of the box the fragment is hit by, in the local coordinates
+    /// of the chunk: the box itself, the box owning the inline layout of a
+    /// glyph run, or the inline part box of a piece.
+    pub offset: Vec2,
+
+    /// Location of the box the fragment's local coordinates start from, in
+    /// the local coordinates of the chunk: the box itself, or the box owning
+    /// the inline layout of an inline item.
+    pub origin: Vec2,
 }
 
 /// How the commands of a [`PaintChunk`] are placed and composited. Every
