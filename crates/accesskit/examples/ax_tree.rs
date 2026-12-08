@@ -8,7 +8,6 @@ use accesskit::{NodeId, Role as AxRole, TreeId, TreeInfo, TreeUpdate};
 use accesskit_consumer::{NodeRef, Tree, common_filter};
 use comet_accesskit::{builder::AxTreeBuilder, node_id, style::Role, tree::AxTree};
 use comet_geom::{Rect, Size, StyleUnit};
-use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
@@ -35,7 +34,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut dirty = DirtyMap::new();
     let mut fragments = FragmentTree::new();
     let mut prepaint = PrepaintTree::new();
-    let mut layers = PaintLayerTree::new();
     let mut tree = AxTree::new();
 
     let input_root = LayoutInputTreeBuilder::new()
@@ -68,18 +66,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .viewport_changed(false)
         .build()
         .ok_or("could not resolve the pre-paint tree")?;
-    PaintLayerBuilder::new()
-        .prepare(&mut layers)
-        .ui(&ui)
-        .inputs(&inputs)
-        .dirty(&dirty)
-        .fragments(&fragments)
-        .prepaint(&prepaint)
-        .units(&constraint.units)
-        .root(input_root)
-        .viewport_changed(false)
-        .build()
-        .ok_or("could not build the paint layers")?;
     let root_key = AxTreeBuilder::new()
         .prepare(&mut tree)
         .ui(&ui)
@@ -87,7 +73,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .dirty(&dirty)
         .fragments(&fragments)
         .prepaint(&prepaint)
-        .layers(&layers)
         .root(input_root)
         .build()
         .ok_or("could not build the accessibility tree")?;

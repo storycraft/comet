@@ -1,4 +1,3 @@
-use comet_layer::tree::PaintLayerTree;
 use comet_layout::fragment::{
     BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree,
 };
@@ -61,7 +60,6 @@ struct Sources<'a> {
     inputs: &'a LayoutInputTree,
     fragments: &'a FragmentTree,
     prepaint: &'a PrepaintTree,
-    layers: &'a PaintLayerTree,
 }
 
 impl AxTreeBuilder {
@@ -85,7 +83,6 @@ impl AxTreeBuilder {
         dirty: &DirtyMap,
         fragments: &FragmentTree,
         prepaint: &PrepaintTree,
-        layers: &PaintLayerTree,
         root: LayoutInputKey,
     ) -> Option<AxKey> {
         fragments.box_fragment(root)?;
@@ -94,7 +91,6 @@ impl AxTreeBuilder {
             inputs,
             fragments,
             prepaint,
-            layers,
         };
         let Self {
             pending,
@@ -226,7 +222,7 @@ impl Sources<'_> {
                 let transform = match space {
                     Some(space) => self.relative_transform(own, space)?,
                     // The root has no parent node.
-                    None => self.layers.transform(self.fragments, own)?,
+                    None => self.transform(own)?,
                 };
                 if transform != Affine::IDENTITY {
                     node.set_transform(accesskit::Affine::new(transform.as_coeffs()));
@@ -356,7 +352,7 @@ impl Sources<'_> {
     }
 
     /// Set the clip and scroll of the node of `item`, generating the box
-    /// `own`, from its pre-paint data, the layer `own` starts and `props`. Scroll containers,
+    /// `own`, from its pre-paint data and `props`. Scroll containers,
     /// scrolling or hiding their overflow on an axis, get their scroll
     /// offset and range on both axes.
     fn set_scroll(
@@ -377,7 +373,7 @@ impl Sources<'_> {
         let Overflow(overflow) = props.get_or_default();
         if overflow.x.is_scroll_container() || overflow.y.is_scroll_container() {
             let range = self.fragments.scroll_range(own)?;
-            let scroll = self.layers.scroll_offset(own);
+            let scroll = self.scroll(own);
             node.set_scroll_x(scroll.x);
             node.set_scroll_x_min(0.0);
             node.set_scroll_x_max(range.x);
@@ -476,7 +472,7 @@ impl Sources<'_> {
             if key == space {
                 return Some(transform);
             }
-            transform = self.layers.transform(self.fragments, key)? * transform;
+            transform = self.transform(key)? * transform;
             current = boxes.parent(key);
             if let Some(parent) = current {
                 transform = Affine::translate(-self.scroll(parent)) * transform;
@@ -495,7 +491,7 @@ impl Sources<'_> {
         let mut current = Some(key);
 
         while let Some(key) = current {
-            transform = self.layers.transform(self.fragments, key)? * transform;
+            transform = self.transform(key)? * transform;
             current = boxes.parent(key);
             if let Some(parent) = current {
                 transform = Affine::translate(-self.scroll(parent)) * transform;
@@ -505,10 +501,23 @@ impl Sources<'_> {
         Some(transform)
     }
 
-    /// The scroll offset a box applies to its descendants, from the layer
-    /// it starts.
+    /// The transform mapping the local coordinates of the box `key` to
+    /// those of its parent box: its layout location. `None` if `key` is not
+    /// in the fragment tree.
+    fn transform(&self, key: BoxFragmentKey) -> Option<Affine> {
+        let location = self.fragments.get(key)?.layout.geometry.location;
+
+        // TODO: apply the box's own `Transform` around its `TransformOrigin`,
+        // as painted by `comet-paint2`.
+        Some(Affine::translate((location.x, location.y)))
+    }
+
+    /// The scroll offset a box applies to its descendants.
     fn scroll(&self, key: BoxFragmentKey) -> Vec2 {
-        self.layers.scroll_offset(key)
+        // TODO: read the clamped scroll offset of scroll containers, as
+        // painted by `comet-paint2`.
+        let _ = key;
+        Vec2::ZERO
     }
 
     /// The line holding a glyph run: the box owning its inline layout, and

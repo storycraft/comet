@@ -561,7 +561,6 @@ impl Pipeline {
             .dirty(&trees.dirty)
             .fragments(&trees.fragments)
             .prepaint(&trees.prepaint)
-            .layers(&trees.layers)
             .root(root)
             .build();
 

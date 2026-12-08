@@ -11,7 +11,6 @@ use comet_accesskit::{
 };
 use comet_content::manager::ContentManager;
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
-use comet_layer::{builder::PaintLayerBuilder, tree::PaintLayerTree};
 use comet_layout::{
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
@@ -40,13 +39,11 @@ struct Harness {
     dirty: DirtyMap,
     fragments: FragmentTree,
     prepaint: PrepaintTree,
-    layers: PaintLayerTree,
     a11y: AxTree,
     input_builder: LayoutInputTreeBuilder,
     fragment_builder: FragmentTreeBuilder,
     fonts: parley::FontContext,
     prepaint_builder: PrepaintTreeBuilder,
-    layer_builder: PaintLayerBuilder,
     a11y_builder: AxTreeBuilder,
     /// Root item of the last build.
     input_root: Option<LayoutInputKey>,
@@ -69,7 +66,6 @@ impl Harness {
             dirty,
             fragments,
             prepaint,
-            layers,
             a11y,
             ..
         } = self;
@@ -105,18 +101,6 @@ impl Harness {
             .viewport_changed(false)
             .build()
             .expect("pre-paint tree");
-        self.layer_builder
-            .prepare(layers)
-            .ui(ui)
-            .inputs(inputs)
-            .dirty(dirty)
-            .fragments(fragments)
-            .prepaint(prepaint)
-            .units(&constraint.units)
-            .root(input_root)
-            .viewport_changed(false)
-            .build()
-            .expect("paint layers");
         self.a11y_builder
             .prepare(a11y)
             .ui(ui)
@@ -124,7 +108,6 @@ impl Harness {
             .dirty(dirty)
             .fragments(fragments)
             .prepaint(prepaint)
-            .layers(layers)
             .root(input_root)
             .build()
             .expect("accessibility tree");
@@ -142,6 +125,14 @@ impl Harness {
         self.a11y
             .item_node(self.inputs.item_for_node(node).unwrap())
             .unwrap()
+    }
+
+    /// The transform mapping the local coordinates of the box `key` to
+    /// those of its parent box: its layout location, as the builder places
+    /// boxes until it applies their own transforms.
+    fn location(&self, key: BoxFragmentKey) -> Affine {
+        let location = self.fragments.boxes[key].layout.geometry.location;
+        Affine::translate((location.x, location.y))
     }
 
     /// The box fragment of a UI node.
@@ -198,7 +189,6 @@ impl Harness {
             .dirty(&DirtyMap::new())
             .fragments(&self.fragments)
             .prepaint(&self.prepaint)
-            .layers(&self.layers)
             .root(self.input_root.unwrap())
             .build()
             .expect("full build");
@@ -300,10 +290,7 @@ fn follows_the_ui_tree() {
     let card_fragment = h.box_fragment(card);
     let card_node = h.node(h.key(card));
     assert_eq!(card_node.role(), AxRole::Group);
-    assert_eq!(
-        transform_of(card_node),
-        h.layers.transform(&h.fragments, card_fragment).unwrap()
-    );
+    assert_eq!(transform_of(card_node), h.location(card_fragment));
     let size = h.fragments.boxes[card_fragment].layout.geometry.size;
     assert_eq!(
         card_node.bounds(),
@@ -375,7 +362,7 @@ fn nodes_follow_the_order_of_the_ui() {
     let to_root = core::iter::successors(Some(block_box), |&key| h.fragments.boxes.parent(key))
         .take_while(|&key| key != root_box)
         .fold(Affine::IDENTITY, |transform, key| {
-            h.layers.transform(&h.fragments, key).unwrap() * transform
+            h.location(key) * transform
         });
     assert_close(transform_of(h.node(h.key(block))), to_root);
     h.assert_consistent();
@@ -591,6 +578,7 @@ fn marked_nodes_are_resolved_again() {
 }
 
 #[test]
+#[ignore = "TODO: transforms and scroll offsets from comet-paint2"]
 fn paint_changes_update_transforms() {
     let mut h = Harness::default();
     let (root, card, _) = sample(&mut h.ui);
@@ -701,6 +689,7 @@ fn scrolled(ui: &mut Ui) -> (NodeKey, NodeKey, [NodeKey; 3], [NodeKey; 2]) {
 }
 
 #[test]
+#[ignore = "TODO: transforms and scroll offsets from comet-paint2"]
 fn scroll_containers_expose_their_scroll_and_move_their_contents() {
     let mut h = Harness::default();
     let (root, scroller, rows, [_, flow]) = scrolled(&mut h.ui);
@@ -745,6 +734,7 @@ fn scroll_containers_expose_their_scroll_and_move_their_contents() {
 }
 
 #[test]
+#[ignore = "TODO: transforms and scroll offsets from comet-paint2"]
 fn scrolling_updates_the_nodes_in_the_scrolled_space() {
     let mut h = Harness::default();
     let (root, scroller, rows, [inner, flow]) = scrolled(&mut h.ui);

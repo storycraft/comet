@@ -754,7 +754,6 @@ dependencies = [
  "bon",
  "comet-content",
  "comet-geom",
- "comet-layer",
  "comet-layout",
  "comet-paint2",
  "comet-prelayout",
