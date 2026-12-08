@@ -34,6 +34,18 @@ impl Fixture {
         self.hit(&self.record(ui), point).map(|hit| hit.fragment)
     }
 
+    /// The fragments on the path to the fragment hit at `point`, with their
+    /// positions.
+    fn hit_path(&self, buffer: &PaintBuffer, point: Point) -> Vec<(FragmentRef, Point)> {
+        let mut tester = PaintHitTester::new();
+        let mut cursor = tester.cursor(point);
+        let mut path = Vec::new();
+        while let Some(hit) = cursor.hit_next(buffer, &self.fragments, &self.prepaint) {
+            path.push((hit.fragment, hit.position));
+        }
+        path
+    }
+
     /// The item of an inline item.
     fn inline_source(&self, fragment: FragmentRef) -> comet_prelayout::input::LayoutInputKey {
         let FragmentRef::Inline { owner, index } = fragment else {
@@ -345,6 +357,17 @@ fn escaped_stacking_contexts_hit_inside_the_clips_they_escape() {
             .map(|hit| hit.fragment),
         at(root)
     );
+
+    // Its path passes through the container it escaped, scrolled.
+    let at = |node| FragmentRef::Box(f.box_of(node));
+    assert_eq!(
+        f.hit_path(&buffer, Point::new(10.0, 10.0)),
+        [
+            (at(root), Point::new(10.0, 10.0)),
+            (at(scroller), Point::new(5.0, 5.0)),
+            (at(rows[0]), Point::new(3.0, 13.0)),
+        ]
+    );
 }
 
 #[test]
@@ -374,4 +397,135 @@ fn glyph_runs_hit_over_the_pieces_holding_them() {
             .map(|hit| hit.fragment),
         Some(FragmentRef::Box(f.box_of(root)))
     );
+}
+
+#[test]
+fn hit_paths_walk_down_through_transforms_and_scrolls() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (padding(5.0),));
+    let scroller = boxed(
+        &mut ui,
+        root,
+        (fixed(50.0, 30.0), border(2.0), hidden(), ScrollTop(10.0)),
+    );
+    boxed(&mut ui, scroller, (fixed(40.0, 20.0),));
+    let row = boxed(
+        &mut ui,
+        scroller,
+        (
+            fixed(40.0, 20.0),
+            padding(3.0),
+            Transform(Affine::translate((1.0, 0.0))),
+        ),
+    );
+    let inner = boxed(&mut ui, row, (fixed(10.0, 10.0),));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let buffer = f.record(&ui);
+    let at = |node| FragmentRef::Box(f.box_of(node));
+
+    // The row is placed at (2, 22) in the scrolled contents, moved by 1.
+    let point = Point::new(12.0, 22.0);
+    assert_eq!(
+        f.hit_path(&buffer, point),
+        [
+            (at(root), Point::new(12.0, 22.0)),
+            (at(scroller), Point::new(7.0, 17.0)),
+            (at(row), Point::new(4.0, 5.0)),
+            (at(inner), Point::new(1.0, 2.0)),
+        ]
+    );
+    assert_eq!(
+        f.hit(&buffer, point),
+        Some(HitTestResult {
+            fragment: at(inner),
+            position: Point::new(1.0, 2.0),
+        })
+    );
+
+    // Nothing is under the point: the path is empty.
+    assert_eq!(f.hit_path(&buffer, Point::new(500.0, 5.0)), []);
+}
+
+#[test]
+fn hit_paths_pass_through_the_pieces_of_inline_elements() {
+    for grouped in [false, true] {
+        let mut ui = Ui::new();
+        let root = ui.create(Node::Box, ());
+        text(&mut ui, root, "lead ");
+        let span = boxed(&mut ui, root, (bx::DisplayOuter::Inline,));
+        if grouped {
+            ui.set_props(span, (Opacity(0.5),));
+        }
+        let content = text(&mut ui, span, "in");
+        let atomic = boxed(
+            &mut ui,
+            span,
+            (
+                bx::DisplayOuter::Inline,
+                bx::DisplayInner::FlowRoot,
+                fixed(20.0, 20.0),
+            ),
+        );
+
+        let mut f = Fixture::default();
+        f.build(&ui, root);
+        let buffer = f.record(&ui);
+        let piece = f
+            .fragments
+            .fragments(&f.inputs, f.item(span))
+            .next()
+            .unwrap();
+        let run = f
+            .fragments
+            .fragments(&f.inputs, f.item(content))
+            .next()
+            .unwrap();
+        let atomic_box = FragmentRef::Box(f.box_of(atomic));
+        let root_box = FragmentRef::Box(f.box_of(root));
+        let center = |fragment| {
+            let geometry = f.fragments.geometry(fragment).unwrap();
+            let location = Point::new(geometry.location.x, geometry.location.y);
+            let half = Vec2::new(geometry.size.width / 2.0, geometry.size.height / 2.0);
+            (location + half, location.to_vec2())
+        };
+        let fragments = |point| -> Vec<_> {
+            f.hit_path(&buffer, point)
+                .into_iter()
+                .map(|(fragment, _)| fragment)
+                .collect()
+        };
+
+        // A glyph run inside the span, with the point local to it.
+        let (point, location) = center(run);
+        let path = f.hit_path(&buffer, point);
+        assert_eq!(
+            fragments(point),
+            [root_box, piece, run],
+            "grouped: {grouped}"
+        );
+        assert_eq!(path[0].1, point);
+        assert_eq!(path[2].1, point - location);
+
+        // An atomic inline inside the span is a box held by its piece.
+        let atomic_location = f
+            .fragments
+            .get(f.box_of(atomic))
+            .unwrap()
+            .layout
+            .geometry
+            .location;
+        let point = Point::new(atomic_location.x + 10.0, atomic_location.y + 10.0);
+        assert_eq!(
+            f.hit_path(&buffer, point).last(),
+            Some(&(atomic_box, Point::new(10.0, 10.0))),
+            "grouped: {grouped}"
+        );
+        assert_eq!(
+            fragments(point),
+            [root_box, piece, atomic_box],
+            "grouped: {grouped}"
+        );
+    }
 }

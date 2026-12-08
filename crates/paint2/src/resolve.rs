@@ -279,6 +279,28 @@ pub(crate) fn location(fragments: &FragmentTree, key: BoxFragmentKey) -> Vec2 {
     })
 }
 
+/// The location of the box `key` in the local coordinates of the box
+/// `anchor`, one of its ancestors, or in the coordinates its root is placed
+/// in without one.
+pub(crate) fn offset(
+    fragments: &FragmentTree,
+    key: BoxFragmentKey,
+    anchor: Option<BoxFragmentKey>,
+) -> Vec2 {
+    let mut offset = Vec2::ZERO;
+    let mut next = Some(key);
+
+    while let Some(key) = next {
+        if Some(key) == anchor {
+            break;
+        }
+        offset += location(fragments, key);
+        next = fragments.boxes.parent(key);
+    }
+
+    offset
+}
+
 /// The border box of a fragment, in its local coordinates.
 pub(crate) fn local_rect(geometry: &FragmentGeometry) -> Rect {
     Rect::from_origin_size(Point::ORIGIN, (geometry.size.width, geometry.size.height))

@@ -44,7 +44,7 @@ use crate::{
     buffer::{HitRecord, PaintBuffer, PaintChunk, PaintChunkType, PaintProperties},
     damage::{backdrop_rect, scene_rects},
     draw::{Canvas, Drawer, GlyphSide, draw_caret},
-    resolve::{anchor, local_rect, location},
+    resolve::{anchor, local_rect, location, offset},
     walk::{PaintStep, PaintWalker},
 };
 
@@ -654,7 +654,7 @@ impl PaintBufferPainter {
 
     /// The transform placing the box `key` in the chunk open innermost.
     fn place(&self, sources: Sources<'_>, key: BoxFragmentKey) -> Affine {
-        Affine::translate(offset(sources, key, self.recorder.anchor()))
+        Affine::translate(offset(sources.fragments, key, self.recorder.anchor()))
     }
 
     /// Draw what `fragment` paints behind its children: the background,
@@ -855,25 +855,6 @@ fn source_item(sources: Sources<'_>, fragment: FragmentRef) -> Option<LayoutInpu
                 .source,
         ),
     }
-}
-
-/// The location of the box `key` in the local coordinates of the box
-/// `anchor`, one of its ancestors, or in the coordinates its root is placed
-/// in without one.
-fn offset(sources: Sources<'_>, key: BoxFragmentKey, anchor: Option<BoxFragmentKey>) -> Vec2 {
-    let fragments = sources.fragments;
-    let mut offset = Vec2::ZERO;
-    let mut next = Some(key);
-
-    while let Some(key) = next {
-        if Some(key) == anchor {
-            break;
-        }
-        offset += location(fragments, key);
-        next = fragments.boxes.parent(key);
-    }
-
-    offset
 }
 
 /// The border box of an inline item, in the local coordinates of the box

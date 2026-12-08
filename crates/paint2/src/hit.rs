@@ -5,12 +5,23 @@
 //! [records](crate::buffer::HitRecord) of each chunk backwards, finds the
 //! fragment painted last under the point first: a fragment draws itself
 //! before its children, so they are tested before it.
+//!
+//! [`PaintHitTester::cursor`] walks the path to that fragment, from the
+//! root down through its [paint parents](paint_parent), with the point in
+//! the local coordinates of each fragment on it, such as for dispatching an
+//! event through it.
 
 use comet_layout::fragment::{FragmentRef, tree::FragmentTree};
-use comet_prepaint::{fragment::part_of_piece, tree::PrepaintTree};
+use comet_prepaint::{
+    fragment::{paint_parent, part_of_piece},
+    tree::PrepaintTree,
+};
 use kurbo::{Point, Rect, Shape, Vec2};
 
-use crate::buffer::{HitRecord, PaintBuffer, PaintChunk, PaintChunkType};
+use crate::{
+    buffer::{HitRecord, PaintBuffer, PaintChunk, PaintChunkType},
+    resolve::{anchor, offset},
+};
 
 /// The fragment found under a point by [`PaintHitTester::hit`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,6 +41,13 @@ pub struct HitTestResult {
 pub struct PaintHitTester {
     /// The point in each chunk: see [`chunk_points`].
     points: Vec<Option<Point>>,
+    /// Chunks holding the fragment hit, from it up to the root chunk.
+    chain: Vec<usize>,
+    /// Fragments on the path to the fragment hit, from it up to the root.
+    fragments: Vec<FragmentRef>,
+    /// What is left of the path walked by a [`PaintHitCursor`], with the
+    /// point local to each fragment, innermost first.
+    path: Vec<HitTestResult>,
 }
 
 /// What hit testing reads from.
@@ -71,6 +89,103 @@ impl PaintHitTester {
         self.topmost(sources, point).map(|(_, hit)| hit)
     }
 
+    /// A cursor walking the path to the topmost fragment painted under
+    /// `point`, in scene coordinates before the display scale: the root
+    /// fragment, then each fragment down to the one hit, through its paint
+    /// parents, whether or not they are under the point themselves. The
+    /// buffer and trees are passed to [`PaintHitCursor::hit_next`].
+    pub fn cursor(&mut self, point: Point) -> PaintHitCursor<'_> {
+        PaintHitCursor {
+            tester: self,
+            point,
+            started: false,
+        }
+    }
+
+    /// Fill [`Self::path`] with the path to the topmost fragment under
+    /// `point`, innermost first. Empty if no fragment is under it, or if the
+    /// fragment hit is not under the root of the buffer.
+    fn search_path(&mut self, sources: Sources<'_>, point: Point) {
+        self.path.clear();
+        let Some((index, hit)) = self.topmost(sources, point) else {
+            return;
+        };
+        let chunks = &sources.buffer.chunks;
+        let fragments = sources.fragments;
+        let Some(root) = chunks.first().map(|chunk| chunk.source) else {
+            return;
+        };
+
+        self.fragments.clear();
+        let mut next = Some(hit.fragment);
+        loop {
+            let Some(fragment) = next else {
+                return;
+            };
+            self.fragments.push(fragment);
+            if fragment == root {
+                break;
+            }
+            next = paint_parent(fragments, fragment);
+        }
+
+        self.chain.clear();
+        let mut next = Some(index);
+        while let Some(index) = next {
+            self.chain.push(index);
+            next = chunks[index].parent.map(|parent| parent as usize);
+        }
+
+        // Down from the root, in the chunk holding each fragment.
+        let mut chain = self.chain.iter().rev().copied().peekable();
+        let mut current = chain.next();
+        let opens = |index: Option<&usize>, fragment, kind| {
+            index.is_some_and(|&index| {
+                let chunk = &chunks[index];
+                chunk.source == fragment && chunk.kind == kind
+            })
+        };
+
+        for &fragment in self.fragments.iter().rev() {
+            if opens(chain.peek(), fragment, PaintChunkType::Fragment) {
+                current = chain.next();
+            }
+            let Some(index) = current else {
+                self.path.clear();
+                return;
+            };
+            let Some(point) = self.points[index] else {
+                self.path.clear();
+                return;
+            };
+            let base = Some(anchor(chunks[index].source));
+
+            let position = match fragment {
+                FragmentRef::Box(key) => point - offset(fragments, key, base),
+                FragmentRef::Inline { owner, .. } => {
+                    let Some(geometry) = fragments.geometry(fragment) else {
+                        self.path.clear();
+                        return;
+                    };
+                    let location = Vec2::new(geometry.location.x, geometry.location.y);
+
+                    point - offset(fragments, owner, base) - location
+                }
+            };
+            self.path.push(HitTestResult { fragment, position });
+
+            if opens(chain.peek(), fragment, PaintChunkType::Contents) {
+                current = chain.next();
+            }
+        }
+
+        // The fragment hit keeps the position it was hit at.
+        if let Some(last) = self.path.last_mut() {
+            *last = hit;
+        }
+        self.path.reverse();
+    }
+
     /// The topmost fragment under `point`, with the index of the chunk
     /// drawing it.
     fn topmost(&mut self, sources: Sources<'_>, point: Point) -> Option<(usize, HitTestResult)> {
@@ -94,6 +209,42 @@ impl PaintHitTester {
                     .find_map(|record| sources.hit_record(record, point))
                     .map(|hit| (index, hit))
             })
+    }
+}
+
+/// Walks the path from the root of a [`PaintBuffer`] to the fragment painted
+/// on top under a point: see [`PaintHitTester::cursor`].
+pub struct PaintHitCursor<'a> {
+    tester: &'a mut PaintHitTester,
+    /// The point in scene coordinates.
+    point: Point,
+    /// Whether the path was searched.
+    started: bool,
+}
+
+impl PaintHitCursor<'_> {
+    /// The next fragment on the path, from the root down to the topmost
+    /// fragment under the point, with the point in its local coordinates.
+    /// `None` past the end, or if no fragment is under the point.
+    ///
+    /// The first call searches the path, in the buffer and trees, which must
+    /// be the same for every call: see [`PaintHitTester::hit`].
+    pub fn hit_next(
+        &mut self,
+        buffer: &PaintBuffer,
+        fragments: &FragmentTree,
+        prepaint: &PrepaintTree,
+    ) -> Option<HitTestResult> {
+        if !std::mem::replace(&mut self.started, true) {
+            let sources = Sources {
+                buffer,
+                fragments,
+                prepaint,
+            };
+            self.tester.search_path(sources, self.point);
+        }
+
+        self.tester.path.pop()
     }
 }
 
