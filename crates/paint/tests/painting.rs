@@ -9,7 +9,7 @@ use comet_layout::fragment::FragmentRef;
 use comet_paint::{
     buffer::{PaintBuffer, PaintChunkType},
     painter::PaintBufferPainter,
-    style::{Opacity, ScrollLeft, ScrollTop, Transform, ZIndex},
+    style::{BackdropFilter, Filter, Opacity, ScrollLeft, ScrollTop, Transform, ZIndex},
 };
 use comet_prelayout::style::bx;
 use comet_prepaint::{
@@ -59,6 +59,15 @@ impl Fixture {
 
     fn draw(&self, ui: &Ui) -> Scene {
         self.draw_scaled(ui, 1.0)
+    }
+
+    /// Record the whole tree and composite it into a scene, showing
+    /// `viewport`.
+    fn draw_in(&self, ui: &Ui, viewport: Rect) -> Scene {
+        let mut scene = Scene::new();
+        self.record(ui, 1.0)
+            .replay(&mut scene, Affine::IDENTITY, viewport);
+        scene
     }
 
     /// Colors of the glyph runs painted, in paint order, with consecutive
@@ -180,7 +189,8 @@ fn painting_multiplies_transforms_down_the_tree() {
 
     let outer_transform =
         Affine::translate((50.0, 20.0)) * Affine::scale(2.0) * Affine::translate((-50.0, -20.0));
-    let scene = f.draw(&ui);
+    // The box lands above and left of the scene origin.
+    let scene = f.draw_in(&ui, Rect::new(-100.0, -100.0, 200.0, 200.0));
     let fill = scene
         .commands
         .iter()
@@ -561,8 +571,9 @@ fn nested_chunks_scroll_with_their_container_and_cut_its_chunk() {
     let mut f = Fixture::default();
     f.build(&ui, root);
 
-    // The second row groups inside the container's clip, scrolled, between
-    // the other rows.
+    // The second row groups inside the container's clip, scrolled, after
+    // the first. The third row continues the contents chunk below the clip,
+    // so it is skipped.
     assert_eq!(
         commands(&f.draw(&ui)),
         [
@@ -572,7 +583,6 @@ fn nested_chunks_scroll_with_their_container_and_cut_its_chunk() {
             "layer 0.5".into(),
             fill_at(Rect::new(7.0, 17.0, 47.0, 37.0)),
             "pop".into(),
-            fill_at(Rect::new(7.0, 37.0, 47.0, 57.0)),
             "pop".into(),
         ]
     );
@@ -600,6 +610,120 @@ fn nested_chunks_scroll_with_their_container_and_cut_its_chunk() {
         buffer.chunks[2].properties.transform,
         Affine::translate((2.0, 22.0)),
     );
+}
+
+/// A root holding red boxes 100 wide stacked down, at the heights given,
+/// each given more props by `props`.
+fn stacked_boxes(heights: &[f64], props: impl Fn(&mut Ui, NodeKey)) -> (Ui, NodeKey, Vec<NodeKey>) {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let boxes = heights
+        .iter()
+        .map(|&height| {
+            let node = ui.create(
+                Node::Box,
+                (fixed(100.0, height), Background(Paint::Solid(RED))),
+            );
+            props(&mut ui, node);
+            ui.append(root, node);
+            node
+        })
+        .collect();
+
+    (ui, root, boxes)
+}
+
+#[test]
+fn chunks_outside_the_viewport_are_skipped() {
+    let (ui, root, _) = stacked_boxes(&[150.0; 4], |ui, node| ui.set_props(node, (Opacity(0.5),)));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+
+    // The fourth box starts below the scene viewport: neither its layer nor
+    // its fill is drawn.
+    assert_eq!(
+        commands(&f.draw(&ui)),
+        [
+            "layer 0.5".into(),
+            fill_at(Rect::new(0.0, 0.0, 100.0, 150.0)),
+            "pop".into(),
+            "layer 0.5".into(),
+            fill_at(Rect::new(0.0, 150.0, 100.0, 300.0)),
+            "pop".into(),
+            "layer 0.5".into(),
+            fill_at(Rect::new(0.0, 300.0, 100.0, 450.0)),
+            "pop".into(),
+        ]
+    );
+
+    // Edges touching the viewport show nothing.
+    assert_eq!(
+        commands(&f.draw_in(&ui, Rect::new(0.0, 150.0, 120.0, 300.0))),
+        [
+            "layer 0.5".into(),
+            fill_at(Rect::new(0.0, 150.0, 100.0, 300.0)),
+            "pop".into(),
+        ]
+    );
+}
+
+#[test]
+fn filters_draw_what_spreads_into_the_viewport() {
+    let (ui, root, _) = stacked_boxes(&[50.0], |ui, node| {
+        ui.set_props(
+            node,
+            (Filter(vec![anyrender::filters::FilterEffect::blur(5.0)]),),
+        )
+    });
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+
+    // Blurred, the box spreads below its edge into the viewport.
+    let viewport = Rect::new(0.0, 55.0, 120.0, 200.0);
+    assert_eq!(
+        fills(&f.draw_in(&ui, viewport)),
+        [fill_at(Rect::new(0.0, 0.0, 100.0, 50.0))]
+    );
+
+    // Out of its reach, it is skipped.
+    let viewport = Rect::new(0.0, 100.0, 120.0, 200.0);
+    assert!(commands(&f.draw_in(&ui, viewport)).is_empty());
+}
+
+#[test]
+fn backdrop_filters_draw_what_they_read_past_the_viewport() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let behind = ui.create(
+        Node::Box,
+        (fixed(100.0, 50.0), Background(Paint::Solid(RED))),
+    );
+    // Blurs what is behind it, from 50 down.
+    let glass = ui.create(
+        Node::Box,
+        (
+            fixed(100.0, 50.0),
+            BackdropFilter(vec![anyrender::filters::FilterEffect::blur(5.0)]),
+        ),
+    );
+    ui.append(root, behind);
+    ui.append(root, glass);
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+
+    // The box behind is out of the viewport, but the blur reads it.
+    let viewport = Rect::new(0.0, 55.0, 120.0, 200.0);
+    assert_eq!(
+        fills(&f.draw_in(&ui, viewport)),
+        [fill_at(Rect::new(0.0, 0.0, 100.0, 50.0))]
+    );
+
+    // Without the glass in the viewport, nothing reads it.
+    let viewport = Rect::new(0.0, 150.0, 120.0, 200.0);
+    assert!(fills(&f.draw_in(&ui, viewport)).is_empty());
 }
 
 #[test]

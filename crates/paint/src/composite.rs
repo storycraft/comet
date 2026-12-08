@@ -2,11 +2,14 @@
 
 use anyrender::{PaintScene, recording::RenderCommand};
 use comet_layout::fragment::FragmentRef;
+use std::collections::HashMap;
+
 use kurbo::{Affine, Rect};
 use peniko::BlendMode;
 
 use crate::{
     buffer::{PaintBuffer, PaintChunk, PaintChunkType},
+    damage::{backdrop_rect, scene_rects},
     resolve::invert,
 };
 
@@ -23,7 +26,8 @@ struct Group {
     content: Affine,
     /// Layers pushed for the group.
     pushed: u8,
-    /// Whether the group paints nothing: collapsed or fully transparent.
+    /// Whether the group paints nothing visible: collapsed, fully
+    /// transparent, or drawing only outside the visible area.
     hidden: bool,
 }
 
@@ -39,8 +43,13 @@ impl PaintBuffer {
     /// `transform` mapping the root chunk's parent coordinates to the scene,
     /// such as the display scale. `viewport` bounds the groups of chunks with
     /// opacity, filters or blend modes, in scene coordinates.
+    ///
+    /// Chunks drawing nothing visible are skipped: outside `viewport`, or
+    /// outside the clips of their ancestors, once the reach of the filters
+    /// applying to them and of backdrop filters reading them is counted.
     pub fn replay(&self, scene: &mut impl PaintScene, transform: Affine, viewport: Rect) {
         let mut stack: Vec<Group> = Vec::new();
+        let visible = Visible::new(self, transform, viewport);
 
         for (index, chunk) in self.chunks.iter().enumerate() {
             // Close the groups the chunk is not inside of.
@@ -55,13 +64,14 @@ impl PaintBuffer {
                 let (content, hidden) = stack
                     .last()
                     .map_or((transform, false), |parent| (parent.content, parent.hidden));
+                let hidden = hidden || !visible.group(index);
                 stack.push(push(scene, index as u32, chunk, content, hidden, viewport));
             }
 
             let Some(group) = stack.last() else {
                 continue;
             };
-            if !group.hidden {
+            if !group.hidden && visible.chunk(index) {
                 replay(
                     &self.ops.commands[chunk.range.clone()],
                     scene,
@@ -154,6 +164,101 @@ fn push(
     }
 
     group
+}
+
+/// Which chunks of a replay draw something visible.
+struct Visible {
+    /// Whether each chunk's own commands draw something visible.
+    chunks: Vec<bool>,
+    /// Whether each chunk opening a group draws something visible, with
+    /// the chunks continuing it and its nested chunks.
+    groups: Vec<bool>,
+}
+
+impl Visible {
+    /// Find the chunks of `buffer` drawing inside the visible area of a
+    /// replay: `viewport`, and the areas backdrop filters inside it read
+    /// from, as what lies there shows through them. Where chunks draw counts
+    /// their clips and the reach of their filters: see [`scene_rects`].
+    fn new(buffer: &PaintBuffer, transform: Affine, viewport: Rect) -> Self {
+        let chunks = &buffer.chunks;
+        let backdrops: Vec<Option<Rect>> = (0..chunks.len())
+            .map(|index| backdrop_rect(chunks, index))
+            .collect();
+        let mut visible = viewport;
+        for rect in backdrops.iter().flatten() {
+            let rect = transform.transform_rect_bbox(*rect);
+            if overlaps(rect, viewport) {
+                visible = visible.union(rect);
+            }
+        }
+
+        let mut rects = Vec::new();
+        scene_rects(chunks, &mut rects);
+        let shows = |rect: Option<Rect>| {
+            rect.is_some_and(|rect| overlaps(transform.transform_rect_bbox(rect), visible))
+        };
+
+        // A chunk continues the group of the first chunk with its source,
+        // type and parent.
+        let mut first = HashMap::new();
+        let openers: Vec<usize> = chunks
+            .iter()
+            .enumerate()
+            .map(|(index, chunk)| {
+                *first
+                    .entry((chunk.source, chunk.kind, chunk.parent))
+                    .or_insert(index)
+            })
+            .collect();
+
+        // Nested chunks come after the chunk opening the group they nest
+        // in, so a backward pass gathers each group whole before its opener
+        // passes it to its parent. A group filtering its backdrop draws
+        // there too.
+        let mut extents: Vec<Option<Rect>> = rects
+            .iter()
+            .zip(&backdrops)
+            .map(|(rect, backdrop)| match (rect, backdrop) {
+                (Some(rect), Some(backdrop)) => Some(rect.union(*backdrop)),
+                (rect, backdrop) => rect.or(*backdrop),
+            })
+            .collect();
+        for index in (0..chunks.len()).rev() {
+            let Some(extent) = extents[index] else {
+                continue;
+            };
+            let target = match openers[index] {
+                opener if opener != index => Some(opener),
+                _ => chunks[index].parent.map(|parent| parent as usize),
+            };
+            if let Some(target) = target {
+                extents[target] = Some(extents[target].map_or(extent, |kept| kept.union(extent)));
+            }
+        }
+
+        Self {
+            chunks: rects.into_iter().map(shows).collect(),
+            groups: extents.into_iter().map(shows).collect(),
+        }
+    }
+
+    /// Whether the chunk at `index` draws something visible itself.
+    fn chunk(&self, index: usize) -> bool {
+        self.chunks.get(index).copied().unwrap_or(false)
+    }
+
+    /// Whether the group the chunk at `index` opens draws something
+    /// visible.
+    fn group(&self, index: usize) -> bool {
+        self.groups.get(index).copied().unwrap_or(false)
+    }
+}
+
+/// Whether `a` and `b` share some area, not just an edge. A rectangle
+/// without area overlaps nothing.
+fn overlaps(a: Rect, b: Rect) -> bool {
+    a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
 }
 
 /// Close the innermost group.
