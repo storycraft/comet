@@ -755,7 +755,7 @@ dependencies = [
  "comet-content",
  "comet-geom",
  "comet-layout",
- "comet-paint2",
+ "comet-paint",
  "comet-prelayout",
  "comet-prepaint",
  "comet-reactivity",
@@ -779,7 +779,7 @@ dependencies = [
  "comet-content-image",
  "comet-content-svg",
  "comet-geom",
- "comet-paint2",
+ "comet-paint",
  "comet-prelayout",
  "comet-prepaint",
  "comet-reactivity",
@@ -898,7 +898,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "comet-paint2"
+name = "comet-paint"
 version = "0.1.0"
 dependencies = [
  "anyrender",
@@ -963,7 +963,7 @@ dependencies = [
  "comet-geom",
  "comet-layout",
  "comet-layout-flex",
- "comet-paint2",
+ "comet-paint",
  "comet-prelayout",
  "comet-prepaint",
  "comet-tree",
@@ -988,7 +988,7 @@ dependencies = [
  "comet-damage",
  "comet-geom",
  "comet-layout",
- "comet-paint2",
+ "comet-paint",
  "comet-prelayout",
  "comet-prepaint",
  "comet-reactivity",

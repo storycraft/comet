@@ -473,7 +473,7 @@ fn wheel_scrolls_the_innermost_scroll_container() {
         .tree()
         .borrow()
         .ui
-        .prop::<comet_paint2::style::ScrollTop>(scroller)
+        .prop::<comet_paint::style::ScrollTop>(scroller)
         .map(|top| top.0);
     assert_eq!(top, Some(40.0), "one line down");
     assert!(redraws.take(), "the scroll asks for a frame");
@@ -564,7 +564,7 @@ fn scroll_top(window: &View, node: NodeKey) -> f64 {
         .tree()
         .borrow()
         .ui
-        .prop::<comet_paint2::style::ScrollTop>(node)
+        .prop::<comet_paint::style::ScrollTop>(node)
         .map_or(0.0, |top| top.0)
 }
 

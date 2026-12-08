@@ -12,9 +12,7 @@ use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint2::{
-    Sources, buffer::PaintBuffer, hit::PaintHitTester, painter::PaintBufferPainter,
-};
+use comet_paint::{Sources, buffer::PaintBuffer, hit::PaintHitTester, painter::PaintBufferPainter};
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},

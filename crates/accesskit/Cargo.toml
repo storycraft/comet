@@ -28,7 +28,7 @@ reactive_graph = { workspace = true, optional = true }
 reactivity = ["dep:comet-reactivity", "dep:reactive_graph"]
 
 [dev-dependencies]
-comet-paint2 = { workspace = true }
+comet-paint = { workspace = true }
 comet-content = { workspace = true }
 taffy = { workspace = true }
 accesskit_consumer = "0.39.2"

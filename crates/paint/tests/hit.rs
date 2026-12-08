@@ -6,8 +6,8 @@ use comet_damage::region::DamageRegion;
 use comet_geom::AutoValue;
 use comet_geom::{Point as LayoutPoint, Rect as LayoutRect, StyleUnit};
 use comet_layout::fragment::FragmentRef;
-use comet_paint2::style::ZIndex;
-use comet_paint2::{
+use comet_paint::style::ZIndex;
+use comet_paint::{
     buffer::{PaintBuffer, PaintChunkType},
     hit::{HitTestResult, PaintHitTester, chunk_points},
     painter::PaintBufferPainter,

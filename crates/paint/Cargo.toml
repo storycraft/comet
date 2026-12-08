@@ -1,5 +1,5 @@
 [package]
-name = "comet-paint2"
+name = "comet-paint"
 description = "Incremental paint engine for comet"
 version = { workspace = true }
 edition = { workspace = true }

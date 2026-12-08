@@ -4,8 +4,8 @@ use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint2::style::ZIndex;
-use comet_paint2::walk::{PaintStep, PaintWalker};
+use comet_paint::style::ZIndex;
+use comet_paint::walk::{PaintStep, PaintWalker};
 use comet_prelayout::{
     dirty::DirtyMap,
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},

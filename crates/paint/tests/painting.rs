@@ -6,7 +6,7 @@ mod common;
 use anyrender::{Scene, recording::RenderCommand};
 use comet_geom::{AutoValue, Point as LayoutPoint, Rect as LayoutRect, StyleUnit};
 use comet_layout::fragment::FragmentRef;
-use comet_paint2::{
+use comet_paint::{
     buffer::{PaintBuffer, PaintChunkType},
     painter::PaintBufferPainter,
     style::{Opacity, ScrollLeft, ScrollTop, Transform, ZIndex},

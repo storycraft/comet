@@ -15,7 +15,7 @@ use comet_layout::{
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint2::style::{ScrollTop, Transform};
+use comet_paint::style::{ScrollTop, Transform};
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
@@ -578,7 +578,7 @@ fn marked_nodes_are_resolved_again() {
 }
 
 #[test]
-#[ignore = "TODO: transforms and scroll offsets from comet-paint2"]
+#[ignore = "TODO: transforms and scroll offsets from comet-paint"]
 fn paint_changes_update_transforms() {
     let mut h = Harness::default();
     let (root, card, _) = sample(&mut h.ui);
@@ -689,7 +689,7 @@ fn scrolled(ui: &mut Ui) -> (NodeKey, NodeKey, [NodeKey; 3], [NodeKey; 2]) {
 }
 
 #[test]
-#[ignore = "TODO: transforms and scroll offsets from comet-paint2"]
+#[ignore = "TODO: transforms and scroll offsets from comet-paint"]
 fn scroll_containers_expose_their_scroll_and_move_their_contents() {
     let mut h = Harness::default();
     let (root, scroller, rows, [_, flow]) = scrolled(&mut h.ui);
@@ -734,7 +734,7 @@ fn scroll_containers_expose_their_scroll_and_move_their_contents() {
 }
 
 #[test]
-#[ignore = "TODO: transforms and scroll offsets from comet-paint2"]
+#[ignore = "TODO: transforms and scroll offsets from comet-paint"]
 fn scrolling_updates_the_nodes_in_the_scrolled_space() {
     let mut h = Harness::default();
     let (root, scroller, rows, [inner, flow]) = scrolled(&mut h.ui);

@@ -11,7 +11,7 @@ use comet_layout::{
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint2::Sources;
+use comet_paint::Sources;
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},

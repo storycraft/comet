@@ -4,7 +4,7 @@ use bitflags::bitflags;
 use comet_content::style as content;
 use comet_layout::style::ContainerLayout;
 use comet_layout_flex::style as flex;
-use comet_paint2::style as paint2;
+use comet_paint::style as paint2;
 use comet_prelayout::{dirty::DirtyFlags, style::bx};
 use comet_prepaint::style as paint;
 use comet_tree::{node::Text, style::StyleProp};

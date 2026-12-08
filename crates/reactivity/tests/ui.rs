@@ -546,7 +546,7 @@ fn position_hints_compare_flow_with_the_default_when_missing() {
 
 #[test]
 fn transform_changes_only_repaint() {
-    use comet_paint2::style::Transform;
+    use comet_paint::style::Transform;
     use comet_prelayout::dirty::DirtyFlags;
 
     let mut tree = UiTree::new();
@@ -564,7 +564,7 @@ fn transform_changes_only_repaint() {
 
 #[test]
 fn hints_are_symmetric() {
-    use comet_paint2::style::Transform;
+    use comet_paint::style::Transform;
     use comet_prelayout::style::bx::Position;
 
     let positions = [

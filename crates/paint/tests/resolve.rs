@@ -3,7 +3,7 @@ mod common;
 use anyrender::filters::FilterEffect;
 use comet_geom::Point as LayoutPoint;
 use comet_layout::fragment::FragmentRef;
-use comet_paint2::{
+use comet_paint::{
     buffer::PaintChunkType,
     style::{Filter, Layer, MixBlend, Opacity, ScrollLeft, ScrollTop, Transform},
 };

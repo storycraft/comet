@@ -6,8 +6,8 @@ mod common;
 use comet_damage::region::DamageRegion;
 use comet_geom::AutoValue;
 use comet_layout::fragment::FragmentRef;
-use comet_paint2::style::ZIndex;
-use comet_paint2::{
+use comet_paint::style::ZIndex;
+use comet_paint::{
     buffer::PaintBuffer,
     painter::{PaintBufferPainter, PaintStats},
     style::{BackdropFilter, Opacity, ScrollLeft, ScrollTop, Transform},

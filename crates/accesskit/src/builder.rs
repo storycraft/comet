@@ -508,14 +508,14 @@ impl Sources<'_> {
         let location = self.fragments.get(key)?.layout.geometry.location;
 
         // TODO: apply the box's own `Transform` around its `TransformOrigin`,
-        // as painted by `comet-paint2`.
+        // as painted by `comet-paint`.
         Some(Affine::translate((location.x, location.y)))
     }
 
     /// The scroll offset a box applies to its descendants.
     fn scroll(&self, key: BoxFragmentKey) -> Vec2 {
         // TODO: read the clamped scroll offset of scroll containers, as
-        // painted by `comet-paint2`.
+        // painted by `comet-paint`.
         let _ = key;
         Vec2::ZERO
     }

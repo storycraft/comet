@@ -1,7 +1,7 @@
 //! Pointer input: hit testing, hover, the cursor, clicks and wheel
 //! scrolling.
 
-use comet_paint2::style::{ScrollLeft, ScrollTop};
+use comet_paint::style::{ScrollLeft, ScrollTop};
 use comet_prelayout::style::bx::Overflow;
 use comet_tree::node::{Node, NodeKey};
 use kurbo::Point;

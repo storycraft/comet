@@ -30,7 +30,7 @@ comet-content-image = { workspace = true, optional = true }
 comet-content-svg = { workspace = true, optional = true }
 comet-geom = { workspace = true }
 comet-prelayout = { workspace = true }
-comet-paint2 = { workspace = true }
+comet-paint = { workspace = true }
 comet-prepaint = { workspace = true }
 comet-reactivity = { workspace = true }
 comet-shell = { workspace = true }
