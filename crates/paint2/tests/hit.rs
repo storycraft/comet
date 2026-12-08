@@ -3,16 +3,17 @@
 mod common;
 
 use comet_damage::region::DamageRegion;
+use comet_geom::AutoValue;
 use comet_geom::{Point as LayoutPoint, Rect as LayoutRect, StyleUnit};
 use comet_layout::fragment::FragmentRef;
 use comet_paint2::{
     buffer::{PaintBuffer, PaintChunkType},
-    hit::chunk_points,
+    hit::{HitTestResult, PaintHitTester, chunk_points},
     painter::PaintBufferPainter,
     style::{Opacity, ScrollTop, Transform},
 };
 use comet_prelayout::style::bx;
-use comet_prepaint::style::BorderRadius;
+use comet_prepaint::style::{BorderRadius, ZIndex2};
 use comet_tree::{
     node::{Node, NodeKey},
     ui::Ui,
@@ -23,6 +24,24 @@ use taffy::Overflow;
 use common::*;
 
 impl Fixture {
+    /// Hit test `buffer`, painted from the fixture, at `point`.
+    fn hit(&self, buffer: &PaintBuffer, point: Point) -> Option<HitTestResult> {
+        PaintHitTester::new().hit(buffer, &self.fragments, &self.prepaint, point)
+    }
+
+    /// The fragment hit at `point` of a fresh paint.
+    fn hit_at(&self, ui: &Ui, point: Point) -> Option<FragmentRef> {
+        self.hit(&self.record(ui), point).map(|hit| hit.fragment)
+    }
+
+    /// The item of an inline item.
+    fn inline_source(&self, fragment: FragmentRef) -> comet_prelayout::input::LayoutInputKey {
+        let FragmentRef::Inline { owner, index } = fragment else {
+            panic!("{fragment:?} is not an inline item");
+        };
+        self.fragments.inline_layout(owner).unwrap().items[index as usize].source
+    }
+
     /// Record the whole tree into a buffer.
     fn record(&self, ui: &Ui) -> PaintBuffer {
         let mut buffer = PaintBuffer::new();
@@ -214,5 +233,145 @@ fn clips_on_both_axes_follow_rounded_corners() {
     assert_point(
         mapped(&buffer, Point::new(20.0, 0.5))[1].2,
         Point::new(20.0, 0.5),
+    );
+}
+
+#[test]
+fn later_siblings_hit_over_earlier_ones_and_children_over_parents() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (fixed(100.0, 100.0),));
+    let absolute = || bx::Position(taffy::Position::Absolute);
+    let under = boxed(&mut ui, root, (fixed(40.0, 40.0), absolute()));
+    boxed(&mut ui, under, (fixed(10.0, 10.0),));
+    let over = boxed(&mut ui, root, (fixed(20.0, 20.0), absolute()));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let buffer = f.record(&ui);
+    let at = |node| Some(FragmentRef::Box(f.box_of(node)));
+
+    let hit = f.hit(&buffer, Point::new(5.0, 5.0)).unwrap();
+    assert_eq!(Some(hit.fragment), at(over));
+    assert_eq!(hit.position, Point::new(5.0, 5.0));
+    assert_eq!(
+        f.hit(&buffer, Point::new(30.0, 30.0))
+            .map(|hit| hit.fragment),
+        at(under)
+    );
+    assert_eq!(
+        f.hit(&buffer, Point::new(60.0, 60.0))
+            .map(|hit| hit.fragment),
+        at(root)
+    );
+    assert_eq!(f.hit(&buffer, Point::new(150.0, 60.0)), None);
+
+    // The child is under the box drawn later.
+    assert_eq!(
+        f.hit(&buffer, Point::new(8.0, 8.0)).map(|hit| hit.fragment),
+        at(over)
+    );
+}
+
+#[test]
+fn chunks_drawn_later_hit_first() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let grouped = boxed(&mut ui, root, (fixed(40.0, 40.0), Opacity(0.0)));
+    let inner = boxed(&mut ui, grouped, (fixed(10.0, 10.0), padding(1.0)));
+    let raised = boxed(
+        &mut ui,
+        root,
+        (fixed(20.0, 20.0), ZIndex2(AutoValue::Value(1))),
+    );
+    let lowered = boxed(
+        &mut ui,
+        root,
+        (fixed(20.0, 20.0), ZIndex2(AutoValue::Value(-1))),
+    );
+    let _ = lowered;
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let at = |node| Some(FragmentRef::Box(f.box_of(node)));
+
+    // Fully transparent boxes are still hit, inside their own chunk.
+    let buffer = f.record(&ui);
+    let hit = f.hit(&buffer, Point::new(5.0, 5.0)).unwrap();
+    assert_eq!(Some(hit.fragment), at(inner));
+    assert_eq!(f.hit_at(&ui, Point::new(30.0, 30.0)), at(grouped));
+
+    // The raised box paints over the boxes before it; the lowered one, at
+    // y = 60, paints right over the root.
+    assert_eq!(f.hit_at(&ui, Point::new(5.0, 45.0)), at(raised));
+    assert_eq!(f.hit_at(&ui, Point::new(5.0, 65.0)), at(lowered));
+}
+
+#[test]
+fn escaped_stacking_contexts_hit_inside_the_clips_they_escape() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (padding(5.0),));
+    let scroller = boxed(
+        &mut ui,
+        root,
+        (fixed(50.0, 30.0), border(2.0), hidden(), ScrollTop(10.0)),
+    );
+    let rows: Vec<_> = (0..3)
+        .map(|_| boxed(&mut ui, scroller, (fixed(40.0, 20.0),)))
+        .collect();
+    ui.set_props(rows[0], (ZIndex2(AutoValue::Value(1)),));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let buffer = f.record(&ui);
+    let at = |node| Some(FragmentRef::Box(f.box_of(node)));
+
+    // The first row is scrolled to y = -3, partly out of the clip.
+    let hit = f.hit(&buffer, Point::new(10.0, 10.0)).unwrap();
+    assert_eq!(Some(hit.fragment), at(rows[0]));
+    assert_eq!(hit.position, Point::new(3.0, 13.0));
+    assert_eq!(
+        f.hit(&buffer, Point::new(10.0, 2.0))
+            .map(|hit| hit.fragment),
+        at(root)
+    );
+    assert_eq!(
+        f.hit(&buffer, Point::new(10.0, 25.0))
+            .map(|hit| hit.fragment),
+        at(rows[1])
+    );
+    // The third row records past the clip, where only the root is hit.
+    assert_eq!(
+        f.hit(&buffer, Point::new(10.0, 38.0))
+            .map(|hit| hit.fragment),
+        at(root)
+    );
+}
+
+#[test]
+fn glyph_runs_hit_over_the_pieces_holding_them() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let span = boxed(&mut ui, root, (bx::DisplayOuter::Inline,));
+    let word = text(&mut ui, span, "word");
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let buffer = f.record(&ui);
+
+    // The piece is recorded, under the glyph run covering it.
+    let sources: Vec<_> = buffer.hits[buffer.chunks[0].hits.clone()]
+        .iter()
+        .filter(|record| matches!(record.fragment, FragmentRef::Inline { .. }))
+        .map(|record| f.inline_source(record.fragment))
+        .collect();
+    assert_eq!(sources, [f.item(span), f.item(word)]);
+
+    let run = f.hit(&buffer, Point::new(10.0, 10.0)).unwrap();
+    assert_eq!(f.inline_source(run.fragment), f.item(word));
+    assert_eq!(run.position, Point::new(10.0, 10.0));
+    assert_eq!(
+        f.hit(&buffer, Point::new(60.0, 10.0))
+            .map(|hit| hit.fragment),
+        Some(FragmentRef::Box(f.box_of(root)))
     );
 }
