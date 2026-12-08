@@ -144,13 +144,13 @@ fn changed_boxes_record_their_chunks_again() {
     t.f.mark(second, DirtyFlags::PAINT);
     let stats = t.repaint(&ui, root);
 
-    // The root holds a changed item, so it records again with the second
-    // box; the first box's chunk moves over.
+    // Only the second box's chunk records again: the root and the first
+    // box's chunk move over.
     assert_eq!(
         stats,
         PaintStats {
-            recorded: 2,
-            reused: 1
+            recorded: 1,
+            reused: 2
         }
     );
     let chunk = &t.buffer.chunks[1];
@@ -400,9 +400,10 @@ fn reordered_chunks_damage_where_they_paint() {
     t.f.mark(first, DirtyFlags::PRE_PAINT);
     t.repaint(&ui, root);
 
-    // The first box now paints after the second, which is kept. The first
-    // records again, as its item changed, to the same commands.
-    assert_eq!(t.painter.stats().reused, 1);
+    // The first box now paints after the second, which is kept with the
+    // root. The first records again, as its item changed, to the same
+    // commands.
+    assert_eq!(t.painter.stats().reused, 2);
     assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
 }
 
@@ -456,4 +457,103 @@ fn backdrop_filters_over_damage_are_damaged() {
 
     // The filtered area, grown by the blur's reach of 3.
     assert_eq!(t.damage.bounds(), Some(Rect::new(-3.0, -3.0, 43.0, 43.0)));
+}
+
+#[test]
+fn changes_inside_nested_chunks_keep_the_chunks_around_them() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, (Background(Paint::Solid(GREEN)),));
+    let outer = boxed(
+        &mut ui,
+        root,
+        (
+            fixed(40.0, 40.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    let inner = boxed(
+        &mut ui,
+        outer,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(inner, (Background(Paint::Solid(BLUE)),));
+    t.f.mark(inner, DirtyFlags::PAINT);
+    let stats = t.repaint(&ui, root);
+
+    assert_eq!(
+        stats,
+        PaintStats {
+            recorded: 1,
+            reused: 2
+        }
+    );
+    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
+}
+
+#[test]
+fn boxes_starting_to_open_chunks_record_the_chunk_they_drew_in() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let outer = boxed(&mut ui, root, (fixed(40.0, 40.0), Opacity(0.5)));
+    let inner = boxed(
+        &mut ui,
+        outer,
+        (fixed(20.0, 10.0), Background(Paint::Solid(RED))),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    assert_eq!(t.buffer.chunks.len(), 2);
+
+    // The inner box moves out of the outer chunk into its own.
+    ui.set_props(inner, (Opacity(0.5),));
+    t.f.mark(inner, DirtyFlags::PAINT);
+    let stats = t.repaint(&ui, root);
+
+    assert_eq!(t.buffer.chunks.len(), 3);
+    assert_eq!(
+        stats,
+        PaintStats {
+            recorded: 2,
+            reused: 1
+        }
+    );
+
+    // And back.
+    ui.remove_prop::<Opacity>(inner);
+    t.f.mark(inner, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+    assert_eq!(t.buffer.chunks.len(), 2);
+}
+
+#[test]
+fn removing_children_of_scroll_containers_records_their_contents() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let scroller = boxed(&mut ui, root, (fixed(50.0, 30.0), hidden()));
+    boxed(
+        &mut ui,
+        scroller,
+        (fixed(40.0, 10.0), Background(Paint::Solid(GREEN))),
+    );
+    let removed = boxed(
+        &mut ui,
+        scroller,
+        (fixed(40.0, 10.0), Background(Paint::Solid(RED))),
+    );
+
+    let mut t = Incremental::new(&ui, root);
+    ui.delete(removed);
+    t.f.mark(scroller, DirtyFlags::CHILDREN | DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    // The contents chunk records again without the removed row, damaging
+    // what it painted before and after.
+    assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 40.0, 20.0)]);
 }

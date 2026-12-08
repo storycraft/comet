@@ -19,15 +19,16 @@
 //! and the number of chunks of both recorded before them. Only items marked
 //! [`DirtyFlags::PAINT`] changed:
 //!
-//! - A chunk records its commands again when a fragment it draws may have
-//!   changed: one of its source's item and the items below for a
-//!   `Fragment` chunk, one of the items below for a `Contents` chunk.
-//!   Otherwise its commands and bounds are moved over from its match.
+//! - A chunk records its commands again when a fragment it draws itself,
+//!   not through a nested chunk, belongs to a marked item, or the chunk a
+//!   marked fragment draws in changed. Otherwise its commands and bounds
+//!   are moved over from its match. Marked items are found along the items
+//!   whose descendants are marked.
 //! - A chunk resolves its properties again when its source's item or an
 //!   item below changed, or one of the boxes placing it in its parent.
 //!   Otherwise they are copied from its match.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use comet_damage::region::DamageRegion;
 use comet_layout::fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind};
@@ -284,6 +285,11 @@ pub struct PaintBufferPainter {
     /// The root and scale factor of the last paint, which chunks are only
     /// reused with.
     last: Option<(BoxFragmentKey, f64)>,
+    /// Chunks whose commands may have changed since the last paint, by
+    /// source and type.
+    stale: HashSet<(FragmentRef, PaintChunkType)>,
+    /// Items left to visit for [`Self::stale`].
+    items: Vec<LayoutInputKey>,
     damage: DamageScratch,
 }
 
@@ -343,7 +349,15 @@ impl PaintBufferPainter {
         }
         self.last = Some((root, scale_factor));
 
-        let painting = Painting { sources, dirty };
+        let painting = Painting {
+            sources,
+            dirty,
+            root,
+        };
+        self.stale.clear();
+        if reuse {
+            self.collect_stale(painting);
+        }
 
         // The walker is taken out so the steps can borrow the painter.
         let mut walker = std::mem::take(&mut self.walker);
@@ -358,6 +372,63 @@ impl PaintBufferPainter {
         self.recorder.finish(buffer);
         if reuse {
             self.mark_damage(buffer, damage);
+        }
+    }
+
+    /// Find the chunks whose commands may have changed: those that the
+    /// fragments of the items marked [`DirtyFlags::PAINT`] draw in, found
+    /// along the items with marked descendants.
+    ///
+    /// A marked fragment starting or stopping to open chunks moves what it
+    /// draws between chunks, so the chunk it drew in stales too. A marked
+    /// box opening a [`Contents`](PaintChunkType::Contents) chunk stales it
+    /// when its children changed, or when it draws the selection and caret
+    /// of its inline layout there.
+    fn collect_stale(&mut self, painting: Painting<'_>) {
+        let Painting { sources, dirty, .. } = painting;
+        let Some(root_item) = sources.fragments.get(painting.root).map(|root| root.source) else {
+            return;
+        };
+
+        self.items.clear();
+        self.items.push(root_item);
+
+        while let Some(item) = self.items.pop() {
+            let entry = dirty.entry(item);
+
+            if entry.flags.contains(DirtyFlags::PAINT) {
+                for fragment in sources.fragments.fragments(sources.inputs, item) {
+                    self.stale.insert(painting.holder(fragment));
+
+                    let fragment_opened =
+                        self.recorder
+                            .old
+                            .contains_key(&(fragment, PaintChunkType::Fragment, 0));
+                    let contents_opened =
+                        self.recorder
+                            .old
+                            .contains_key(&(fragment, PaintChunkType::Contents, 0));
+                    let opens_contents = sources.opens_contents(fragment);
+                    if fragment_opened != sources.opens_fragment(fragment)
+                        || contents_opened != opens_contents
+                    {
+                        self.stale.insert((fragment, PaintChunkType::Fragment));
+                        self.stale.insert(painting.enclosing(fragment));
+                    }
+
+                    if let FragmentRef::Box(key) = fragment
+                        && opens_contents
+                        && (entry.flags.contains(DirtyFlags::CHILDREN)
+                            || sources.fragments.inline_layout(key).is_some())
+                    {
+                        self.stale.insert((fragment, PaintChunkType::Contents));
+                    }
+                }
+            }
+
+            if entry.child_bits.contains(DirtyFlags::PAINT) {
+                self.items.extend(sources.inputs.items.children(item));
+            }
         }
     }
 
@@ -533,10 +604,7 @@ impl PaintBufferPainter {
         let sources = painting.sources;
         let (offset, moved) = painting.offset(anchor(source), self.recorder.anchor());
         let (own, below) = painting.changed(source);
-        let clean = match kind {
-            PaintChunkType::Fragment => !own && !below,
-            PaintChunkType::Contents => !below,
-        };
+        let clean = !self.stale.contains(&(source, kind));
         let same = !own && !below && !moved;
 
         self.recorder.open(
@@ -630,9 +698,42 @@ impl PaintBufferPainter {
 struct Painting<'a> {
     sources: Sources<'a>,
     dirty: &'a DirtyMap,
+    /// The box painted from, which always opens a chunk.
+    root: BoxFragmentKey,
 }
 
 impl Painting<'_> {
+    /// The chunk `fragment` draws itself in: its own
+    /// [`Fragment`](PaintChunkType::Fragment) chunk if it opens one, else
+    /// the chunk of its nearest ancestor holding it.
+    fn holder(&self, fragment: FragmentRef) -> (FragmentRef, PaintChunkType) {
+        if fragment == FragmentRef::Box(self.root) || self.sources.opens_fragment(fragment) {
+            return (fragment, PaintChunkType::Fragment);
+        }
+
+        self.enclosing(fragment)
+    }
+
+    /// The chunk holding the descendants of the nearest paint ancestor of
+    /// `fragment` opening one: its [`Contents`](PaintChunkType::Contents)
+    /// chunk, else its [`Fragment`](PaintChunkType::Fragment) chunk.
+    fn enclosing(&self, fragment: FragmentRef) -> (FragmentRef, PaintChunkType) {
+        let root = FragmentRef::Box(self.root);
+        let mut next = paint_parent(self.sources.fragments, fragment);
+
+        while let Some(ancestor) = next {
+            if self.sources.opens_contents(ancestor) {
+                return (ancestor, PaintChunkType::Contents);
+            }
+            if ancestor == root || self.sources.opens_fragment(ancestor) {
+                return (ancestor, PaintChunkType::Fragment);
+            }
+            next = paint_parent(self.sources.fragments, ancestor);
+        }
+
+        (root, PaintChunkType::Fragment)
+    }
+
     /// Whether the item of `source` changed, and whether an item below it
     /// did.
     fn changed(&self, source: FragmentRef) -> (bool, bool) {
