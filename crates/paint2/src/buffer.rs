@@ -5,6 +5,14 @@
 //! range of commands a fragment recorded, with the [`PaintProperties`] they
 //! paint with, so chunks can be repainted, composited and bounded for damage
 //! apart from one another.
+//!
+//! Chunks nest: each one but the root paints inside its
+//! [parent](PaintChunk::parent), and its properties are its own, relative to
+//! its parent's coordinates. A chunk's commands are recorded in its own
+//! local coordinates, so moving or scrolling it only changes its properties.
+//!
+//! A chunk interrupted by a nested chunk continues in a new chunk with the
+//! same source, type, parent and properties: they composite as one group.
 
 use std::{ops::Range, sync::Arc};
 
@@ -37,12 +45,29 @@ impl PaintBuffer {
     }
 }
 
+/// What a [`PaintChunk`] holds of its source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PaintChunkType {
+    /// The source and its descendants, with the source's own transform,
+    /// opacity, filters and blend mode. Its local coordinates are those of
+    /// the source's border box, or of the box owning the inline layout of a
+    /// piece of an inline element.
+    Fragment,
+    /// The descendants of the source, a box clipping its overflow, inside
+    /// its clip and moved against its scroll offset. Its local coordinates
+    /// are those of the source's border box, before scrolling.
+    Contents,
+}
+
 /// A run of draw commands recorded by a fragment, painting with the same
 /// [`PaintProperties`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PaintChunk {
     /// Fragment that recorded the commands.
     pub source: FragmentRef,
+
+    /// What the chunk holds of its source.
+    pub kind: PaintChunkType,
 
     /// Range of the commands in the [`PaintBuffer::ops`] commands.
     pub range: Range<usize>,
@@ -54,12 +79,20 @@ pub struct PaintChunk {
 
     /// Properties the commands paint with.
     pub properties: PaintProperties,
+
+    /// Index of the chunk this one paints inside: the first chunk of the
+    /// enclosing chunk's source and type. `None` for the root chunk.
+    pub parent: Option<u32>,
 }
 
-/// How the commands of a [`PaintChunk`] are placed and composited.
-#[derive(Debug, Clone)]
+/// How the commands of a [`PaintChunk`] are placed and composited. Every
+/// value is the chunk's own, in its local coordinates or mapping them to its
+/// parent's.
+#[derive(Debug, Clone, PartialEq)]
 pub struct PaintProperties {
-    /// Transform from the chunk's local coordinates to the scene's.
+    /// Transform from the chunk's local coordinates to its parent's: the
+    /// source's location in the parent, then its own transform. The root
+    /// chunk maps to the scene, before the display scale.
     pub transform: Affine,
 
     /// Inverse of [`Self::transform`], such as for hit testing. `None` when
@@ -67,17 +100,25 @@ pub struct PaintProperties {
     /// zero: the chunk then covers no area in the scene.
     pub inverse_transform: Option<Affine>,
 
-    /// Clip shape
+    /// Shape the commands are clipped to, in local coordinates, before
+    /// [`Self::scroll`] applies. Only set on
+    /// [`Contents`](PaintChunkType::Contents) chunks.
     pub clip: Option<BoxShape>,
 
-    /// Scroll offset the commands move against. `None` outside of scroll
-    /// containers.
+    /// Area what is painted behind the chunk is filtered in with
+    /// [`Self::backdrop_filter`], in local coordinates: the source's border
+    /// box shape.
+    pub backdrop_clip: Option<BoxShape>,
+
+    /// Scroll offset the commands move against, inside [`Self::clip`].
+    /// `None` outside of scroll containers.
     pub scroll: Option<Vec2>,
 
     /// Filter of the chunk's commands. `None` for none.
     pub filter: Option<Arc<anyrender::Filter>>,
 
-    /// Filter of what is painted behind the chunk. `None` for none.
+    /// Filter of what is painted behind the chunk, within
+    /// [`Self::backdrop_clip`]. `None` for none.
     pub backdrop_filter: Option<Arc<anyrender::Filter>>,
 
     /// Blend mode the chunk is composited with onto what is painted behind
@@ -88,12 +129,21 @@ pub struct PaintProperties {
     pub opacity: f32,
 }
 
+impl PaintProperties {
+    /// Whether the chunk paints in a group of its own, composited with its
+    /// opacity, filter or blend mode.
+    pub fn groups(&self) -> bool {
+        self.opacity < 1.0 || self.filter.is_some() || self.blend_mode.is_some()
+    }
+}
+
 impl Default for PaintProperties {
     fn default() -> Self {
         Self {
             transform: Affine::IDENTITY,
-            clip: None,
             inverse_transform: Some(Affine::IDENTITY),
+            clip: None,
+            backdrop_clip: None,
             scroll: None,
             filter: None,
             backdrop_filter: None,

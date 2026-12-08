@@ -12,7 +12,6 @@ comet-tree = { workspace = true }
 comet-layout = { workspace = true }
 comet-prelayout = { workspace = true }
 comet-prepaint = { workspace = true }
-comet-layer = { workspace = true }
 comet-geom = { workspace = true }
 
 bytemuck = "1.25.2"

@@ -946,7 +946,6 @@ dependencies = [
  "bytemuck",
  "comet-content",
  "comet-geom",
- "comet-layer",
  "comet-layout",
  "comet-prelayout",
  "comet-prepaint",
