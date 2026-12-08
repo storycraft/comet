@@ -1,5 +1,7 @@
 pub mod buffer;
+pub mod composite;
 pub mod draw;
+pub mod painter;
 pub mod resolve;
 pub mod style;
 pub mod walk;
