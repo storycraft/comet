@@ -18,6 +18,7 @@ use super::{Bases, Sources, Transforms, local_rect, push_clip};
 use comet_prepaint::{
     FragmentData, JoinedSides, LayoutInputData,
     fragment::{BoxRole, for_each_paint_child_on_lines, paint_props, piece_of_part},
+    ink,
     shape::BoxShape,
     style::{self, Background, BorderFill, BoxDecorationBreak, OutlineFill, Paint},
 };
@@ -468,9 +469,7 @@ impl CometLayerPainter {
         let geometry = &item.geometry;
         let rect = local_rect(geometry) + Vec2::new(geometry.location.x, geometry.location.y);
 
-        // Accents above a tight line height or italic overhangs can paint
-        // past the line box: one em bounds them.
-        let overhang = f64::from(font_run.font_size());
+        let overhang = ink::glyph_overhang(font_run);
 
         if !sources.visible(parent.transform, rect.inflate(overhang, overhang), clip) {
             return None;

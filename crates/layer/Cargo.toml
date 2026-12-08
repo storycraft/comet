@@ -15,12 +15,12 @@ comet-prelayout = { workspace = true }
 comet-prepaint = { workspace = true }
 comet-slotmap-tree = { workspace = true }
 
-parley = { workspace = true }
 peniko = { workspace = true }
 kurbo = { workspace = true }
 anyrender = { workspace = true }
 slotmap = { workspace = true }
 
 [dev-dependencies]
+parley = { workspace = true }
 comet-content = { workspace = true }
 taffy = { workspace = true }

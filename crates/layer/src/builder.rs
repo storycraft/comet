@@ -3,8 +3,7 @@ use std::sync::Arc;
 use anyrender::filters::FilterEffect;
 use comet_geom::{AutoValue, Point as StylePoint, StyleUnit, UnitResolveContext};
 use comet_layout::fragment::{
-    BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, inline::InlineItemKind,
-    tree::FragmentTree,
+    BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, tree::FragmentTree,
 };
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
@@ -13,7 +12,6 @@ use comet_prelayout::{
 };
 use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Point, Size, Vec2};
-use parley::PositionedLayoutItem;
 
 use crate::{
     PaintLayerItem, PaintLayerKey,
@@ -283,7 +281,7 @@ impl PaintLayerBuilder {
             let starting = layer_owner(fragments, fragment)
                 .and_then(|owner| Some((owner, sources.stacking(owner)?)));
             let Some((owner, z_index)) = starting else {
-                let reach = sources.ink_reach(fragment);
+                let reach = sources.prepaint.ink_reach(fragments, fragment);
                 let item = &mut tree.layers[layer];
                 item.ink_margin = item.ink_margin.max(reach);
 
@@ -530,50 +528,6 @@ impl PaintLayerBuilder {
 }
 
 impl Sources<'_> {
-    /// How far `fragment` paints past its layout rect, without its
-    /// descendants: the border and outline of a box past its border box, and
-    /// the glyphs of a run past its line box.
-    fn ink_reach(&self, fragment: FragmentRef) -> f64 {
-        let (owner, index) = match fragment {
-            FragmentRef::Box(key) => return self.box_ink_reach(key),
-            FragmentRef::Inline { owner, index } => (owner, index),
-        };
-        let Some(inline) = self.fragments.inline_layout(owner) else {
-            return 0.0;
-        };
-
-        match inline.items.get(index as usize).map(|item| item.kind) {
-            Some(InlineItemKind::Run { line, run }) => inline
-                .layout
-                .get(line as usize)
-                .and_then(|line| line.items().nth(run as usize))
-                .map_or(0.0, |item| match item {
-                    // Accents above a tight line height or italic overhangs
-                    // can paint past the line box: one em bounds them.
-                    PositionedLayoutItem::GlyphRun(glyph_run) => {
-                        f64::from(glyph_run.run().font_size())
-                    }
-                    _ => 0.0,
-                }),
-            Some(InlineItemKind::Box { child: Some(part) }) => self.box_ink_reach(part),
-            _ => 0.0,
-        }
-    }
-
-    /// [`Self::ink_reach`] of the box `key`, which paints nothing unless it
-    /// decorates and its item has pre-paint data.
-    fn box_ink_reach(&self, key: BoxFragmentKey) -> f64 {
-        self.fragments
-            .get(key)
-            .filter(|fragment| BoxRole::of(fragment).decorates())
-            .and_then(|fragment| {
-                let data = self.prepaint.get(fragment.source)?;
-
-                Some(data.ink_reach(&fragment.layout.geometry))
-            })
-            .unwrap_or(0.0)
-    }
-
     /// Grow the ink margins of the layers the fragments of `item` paint in
     /// to their ink reach. Layer owners paint apart from their layers'
     /// margins.
@@ -586,7 +540,7 @@ impl Sources<'_> {
                 continue;
             }
 
-            let reach = self.ink_reach(fragment);
+            let reach = self.prepaint.ink_reach(fragments, fragment);
             if let Some(layer) = tree.enclosing(fragments, fragment)
                 && let Some(layer) = tree.layers.get_mut(layer)
             {

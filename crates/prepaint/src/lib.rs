@@ -10,7 +10,7 @@
 //! Layer styles, such as transforms, opacities and scroll offsets, are not
 //! resolved here: `comet-layer` resolves them into the paint layers. Building
 //! the layers reads pre-paint data only to bound what fragments paint, with
-//! the [ink reach](LayoutInputData::ink_reach) of their boxes, and hit testing follows the box
+//! their [`ink`] reach, and hit testing follows the box
 //! shapes resolved here, see [`PrepaintTree::hit_local`](tree::PrepaintTree::hit_local).
 //!
 //! Box data only depends on the box and its item's props, so a box is
@@ -27,12 +27,14 @@
 //! - [`style`]: the paint styles of boxes and text, read here and by the
 //!   painter.
 //! - [`fragment`]: the paint order of the fragments of a fragment tree.
+//! - [`ink`]: how far fragments paint past their layout rects.
 //! - [`shape`]: the shapes rounded boxes are painted and hit with.
 //! - [`selection`]: text selection, the rectangles painted behind it, and
 //!   the caret.
 
 pub mod builder;
 pub mod fragment;
+pub mod ink;
 pub mod prelude;
 pub mod selection;
 pub mod shape;
