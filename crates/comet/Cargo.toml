@@ -14,9 +14,16 @@ comet-layout-flex = { workspace = true }
 comet-reactivity = { workspace = true }
 comet-accesskit = { workspace = true, features = ["reactivity"] }
 comet-shell = { workspace = true }
+comet-damage = { workspace = true }
 
 anyrender = { workspace = true }
 anyrender_vello_gpu = "0.12.0"
+kurbo = { workspace = true }
+peniko = { workspace = true }
+pollster = "1.0"
+vello_gpu = "0.4"
+wgpu = "30"
+wgpu_context = "0.11"
 
 reactive_graph = { workspace = true }
 

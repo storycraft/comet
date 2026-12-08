@@ -318,6 +318,12 @@ impl View {
         laid_out
     }
 
+    /// Take the area of the scene painting differently since it was last
+    /// taken, in physical pixels: see [`Pipeline::take_damage`].
+    pub fn take_damage(&mut self) -> comet_damage::DamageRegion {
+        self.pipeline.take_damage()
+    }
+
     /// Paint the last layout into `scene`, in physical pixels, with the
     /// selected text highlighted behind its glyphs.
     pub fn paint(&mut self, scene: &mut impl anyrender::PaintScene) {

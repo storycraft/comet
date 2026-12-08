@@ -3,7 +3,8 @@
 //! Build the UI with [`comet_reactivity`] components and show it with
 //! [`run`]. The window itself is a [`comet_shell::view::View`]: this crate feeds
 //! it winit events, translated with `ui-events-winit`, and draws its frames
-//! with vello, painting every layer of the layout into the window's scene.
+//! with vello GPU, repainting only the areas whose paint changed, see
+//! [`renderer`].
 //!
 //! Input methods are enabled while the window's
 //! [`ime`](comet_shell::view::state::ViewState::ime) signal is set, with
@@ -15,19 +16,19 @@
 
 mod cursor;
 pub mod prelude;
+pub mod renderer;
 
 use core::error::Error;
 use std::{sync::Arc, time::Instant};
 
 use accesskit_winit::{Adapter, WindowEvent as AccessKitEvent};
-use anyrender::WindowRenderer;
-use anyrender_vello_gpu::VelloGpuWindowRenderer;
 use comet_reactivity::cx::UiCx;
 use comet_shell::view::View;
 use reactive_graph::{
     effect::RenderEffect,
     traits::{Get, Track},
 };
+use renderer::DamageRenderer;
 use ui_events::{keyboard::KeyboardEvent, pointer::PointerEvent};
 use ui_events_winit::{WindowEventReducer, WindowEventTranslation};
 use winit::{
@@ -71,7 +72,7 @@ pub fn run<R>(
         cursor: None,
         ime: None,
         redraw: None,
-        renderer: VelloGpuWindowRenderer::new(),
+        renderer: DamageRenderer::default(),
         first_instant: None,
     })?)
 }
@@ -95,7 +96,7 @@ struct App {
     /// Asks `win` for a frame whenever the window's redraw trigger is
     /// notified, while it exists.
     redraw: Option<RenderEffect<()>>,
-    renderer: VelloGpuWindowRenderer,
+    renderer: DamageRenderer,
     first_instant: Option<Instant>,
 }
 
@@ -117,9 +118,7 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
         self.window.resize(size, win.scale_factor());
 
         if size.width > 0 && size.height > 0 {
-            self.renderer
-                .resume(win.clone(), size.width, size.height, || {});
-            self.renderer.complete_resume();
+            self.renderer.resume(win.clone(), size.width, size.height);
         }
 
         // Bindings re-run when the window is polled, after each batch of
@@ -221,9 +220,7 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
                 if self.renderer.is_active() {
                     self.renderer.set_size(size.width, size.height);
                 } else {
-                    self.renderer
-                        .resume(win.clone(), size.width, size.height, || {});
-                    self.renderer.complete_resume();
+                    self.renderer.resume(win.clone(), size.width, size.height);
                 }
             }
             // A resize usually follows, but the surface may keep its
@@ -283,7 +280,10 @@ impl App {
             adapter.update_if_active(|| update);
         }
 
+        // Damage is kept while nothing renders, and the renderer repaints
+        // everything after resuming.
+        let damage = self.window.take_damage();
         let window = &mut self.window;
-        self.renderer.render(|scene| window.paint(scene));
+        self.renderer.render(&damage, |scene| window.paint(scene));
     }
 }
