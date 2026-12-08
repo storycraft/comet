@@ -11,7 +11,6 @@
 
 use std::sync::Arc;
 
-use anyrender::PaintScene;
 use anyrender_vello_gpu::{ExternalTextures, ImageCache, ImageManager, VelloGpuScenePainter};
 use comet_damage::{DamageRect, DamageRegion};
 use kurbo::{Affine, BezPath, Rect, Shape};
@@ -273,6 +272,14 @@ impl DamageRenderer {
                 label: Some("Render damaged areas"),
             });
 
+        // Draws nothing outside the damaged areas, so they keep the last
+        // frame. A layer of the scene, not a clip of the painter, which
+        // would also clip what filters inside read.
+        if !full {
+            self.scene.set_transform(Affine::IDENTITY);
+            self.scene.set_fill_rule(Fill::NonZero);
+            self.scene.push_clip_layer(&self.clip);
+        }
         let mut painter = VelloGpuScenePainter::new(
             &mut self.scene,
             ImageManager::new(
@@ -284,16 +291,11 @@ impl DamageRenderer {
             ),
             &surface.device_handle,
         );
-        // Draws nothing outside the damaged areas, so they keep the last
-        // frame.
-        if !full {
-            painter.push_clip_layer(Fill::NonZero, Affine::IDENTITY, &self.clip);
-        }
         draw(&mut painter);
-        if !full {
-            painter.pop_layer();
-        }
         drop(painter);
+        if !full {
+            self.scene.pop_layer();
+        }
 
         let mut options = RenderOptions::default();
         options.target_init = TargetInit::Clear(if full {
