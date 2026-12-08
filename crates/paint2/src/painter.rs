@@ -1,4 +1,5 @@
-//! Recording fragments into a [`PaintBuffer`], in paint order.
+//! Recording fragments into a [`PaintBuffer`], in paint order, reusing what
+//! did not change since the last paint.
 //!
 //! A [`PaintBufferPainter`] walks the fragments with a [`PaintWalker`]. A
 //! fragment opening a [`Fragment`](PaintChunkType::Fragment) chunk opens it
@@ -11,8 +12,28 @@
 //! A stacking context paints out of the subtree of its paint parent: when
 //! the walk steps into one, the chunks its ancestors open below the fragment
 //! last stepped into are opened again around it.
+//!
+//! # Reuse
+//!
+//! Chunks are matched with those of the last paint by their source, type
+//! and the number of chunks of both recorded before them. Only items marked
+//! [`DirtyFlags::PAINT`] changed:
+//!
+//! - A chunk records its commands again when a fragment it draws may have
+//!   changed: one of its source's item and the items below for a
+//!   `Fragment` chunk, one of the items below for a `Contents` chunk.
+//!   Otherwise its commands and bounds are moved over from its match.
+//! - A chunk resolves its properties again when its source's item or an
+//!   item below changed, or one of the boxes placing it in its parent.
+//!   Otherwise they are copied from its match.
+
+use std::collections::HashMap;
 
 use comet_layout::fragment::{BoxFragmentKey, FragmentRef, inline::InlineItemKind};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
+    input::LayoutInputKey,
+};
 use comet_prepaint::fragment::{paint_parent, part_of_piece};
 use kurbo::{Affine, Rect, Vec2};
 
@@ -23,6 +44,19 @@ use crate::{
     resolve::{anchor, location},
     walk::{PaintStep, PaintWalker},
 };
+
+/// What matches a chunk with one of the last paint: its source, type, and
+/// the number of chunks of both recorded before it.
+type ChunkKey = (FragmentRef, PaintChunkType, u32);
+
+/// How many chunks the last paint recorded and reused.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PaintStats {
+    /// Chunks whose commands were recorded.
+    pub recorded: usize,
+    /// Chunks whose commands were moved over from the last paint.
+    pub reused: usize,
+}
 
 /// A chunk open while walking.
 #[derive(Debug, Clone)]
@@ -35,6 +69,9 @@ struct Scope {
     opener: u32,
     parent: Option<u32>,
     properties: PaintProperties,
+    /// Whether nothing its chunks draw changed, so their commands can be
+    /// moved over from the last paint.
+    clean: bool,
 }
 
 /// A fragment stepped into, with the chunks it opened.
@@ -44,34 +81,81 @@ struct Entered {
     scopes: usize,
 }
 
-/// The chunks open while walking, and the one being recorded.
+/// The chunks open while walking, the one being recorded, and the chunks
+/// of the last paint they match.
 #[derive(Debug, Default)]
 struct Recorder {
     scopes: Vec<Scope>,
     /// Whether the last chunk of the buffer is still recording.
     recording: bool,
+    /// Whether the chunk recording reuses commands of the last paint, so
+    /// nothing draws into it.
+    reusing: bool,
     /// Bounds of what the recording chunk painted.
     bounds: Option<Rect>,
+    /// Chunks recorded so far of each source and type.
+    segments: HashMap<(FragmentRef, PaintChunkType), u32>,
+    /// What the last paint recorded.
+    previous: PaintBuffer,
+    /// Chunks of [`Self::previous`] by their key.
+    old: HashMap<ChunkKey, u32>,
+    stats: PaintStats,
 }
 
 impl Recorder {
-    fn clear(&mut self) {
+    /// Keep `buffer`'s chunks as the last paint when `reuse`, and clear it.
+    fn start(&mut self, buffer: &mut PaintBuffer, reuse: bool) {
         self.scopes.clear();
         self.recording = false;
+        self.reusing = false;
         self.bounds = None;
+        self.segments.clear();
+        self.stats = PaintStats::default();
+        self.old.clear();
+
+        std::mem::swap(&mut self.previous, buffer);
+        buffer.clear();
+        if !reuse {
+            self.previous.clear();
+            return;
+        }
+
+        let mut segments = HashMap::new();
+        for (index, chunk) in self.previous.chunks.iter().enumerate() {
+            let segment = segments.entry((chunk.source, chunk.kind)).or_insert(0);
+            self.old
+                .insert((chunk.source, chunk.kind, *segment), index as u32);
+            *segment += 1;
+        }
     }
 
-    /// Open a chunk of `kind` for `source`, placed at `offset` in the chunk
-    /// open innermost, with `properties`.
+    /// The chunk of the last paint that the next chunk of `source` and
+    /// `kind` matches.
+    fn matching(&self, source: FragmentRef, kind: PaintChunkType) -> Option<&PaintChunk> {
+        let segment = self.segments.get(&(source, kind)).copied().unwrap_or(0);
+        let index = *self.old.get(&(source, kind, segment))?;
+
+        self.previous.chunks.get(index as usize)
+    }
+
+    /// Open a chunk of `kind` for `source` inside the chunk open innermost,
+    /// with the properties of its match when `same` and it has one, else
+    /// with `resolve`d ones. Its commands are reused when `clean`.
     fn open(
         &mut self,
         source: FragmentRef,
         kind: PaintChunkType,
-        properties: PaintProperties,
+        same: bool,
+        clean: bool,
+        resolve: impl FnOnce() -> PaintProperties,
         buffer: &mut PaintBuffer,
     ) {
         self.finish(buffer);
 
+        let properties = match self.matching(source, kind) {
+            Some(old) if same => old.properties.clone(),
+            _ => resolve(),
+        };
         let parent = self.scopes.last().map(|scope| scope.opener);
         self.scopes.push(Scope {
             source,
@@ -80,6 +164,7 @@ impl Recorder {
             opener: buffer.chunks.len() as u32,
             parent,
             properties,
+            clean,
         });
         self.begin(buffer);
     }
@@ -90,21 +175,44 @@ impl Recorder {
         self.scopes.pop();
     }
 
-    /// Start recording a chunk of the scope open innermost.
+    /// Start a chunk of the scope open innermost, moving the commands of its
+    /// match over when nothing it draws changed.
     fn begin(&mut self, buffer: &mut PaintBuffer) {
         let Some(scope) = self.scopes.last() else {
             return;
         };
 
         let start = buffer.ops.commands.len();
-        buffer.chunks.push(PaintChunk {
+        let mut chunk = PaintChunk {
             source: scope.source,
             kind: scope.kind,
             range: start..start,
             bounds: Rect::ZERO,
             properties: scope.properties.clone(),
             parent: scope.parent,
-        });
+        };
+
+        let old = scope
+            .clean
+            .then(|| self.matching(scope.source, scope.kind))
+            .flatten()
+            .map(|old| (old.range.clone(), old.bounds));
+        self.reusing = old.is_some();
+        if let Some((range, bounds)) = old {
+            chunk.bounds = bounds;
+            buffer
+                .ops
+                .commands
+                .extend(self.previous.ops.commands[range].iter_mut().map(|command| {
+                    std::mem::replace(command, anyrender::recording::RenderCommand::PopLayer)
+                }));
+            self.stats.reused += 1;
+        } else {
+            self.stats.recorded += 1;
+        }
+
+        *self.segments.entry((chunk.source, chunk.kind)).or_insert(0) += 1;
+        buffer.chunks.push(chunk);
         self.recording = true;
         self.bounds = None;
     }
@@ -115,23 +223,31 @@ impl Recorder {
             return;
         }
         let end = buffer.ops.commands.len();
+        let reused = std::mem::take(&mut self.reusing);
+        let bounds = self.bounds.take();
         if let Some(chunk) = buffer.chunks.last_mut() {
             chunk.range.end = end;
-            chunk.bounds = self.bounds.take().unwrap_or(Rect::ZERO);
+            if !reused {
+                chunk.bounds = bounds.unwrap_or(Rect::ZERO);
+            }
         }
     }
 
     /// The canvas of the chunk being recorded, continuing the scope open
-    /// innermost in a new chunk if none is.
-    fn canvas<'a>(&'a mut self, buffer: &'a mut PaintBuffer) -> Canvas<'a> {
+    /// innermost in a new chunk if none is. `None` while the chunk reuses
+    /// the commands of the last paint.
+    fn canvas<'a>(&'a mut self, buffer: &'a mut PaintBuffer) -> Option<Canvas<'a>> {
         if !self.recording {
             self.begin(buffer);
         }
+        if self.reusing {
+            return None;
+        }
 
-        Canvas {
+        Some(Canvas {
             scene: &mut buffer.ops,
             bounds: &mut self.bounds,
-        }
+        })
     }
 
     /// The box the chunk open innermost records in the coordinates of.
@@ -140,8 +256,9 @@ impl Recorder {
     }
 }
 
-/// Records fragment trees into [`PaintBuffer`]s. Keep it to reuse its
-/// buffers across paints.
+/// Records fragment trees into [`PaintBuffer`]s, reusing what did not
+/// change. Keep it, and the buffer it painted, to paint again
+/// incrementally.
 #[derive(Debug, Default)]
 pub struct PaintBufferPainter {
     walker: PaintWalker,
@@ -150,6 +267,9 @@ pub struct PaintBufferPainter {
     entered: Vec<Entered>,
     /// Ancestors whose chunks open again around a stacking context.
     chain: Vec<FragmentRef>,
+    /// The root and scale factor of the last paint, which chunks are only
+    /// reused with.
+    last: Option<(BoxFragmentKey, f64)>,
 }
 
 impl PaintBufferPainter {
@@ -157,25 +277,43 @@ impl PaintBufferPainter {
         Self::default()
     }
 
-    /// Record the fragments under the box `root` into `buffer`, replacing
-    /// what it held. Records nothing for an invalid scale factor or a
-    /// missing root.
-    pub fn paint(&mut self, sources: Sources<'_>, root: BoxFragmentKey, buffer: &mut PaintBuffer) {
-        buffer.clear();
-        self.recorder.clear();
-        self.entered.clear();
+    /// How many chunks the last paint recorded and reused.
+    pub fn stats(&self) -> PaintStats {
+        self.recorder.stats
+    }
 
+    /// Record the fragments under the box `root` into `buffer`, reusing the
+    /// chunks it holds from the last paint of this painter where `dirty`
+    /// marks nothing they paint with [`DirtyFlags::PAINT`]. Records nothing
+    /// for an invalid scale factor.
+    ///
+    /// `dirty` is only read: clear it once every step consumed it.
+    pub fn paint(
+        &mut self,
+        sources: Sources<'_>,
+        dirty: &DirtyMap,
+        root: BoxFragmentKey,
+        buffer: &mut PaintBuffer,
+    ) {
         let scale_factor = sources.scale_factor;
+        let reuse = self.last == Some((root, scale_factor));
+        self.recorder.start(buffer, reuse);
+        self.entered.clear();
+        self.last = None;
+
         if !(scale_factor > 0.0 && scale_factor.is_finite()) {
             return;
         }
+        self.last = Some((root, scale_factor));
+
+        let painting = Painting { sources, dirty };
 
         // The walker is taken out so the steps can borrow the painter.
         let mut walker = std::mem::take(&mut self.walker);
         for step in walker.walk(sources.fragments, sources.prepaint, root) {
             match step {
-                PaintStep::Enter(fragment) => self.enter(sources, fragment, buffer),
-                PaintStep::Leave(fragment) => self.leave(sources, fragment, buffer),
+                PaintStep::Enter(fragment) => self.enter(painting, fragment, buffer),
+                PaintStep::Leave(fragment) => self.leave(painting, fragment, buffer),
             }
         }
         self.walker = walker;
@@ -185,19 +323,20 @@ impl PaintBufferPainter {
 
     /// Step into `fragment`: open the chunks around it, draw it, and open
     /// the chunk of its contents.
-    fn enter(&mut self, sources: Sources<'_>, fragment: FragmentRef, buffer: &mut PaintBuffer) {
-        let mut scopes = self.reopen(sources, fragment, buffer);
+    fn enter(&mut self, painting: Painting<'_>, fragment: FragmentRef, buffer: &mut PaintBuffer) {
+        let sources = painting.sources;
+        let mut scopes = self.reopen(painting, fragment, buffer);
 
         // The root always opens a chunk, holding the others.
         if sources.opens_fragment(fragment) || self.recorder.scopes.is_empty() {
-            self.open(sources, fragment, PaintChunkType::Fragment, buffer);
+            self.open(painting, fragment, PaintChunkType::Fragment, buffer);
             scopes += 1;
         }
 
         self.draw(sources, fragment, buffer);
 
         if sources.opens_contents(fragment) {
-            self.open(sources, fragment, PaintChunkType::Contents, buffer);
+            self.open(painting, fragment, PaintChunkType::Contents, buffer);
             scopes += 1;
         }
 
@@ -206,15 +345,17 @@ impl PaintBufferPainter {
 
     /// Step out of `fragment`: draw the selection and caret over the inline
     /// layout it owns, then close the chunks it opened.
-    fn leave(&mut self, sources: Sources<'_>, fragment: FragmentRef, buffer: &mut PaintBuffer) {
+    fn leave(&mut self, painting: Painting<'_>, fragment: FragmentRef, buffer: &mut PaintBuffer) {
+        let sources = painting.sources;
         if let FragmentRef::Box(owner) = fragment
             && sources.fragments.inline_layout(owner).is_some()
         {
             let transform = self.place(sources, owner);
-            let mut canvas = self.recorder.canvas(buffer);
-            self.drawer
-                .draw_selection(sources, &mut canvas, owner, transform);
-            draw_caret(sources, &mut canvas, owner, transform);
+            if let Some(mut canvas) = self.recorder.canvas(buffer) {
+                self.drawer
+                    .draw_selection(sources, &mut canvas, owner, transform);
+                draw_caret(sources, &mut canvas, owner, transform);
+            }
         }
 
         let scopes = match self.entered.pop() {
@@ -231,10 +372,11 @@ impl PaintBufferPainter {
     /// stacking context. Returns how many were opened.
     fn reopen(
         &mut self,
-        sources: Sources<'_>,
+        painting: Painting<'_>,
         fragment: FragmentRef,
         buffer: &mut PaintBuffer,
     ) -> usize {
+        let sources = painting.sources;
         let Some(top) = self.entered.last().map(|entered| entered.fragment) else {
             return 0;
         };
@@ -257,11 +399,11 @@ impl PaintBufferPainter {
         for index in (0..self.chain.len()).rev() {
             let ancestor = self.chain[index];
             if sources.opens_fragment(ancestor) {
-                self.open(sources, ancestor, PaintChunkType::Fragment, buffer);
+                self.open(painting, ancestor, PaintChunkType::Fragment, buffer);
                 opened += 1;
             }
             if sources.opens_contents(ancestor) {
-                self.open(sources, ancestor, PaintChunkType::Contents, buffer);
+                self.open(painting, ancestor, PaintChunkType::Contents, buffer);
                 opened += 1;
             }
         }
@@ -272,15 +414,28 @@ impl PaintBufferPainter {
     /// Open a chunk of `kind` for `source`, inside the chunk open innermost.
     fn open(
         &mut self,
-        sources: Sources<'_>,
+        painting: Painting<'_>,
         source: FragmentRef,
         kind: PaintChunkType,
         buffer: &mut PaintBuffer,
     ) {
-        let offset = offset(sources, anchor(source), self.recorder.anchor());
-        let properties = sources.resolve(source, kind, offset);
+        let sources = painting.sources;
+        let (offset, moved) = painting.offset(anchor(source), self.recorder.anchor());
+        let (own, below) = painting.changed(source);
+        let clean = match kind {
+            PaintChunkType::Fragment => !own && !below,
+            PaintChunkType::Contents => !below,
+        };
+        let same = !own && !below && !moved;
 
-        self.recorder.open(source, kind, properties, buffer);
+        self.recorder.open(
+            source,
+            kind,
+            same,
+            clean,
+            || sources.resolve(source, kind, offset),
+            buffer,
+        );
     }
 
     /// The transform placing the box `key` in the chunk open innermost.
@@ -300,9 +455,15 @@ impl PaintBufferPainter {
                     return;
                 };
                 let transform = self.place(sources, key);
-                let mut canvas = self.recorder.canvas(buffer);
-                self.drawer
-                    .draw_box_fragment(sources, &mut canvas, key, box_fragment, transform);
+                if let Some(mut canvas) = self.recorder.canvas(buffer) {
+                    self.drawer.draw_box_fragment(
+                        sources,
+                        &mut canvas,
+                        key,
+                        box_fragment,
+                        transform,
+                    );
+                }
             }
             FragmentRef::Inline { owner, index } => {
                 let Some(item) = fragments
@@ -315,16 +476,17 @@ impl PaintBufferPainter {
                 match item.kind {
                     InlineItemKind::Run { line, run } => {
                         let transform = self.place(sources, owner);
-                        let mut canvas = self.recorder.canvas(buffer);
-                        self.drawer.draw_glyph_run(
-                            sources,
-                            &mut canvas,
-                            owner,
-                            item,
-                            (line as usize, run as usize),
-                            GlyphSide::Unselected,
-                            transform,
-                        );
+                        if let Some(mut canvas) = self.recorder.canvas(buffer) {
+                            self.drawer.draw_glyph_run(
+                                sources,
+                                &mut canvas,
+                                owner,
+                                item,
+                                (line as usize, run as usize),
+                                GlyphSide::Unselected,
+                                transform,
+                            );
+                        }
                     }
                     InlineItemKind::Box { .. } => {
                         // A piece of an inline element paints its inline
@@ -335,19 +497,84 @@ impl PaintBufferPainter {
                             return;
                         };
                         let transform = self.place(sources, part);
-                        let mut canvas = self.recorder.canvas(buffer);
-                        self.drawer.draw_box_fragment(
-                            sources,
-                            &mut canvas,
-                            part,
-                            part_fragment,
-                            transform,
-                        );
+                        if let Some(mut canvas) = self.recorder.canvas(buffer) {
+                            self.drawer.draw_box_fragment(
+                                sources,
+                                &mut canvas,
+                                part,
+                                part_fragment,
+                                transform,
+                            );
+                        }
                     }
                     InlineItemKind::Line { .. } => {}
                 }
             }
         }
+    }
+}
+
+/// What a paint reads from, with the changes since the last one.
+#[derive(Clone, Copy)]
+struct Painting<'a> {
+    sources: Sources<'a>,
+    dirty: &'a DirtyMap,
+}
+
+impl Painting<'_> {
+    /// Whether the item of `source` changed, and whether an item below it
+    /// did.
+    fn changed(&self, source: FragmentRef) -> (bool, bool) {
+        let Some(item) = source_item(self.sources, source) else {
+            return (true, true);
+        };
+        let entry = self.dirty.entry(item);
+
+        (
+            entry.flags.contains(DirtyFlags::PAINT),
+            entry.child_bits.contains(DirtyFlags::PAINT),
+        )
+    }
+
+    /// The location of the box `key` in the local coordinates of `anchor`,
+    /// as [`offset`], and whether a box placing it there changed: `key` or
+    /// one of its ancestors below `anchor`.
+    fn offset(&self, key: BoxFragmentKey, anchor: Option<BoxFragmentKey>) -> (Vec2, bool) {
+        let fragments = self.sources.fragments;
+        let mut offset = Vec2::ZERO;
+        let mut moved = false;
+        let mut next = Some(key);
+
+        while let Some(key) = next {
+            if Some(key) == anchor {
+                break;
+            }
+            offset += location(fragments, key);
+            moved |= fragments.get(key).is_none_or(|fragment| {
+                self.dirty
+                    .entry(fragment.source)
+                    .flags
+                    .contains(DirtyFlags::PAINT)
+            });
+            next = fragments.boxes.parent(key);
+        }
+
+        (offset, moved)
+    }
+}
+
+/// The item a fragment paints.
+fn source_item(sources: Sources<'_>, fragment: FragmentRef) -> Option<LayoutInputKey> {
+    match fragment {
+        FragmentRef::Box(key) => Some(sources.fragments.get(key)?.source),
+        FragmentRef::Inline { owner, index } => Some(
+            sources
+                .fragments
+                .inline_layout(owner)?
+                .items
+                .get(index as usize)?
+                .source,
+        ),
     }
 }
 

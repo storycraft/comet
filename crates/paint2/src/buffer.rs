@@ -23,7 +23,7 @@ use kurbo::{Affine, Rect, Vec2};
 use peniko::BlendMode;
 
 /// Draw commands of painted fragments, and the chunks splitting them.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct PaintBuffer {
     /// Draw commands of every chunk, back to back in paint order.
     pub ops: Scene,

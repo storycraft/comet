@@ -38,6 +38,7 @@ impl Fixture {
         let mut buffer = PaintBuffer::new();
         PaintBufferPainter::new().paint(
             self.sources(ui, scale_factor),
+            &self.dirty,
             self.root.unwrap(),
             &mut buffer,
         );
