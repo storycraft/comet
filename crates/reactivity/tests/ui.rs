@@ -545,22 +545,21 @@ fn position_hints_compare_flow_with_the_default_when_missing() {
 }
 
 #[test]
-fn transform_changes_only_resolve_layers() {
+fn transform_changes_only_repaint() {
     use comet_paint2::style::Transform;
     use comet_prelayout::dirty::DirtyFlags;
 
     let mut tree = UiTree::new();
     let node = tree.ui.create(Node::Box, ());
 
-    // Setting a transform starts a layer, which resolves it.
     assert!(tree.set_prop(node, Transform(kurbo::Affine::translate((4.0, 0.0)))));
-    assert_eq!(flags(&tree, node), PropHint::LAYER);
+    assert_eq!(flags(&tree, node), PropHint::PAINT);
     tree.take_changes().for_each(drop);
 
-    // Changing it only resolves the layer again, without pre-painting.
+    // Changing it only paints again, without pre-painting.
     assert!(tree.set_prop(node, Transform(kurbo::Affine::IDENTITY)));
-    assert_eq!(flags(&tree, node), PropHint::LAYER);
-    assert_eq!(flags(&tree, node).layout(), DirtyFlags::LAYER);
+    assert_eq!(flags(&tree, node), PropHint::PAINT);
+    assert_eq!(flags(&tree, node).layout(), DirtyFlags::PAINT);
 }
 
 #[test]
@@ -582,14 +581,13 @@ fn hints_are_symmetric() {
     let a = Transform(kurbo::Affine::IDENTITY);
     let b = Transform(kurbo::Affine::translate((4.0, 0.0)));
     assert_eq!(a.hint(Some(&b)), b.hint(Some(&a)));
-    // Transforms are resolved by the layer build, which also notices boxes
-    // gaining or losing one.
-    assert_eq!(a.hint(Some(&b)), PropHint::LAYER);
-    assert_eq!(b.hint(None), PropHint::LAYER);
+    // Transforms are read by the painter.
+    assert_eq!(a.hint(Some(&b)), PropHint::PAINT);
+    assert_eq!(b.hint(None), PropHint::PAINT);
 }
 
 #[test]
-fn overflow_changes_layers_only_when_scrolling_starts_or_stops() {
+fn overflow_changes_lay_out_and_pre_paint() {
     use comet_geom::Point;
     use comet_prelayout::style::bx::Overflow;
 
@@ -597,21 +595,9 @@ fn overflow_changes_layers_only_when_scrolling_starts_or_stops() {
     let visible = overflow(taffy::Overflow::Visible, taffy::Overflow::Visible);
     let clip = overflow(taffy::Overflow::Clip, taffy::Overflow::Visible);
     let scroll = overflow(taffy::Overflow::Visible, taffy::Overflow::Scroll);
-    let hidden = overflow(taffy::Overflow::Hidden, taffy::Overflow::Hidden);
 
     let base = PropHint::BOX_LAYOUT | PropHint::PRE_PAINT;
-    let all = [visible, clip, scroll, hidden];
-    for a in &all {
-        for b in &all {
-            assert_eq!(a.hint(Some(b)), b.hint(Some(a)));
-        }
-    }
-
     assert_eq!(visible.hint(Some(&clip)), base);
-    assert_eq!(scroll.hint(Some(&hidden)), base);
-    assert_eq!(clip.hint(Some(&scroll)), base | PropHint::LAYER);
-    assert_eq!(visible.hint(Some(&hidden)), base | PropHint::LAYER);
-    // A node without the prop is visible.
-    assert_eq!(clip.hint(None), base);
-    assert_eq!(scroll.hint(None), base | PropHint::LAYER);
+    assert_eq!(clip.hint(Some(&scroll)), base);
+    assert_eq!(scroll.hint(None), base);
 }

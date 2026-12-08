@@ -17,17 +17,17 @@ use crate::{
 use comet_geom::{Size, UnitResolveContext};
 
 /// Flags of a new item, for later steps to build its boxes, lay it out and
-/// find the layers it starts.
+/// paint it.
 const NEW: DirtyFlags = DirtyFlags::BOX_LAYOUT
     .union(DirtyFlags::CHILDREN)
-    .union(DirtyFlags::LAYER);
+    .union(DirtyFlags::PAINT);
 
 /// Flags of an item whose child list changed, for later steps to reconcile
-/// its boxes and the layers they start.
-const CHILDREN_CHANGED: DirtyFlags = DirtyFlags::CHILDREN.union(DirtyFlags::LAYER);
+/// its boxes and paint them.
+const CHILDREN_CHANGED: DirtyFlags = DirtyFlags::CHILDREN.union(DirtyFlags::PAINT);
 
 /// Flags of an item whose display resolved differently, for later steps to
-/// reconcile its boxes, lay them out and find the layers they start.
+/// reconcile its boxes, lay them out and paint them.
 const DISPLAY_CHANGED: DirtyFlags = CHILDREN_CHANGED.union(DirtyFlags::BOX_LAYOUT);
 
 /// Builds a [`LayoutInputTree`] that mirrors the source UI 1:1.
@@ -79,7 +79,7 @@ impl LayoutInputTreeBuilder {
             item.child_layout = child_layout;
 
             // Only a display resolving differently changes its boxes: later
-            // steps reconcile them, lay them out and find the layers they
+            // steps reconcile them, lay them out and paint
             // start again.
             if kind_changed || child_layout_changed {
                 dirty.mark(tree, key, DISPLAY_CHANGED);
@@ -254,7 +254,7 @@ impl LayoutInputTreeBuilder {
     /// Build the whole subtree of `node` as a detached tree, its root
     /// inheriting `parent_style`. Every descendant is marked
     /// [`DirtyFlags::BOX_LAYOUT`], [`DirtyFlags::CHILDREN`] and
-    /// [`DirtyFlags::LAYER`]; the root is left for the caller to
+    /// [`DirtyFlags::PAINT`]; the root is left for the caller to
     /// mark once attached, so the mark reaches its ancestors. Returns its
     /// root, or `None` if `node` is not in the UI or is a [`Node::Marker`],
     /// which generates no item.

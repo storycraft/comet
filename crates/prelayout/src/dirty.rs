@@ -11,13 +11,11 @@ bitflags! {
     /// once every step consumed them.
     #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
     pub struct DirtyFlags: u8 {
-        const LAYER = 1 << 0;
-
         /// The child list of the source node changed: children were
         /// inserted, removed or moved, or the item is new. The input builder
         /// reconciles the item's children with the source children, marking
-        /// it [`Self::LAYER`] when any changed, as the layers its boxes start
-        /// may have too. Later steps reconcile its boxes.
+        /// it [`Self::PAINT`] when any changed. Later steps reconcile its
+        /// boxes.
         const CHILDREN = 1 << 1;
 
         const PRE_PAINT = 1 << 2;
@@ -32,10 +30,10 @@ bitflags! {
 
         /// What the item's fragments paint changed: they were added, moved
         /// or resized, their resolved paint data changed, or a paint style
-        /// read when painting changed. Renderers keeping what was painted,
-        /// such as the paint layers holding the fragments, paint them again.
-        /// Marked by the fragment builder and the pre-paint builder, and on
-        /// paint style changes.
+        /// read when painting changed, such as a transform, scroll offset,
+        /// z index, opacity or filter. Renderers keeping what was painted
+        /// paint them again. Marked by the input builder, the fragment
+        /// builder and the pre-paint builder, and on paint style changes.
         const PAINT = 1 << 5;
 
         /// The inline content holding the item, or established by its box,
@@ -53,7 +51,7 @@ bitflags! {
         /// The display of the source node changed. The input builder
         /// classifies the item again, and when its kind or child layout
         /// changed, marks it [`Self::CHILDREN`], [`Self::BOX_LAYOUT`] and
-        /// [`Self::LAYER`].
+        /// [`Self::PAINT`].
         const DISPLAY = 1 << 7;
     }
 }

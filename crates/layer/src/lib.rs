@@ -118,7 +118,7 @@ pub struct PaintLayerItem {
     /// [scroll range](comet_layout::fragment::tree::FragmentTree::scroll_range),
     /// which follows its overflow. The fragment builder marks the items
     /// whose fragments changed with
-    /// [`DirtyFlags::LAYER`](comet_prelayout::dirty::DirtyFlags::LAYER),
+    /// [`DirtyFlags::PAINT`](comet_prelayout::dirty::DirtyFlags::PAINT),
     /// so the offset is resolved again.
     pub scroll: Option<Vec2>,
 
@@ -133,10 +133,6 @@ pub struct PaintLayerItem {
     /// change, until the layer is built again: never less than needed, but
     /// maybe more.
     pub ink_margin: f64,
-
-    /// The last build or update that reached the layer, to find the layers
-    /// it left behind.
-    pub(crate) pass: u32,
 }
 
 impl PaintLayerItem {

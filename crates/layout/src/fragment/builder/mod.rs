@@ -42,10 +42,8 @@ use comet_prelayout::{
 };
 
 /// Flags of an item whose fragments were added, moved or changed, so
-/// pre-paint and layering visit it again, and it is painted again.
-pub(crate) const PAINT_CHANGED: DirtyFlags = DirtyFlags::PRE_PAINT
-    .union(DirtyFlags::LAYER)
-    .union(DirtyFlags::PAINT);
+/// pre-paint visits it again, and it is painted again.
+pub(crate) const PAINT_CHANGED: DirtyFlags = DirtyFlags::PRE_PAINT.union(DirtyFlags::PAINT);
 
 /// Builds and updates [`FragmentTree`]s. Keep it to reuse its buffers.
 /// Fonts come from a [`parley::FontContext`] its owner passes to each build.

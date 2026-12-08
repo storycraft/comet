@@ -18,9 +18,9 @@ const VIEWPORT: Size<f64> = Size::new(800.0, 600.0);
 /// Flags of a new item, or one whose display changed.
 const FULL: DirtyFlags = DirtyFlags::BOX_LAYOUT
     .union(DirtyFlags::CHILDREN)
-    .union(DirtyFlags::LAYER);
+    .union(DirtyFlags::PAINT);
 /// Flags of an item whose child list changed.
-const CHANGED: DirtyFlags = CHILDREN.union(DirtyFlags::LAYER);
+const CHANGED: DirtyFlags = CHILDREN.union(DirtyFlags::PAINT);
 const DISPLAY: DirtyFlags = DirtyFlags::DISPLAY;
 const TEXT: DirtyFlags = DirtyFlags::TEXT_STYLE;
 /// Flags of an item whose text style resolved differently.

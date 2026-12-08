@@ -598,7 +598,7 @@ fn paint_changes_update_transforms() {
 
     // The text and its runs are placed in the card, so only the card moves.
     h.ui.set_props(card, (Transform(Affine::translate((20.0, 0.0))),));
-    h.mark(card, DirtyFlags::LAYER);
+    h.mark(card, DirtyFlags::PAINT);
     let update = h.build(root);
 
     assert_eq!(Harness::ids(&update), [node_id(h.key(card))]);
@@ -751,7 +751,7 @@ fn scrolling_updates_the_nodes_in_the_scrolled_space() {
     h.build(root);
 
     h.ui.set_props(scroller, (ScrollTop(20.0),));
-    h.mark(scroller, DirtyFlags::LAYER);
+    h.mark(scroller, DirtyFlags::PAINT);
     let update = h.build(root);
 
     // The container, its rows, and the text in its flow with its runs, which

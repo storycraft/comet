@@ -22,13 +22,12 @@ use crate::{
 };
 
 /// Layout flags of an item whose node is resolved again:
-/// - [`DirtyFlags::LAYER`]: a paint property of the item changed, such
-///   as its transform or scroll offset, resolved into its layer.
-///   The input builder also marks it when the item's display or children
-///   changed.
+/// - [`DirtyFlags::PAINT`]: a paint property of the item changed, such
+///   as its transform or scroll offset. The input builder also marks it
+///   when the item's display or children changed.
 /// - [`DirtyFlags::PRE_PAINT`]: its fragments were laid out, moved or
 ///   resized, so its bounds or text runs may have changed.
-const RESOLVE: DirtyFlags = DirtyFlags::LAYER.union(DirtyFlags::PRE_PAINT);
+const RESOLVE: DirtyFlags = DirtyFlags::PAINT.union(DirtyFlags::PRE_PAINT);
 
 /// Builds and updates an [`AxTree`] for a layout. Keep it to reuse its
 /// buffers across builds.

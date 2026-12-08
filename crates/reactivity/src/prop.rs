@@ -13,15 +13,13 @@ bitflags! {
     /// What a change of a node invalidates, from the steps that read it.
     ///
     /// Layout flags include [`Self::PAINT`]: whatever is laid out or
-    /// pre-painted again paints differently. [`Self::LAYER`] does not: a
-    /// layer moved, transformed or blended again composites the same
-    /// contents. Neither includes [`Self::A11Y`]: the accessibility build
+    /// pre-painted again paints differently. None includes [`Self::A11Y`]: the accessibility build
     /// follows the layout's own flags, so it is only for changes the layout
     /// does not see. [`Self::FRAME`] invalidates nothing.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
     pub struct PropHint: u16 {
-        /// What its fragments paint changed, such as its background: they
-        /// are painted again, with the layers they paint in.
+        /// What its fragments paint changed, such as its background or
+        /// transform: they are painted again.
         const PAINT = 1 << 0;
         /// Its fragments are pre-painted again.
         const PRE_PAINT = 1 << 1 | Self::PAINT.bits();
@@ -34,9 +32,6 @@ bitflags! {
         const TEXT_STYLE = 1 << 4 | Self::PAINT.bits();
         /// Its accessibility nodes are resolved again.
         const A11Y = 1 << 5;
-        /// The layers its fragments start are checked and resolved again,
-        /// and composited again.
-        const LAYER = 1 << 6;
         /// The node asks for the next frame without changing, such as while
         /// it animates: nothing is laid out, painted or composited again
         /// for it.
@@ -54,7 +49,7 @@ impl PropHint {
     /// Whether the change asks for the next frame: it paints or composites
     /// differently, or asks for it on its own.
     pub const fn redraws(self) -> bool {
-        self.intersects(Self::PAINT.union(Self::LAYER).union(Self::FRAME))
+        self.intersects(Self::PAINT.union(Self::FRAME))
     }
 
     /// The flags to mark on the node's layout item. Empty when the layout
@@ -66,9 +61,6 @@ impl PropHint {
         }
         if self.contains(Self::PRE_PAINT) {
             flags = flags.union(DirtyFlags::PRE_PAINT);
-        }
-        if self.contains(Self::LAYER) {
-            flags = flags.union(DirtyFlags::LAYER);
         }
         if self.contains(Self::BOX_LAYOUT) {
             flags = flags.union(DirtyFlags::BOX_LAYOUT);
@@ -124,7 +116,6 @@ const SHAPE: PropHint = PropHint::SHAPE;
 const BOX: PropHint = PropHint::BOX_LAYOUT;
 const PRE_PAINT: PropHint = PropHint::PRE_PAINT;
 const REPAINT: PropHint = PropHint::PAINT;
-const LAYER: PropHint = PropHint::LAYER;
 
 macro_rules! reactive_props {
     ($flags:expr => $($ty:ty),* $(,)?) => {
@@ -199,24 +190,8 @@ reactive_props!(BOX =>
     flex::AlignSelf,
 );
 
-// Affects both the layout and the clip resolved by the pre-paint step. A
-// scroll container starts a layer, so only becoming or no longer being one
-// changes layers.
-impl ReactiveProp for bx::Overflow {
-    fn hint(&self, other: Option<&Self>) -> PropHint {
-        // A node without the prop has the default overflow.
-        let other = other.copied().unwrap_or_default();
-        let scrolls = |bx::Overflow(overflow): Self| {
-            overflow.x.is_scroll_container() || overflow.y.is_scroll_container()
-        };
-
-        if scrolls(*self) == scrolls(other) {
-            BOX.union(PRE_PAINT)
-        } else {
-            BOX.union(PRE_PAINT).union(LAYER)
-        }
-    }
-}
+// Affects both the layout and the clip resolved by the pre-paint step.
+reactive_props!(BOX.union(PRE_PAINT) => bx::Overflow);
 
 // Resolved by the pre-paint step. Text colors and outlines are inherited, so
 // children whose resolved values change are resolved again too.
@@ -255,16 +230,15 @@ impl ReactiveProp for ContainerLayout {
             // Another algorithm lays out the same child boxes.
             Some(_) => BOX,
             // A container without an algorithm is an empty leaf: its child
-            // boxes are built again, with the layers they start.
-            None => PropHint::CHILDREN.union(BOX).union(LAYER),
+            // boxes are built again.
+            None => PropHint::CHILDREN.union(BOX),
         }
     }
 }
 
-// Resolved by the paint step into the boxes painting apart and their
-// stacking: transforms, scroll offsets, z indices, opacity, filters and
-// blending.
-reactive_props!(LAYER =>
+// Read by the painter into the boxes painting apart and their stacking:
+// transforms, scroll offsets, z indices, opacity, filters and blending.
+reactive_props!(REPAINT =>
     paint2::Layer,
     paint2::Transform,
     paint2::TransformOrigin,

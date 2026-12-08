@@ -123,7 +123,7 @@ impl Fixture {
         self.dirty.mark_node(
             &self.inputs,
             node,
-            DirtyFlags::PRE_PAINT | DirtyFlags::LAYER,
+            DirtyFlags::PRE_PAINT | DirtyFlags::PAINT,
         );
         PrepaintTreeBuilder::new()
             .prepare(&mut self.prepaint)
