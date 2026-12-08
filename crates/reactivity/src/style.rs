@@ -128,7 +128,7 @@ pub trait Styled: Sized {
         transform: paint2::Transform => kurbo::Affine;
         transform_origin: paint2::TransformOrigin => Point<StyleUnit>;
         layer: paint2::Layer => bool;
-        z_index: paint::ZIndex2 => AutoValue<i32>;
+        z_index: paint2::ZIndex => AutoValue<i32>;
         opacity: paint2::Opacity => f64;
         filter: paint2::Filter => Vec<anyrender::filters::FilterEffect>;
         backdrop_filter: paint2::BackdropFilter => Vec<anyrender::filters::FilterEffect>;

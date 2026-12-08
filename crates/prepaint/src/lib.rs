@@ -134,11 +134,6 @@ pub struct LayoutInputData {
     /// one: the decorations then follow the item's own
     /// [color](Self::color), see [`Self::text_decoration_paint`].
     pub text_decoration_color: Option<Color>,
-
-    /// Stacking order of the item's box among its siblings: its
-    /// [`ZIndex2`](crate::style::ZIndex2), or `None` when auto. Not
-    /// inherited.
-    pub z_index: Option<i32>,
 }
 
 /// The [selection color](LayoutInputData::selection_color) of the root: a

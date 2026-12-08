@@ -396,7 +396,7 @@ impl PaintBufferPainter {
 
         // The walker is taken out so the steps can borrow the painter.
         let mut walker = std::mem::take(&mut self.walker);
-        for step in walker.walk(sources.fragments, sources.prepaint, root) {
+        for step in walker.walk(sources.ui, sources.inputs, sources.fragments, root) {
             match step {
                 PaintStep::Enter(fragment) => self.enter(painting, fragment, buffer),
                 PaintStep::Leave(fragment) => self.leave(painting, fragment, buffer),

@@ -261,26 +261,21 @@ impl ReactiveProp for ContainerLayout {
     }
 }
 
-// Resolved by the paint step into the boxes painting apart: transforms,
-// scroll offsets, opacity, filters and blending.
+// Resolved by the paint step into the boxes painting apart and their
+// stacking: transforms, scroll offsets, z indices, opacity, filters and
+// blending.
 reactive_props!(LAYER =>
     paint2::Layer,
     paint2::Transform,
     paint2::TransformOrigin,
     paint2::ScrollLeft,
     paint2::ScrollTop,
+    paint2::ZIndex,
     paint2::Opacity,
     paint2::Filter,
     paint2::BackdropFilter,
     paint2::MixBlend,
 );
-
-// Resolved by the pre-paint step, and decides stacking.
-impl ReactiveProp for paint::ZIndex2 {
-    fn hint(&self, _: Option<&Self>) -> PropHint {
-        PRE_PAINT.union(LAYER)
-    }
-}
 
 // Read by the painter every frame.
 reactive_props!(REPAINT =>

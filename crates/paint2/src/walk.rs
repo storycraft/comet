@@ -6,7 +6,7 @@
 //! stepped into: they decorate the piece of the inline element holding them,
 //! see [`part_of_piece`](comet_prepaint::fragment::part_of_piece).
 //!
-//! Fragments setting a [z index](comet_prepaint::LayoutInputData::z_index)
+//! Fragments whose item sets a [`ZIndex`] other than auto
 //! start a stacking context, like positioned boxes with a z index in CSS:
 //! principal boxes, and pieces of inline elements. The starting box always
 //! starts one, whatever its z index. A stacking context paints:
@@ -23,13 +23,15 @@
 //! parent: it steps out of its parent before it steps in, so the painter
 //! applies what its ancestors apply, such as clips, on its own.
 
+use comet_geom::AutoValue;
 use comet_layout::fragment::{
     BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree,
 };
-use comet_prepaint::{
-    fragment::{BoxRole, for_each_paint_child},
-    tree::PrepaintTree,
-};
+use comet_prelayout::input::tree::LayoutInputTree;
+use comet_prepaint::fragment::{BoxRole, for_each_paint_child, paint_props};
+use comet_tree::ui::Ui;
+
+use crate::style::ZIndex;
 
 /// A step of a [`PaintWalk`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -71,7 +73,7 @@ enum Task {
 ///
 /// ```ignore
 /// let mut walker = PaintWalker::new();
-/// let mut walk = walker.walk(&fragments, &prepaint, root);
+/// let mut walk = walker.walk(&ui, &inputs, &fragments, root);
 /// while let Some(step) = walk.next() {
 ///     match step {
 ///         PaintStep::Enter(fragment) if !visible(fragment) => walk.skip_children(),
@@ -94,12 +96,14 @@ impl PaintWalker {
         Self::default()
     }
 
-    /// Walk the fragments of `fragments` from the box `start`, reading their
-    /// z index from `prepaint`. The walk is empty if `start` is missing.
+    /// Walk the fragments of `fragments` from the box `start`, reading the
+    /// [`ZIndex`] of their nodes from `ui`. `inputs` is the input tree
+    /// `fragments` were built from. The walk is empty if `start` is missing.
     pub fn walk<'a>(
         &'a mut self,
+        ui: &'a Ui,
+        inputs: &'a LayoutInputTree,
         fragments: &'a FragmentTree,
-        prepaint: &'a PrepaintTree,
         start: BoxFragmentKey,
     ) -> PaintWalk<'a> {
         self.tasks.clear();
@@ -109,8 +113,9 @@ impl PaintWalker {
 
         PaintWalk {
             walker: self,
+            ui,
+            inputs,
             fragments,
-            prepaint,
             entered: false,
         }
     }
@@ -119,8 +124,9 @@ impl PaintWalker {
 /// One walk of a [`PaintWalker`], iterating its [`PaintStep`]s.
 pub struct PaintWalk<'a> {
     walker: &'a mut PaintWalker,
+    ui: &'a Ui,
+    inputs: &'a LayoutInputTree,
     fragments: &'a FragmentTree,
-    prepaint: &'a PrepaintTree,
     /// Whether the last step stepped into a fragment, for
     /// [`Self::skip_children`].
     entered: bool,
@@ -149,8 +155,7 @@ impl PaintWalk<'_> {
     /// root: its negative stacking contexts, its paint children, its other
     /// stacking contexts, then the step out of it.
     fn push_context(&mut self, root: FragmentRef) {
-        let fragments = self.fragments;
-        let prepaint = self.prepaint;
+        let (ui, inputs, fragments) = (self.ui, self.inputs, self.fragments);
         let walker = &mut *self.walker;
 
         // Find its stacking contexts in paint order, not descending into
@@ -159,7 +164,7 @@ impl PaintWalk<'_> {
         walker.search.clear();
         push_reversed(fragments, root, &mut walker.search);
         while let Some(fragment) = walker.search.pop() {
-            match z_index(fragments, prepaint, fragment) {
+            match z_index(ui, inputs, fragments, fragment) {
                 Some(z_index) => walker.contexts.push((z_index, fragment)),
                 None => push_reversed(fragments, fragment, &mut walker.search),
             }
@@ -214,7 +219,7 @@ impl Iterator for PaintWalk<'_> {
                 }
                 Task::Flow(fragment) => {
                     // Painted by the stacking context holding it.
-                    if z_index(self.fragments, self.prepaint, fragment).is_some() {
+                    if z_index(self.ui, self.inputs, self.fragments, fragment).is_some() {
                         continue;
                     }
 
@@ -232,10 +237,11 @@ impl Iterator for PaintWalk<'_> {
 }
 
 /// The z index of `fragment`, if it starts a stacking context: a principal
-/// box or a piece of an inline element whose item sets one.
+/// box or a piece of an inline element whose node sets one.
 fn z_index(
+    ui: &Ui,
+    inputs: &LayoutInputTree,
     fragments: &FragmentTree,
-    prepaint: &PrepaintTree,
     fragment: FragmentRef,
 ) -> Option<i32> {
     let source = match fragment {
@@ -257,7 +263,13 @@ fn z_index(
         }
     };
 
-    prepaint.get(source)?.z_index
+    match paint_props(ui, inputs, source)?
+        .get_or_default::<ZIndex>()
+        .0
+    {
+        AutoValue::Value(z_index) => Some(z_index),
+        AutoValue::Auto => None,
+    }
 }
 
 /// Push the paint children of `fragment` onto `stack` in reverse, so they

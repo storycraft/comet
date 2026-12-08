@@ -9,7 +9,7 @@ use comet_layout::fragment::FragmentRef;
 use comet_paint2::{
     buffer::{PaintBuffer, PaintChunkType},
     painter::PaintBufferPainter,
-    style::{Opacity, ScrollLeft, ScrollTop, Transform},
+    style::{Opacity, ScrollLeft, ScrollTop, Transform, ZIndex},
 };
 use comet_prelayout::style::bx;
 use comet_prepaint::{
@@ -17,7 +17,7 @@ use comet_prepaint::{
     selection::caret::CARET_WIDTH,
     style::{
         self, Background, BorderRadius, CaretColor, CaretVisibility, OutlineFill, OutlineOffset,
-        OutlineWidth, Paint, SelectionColor, SelectionFill, ZIndex2,
+        OutlineWidth, Paint, SelectionColor, SelectionFill,
     },
 };
 use comet_tree::{
@@ -606,7 +606,7 @@ fn nested_chunks_scroll_with_their_container_and_cut_its_chunk() {
 fn stacking_contexts_reopen_the_clips_they_escape() {
     let (mut ui, root, scroller, rows) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), ());
     // Painted after the container, in the root's stacking context.
-    ui.set_props(rows[0], (ZIndex2(AutoValue::Value(1)),));
+    ui.set_props(rows[0], (ZIndex(AutoValue::Value(1)),));
     let after = ui.create(
         Node::Box,
         (fixed(10.0, 10.0), Background(Paint::Solid(BLUE))),

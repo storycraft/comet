@@ -4,13 +4,14 @@ use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
+use comet_paint2::style::ZIndex;
 use comet_paint2::walk::{PaintStep, PaintWalker};
 use comet_prelayout::{
     dirty::DirtyMap,
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx,
 };
-use comet_prepaint::{builder::PrepaintTreeBuilder, style::ZIndex2, tree::PrepaintTree};
+use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
 use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,
@@ -90,8 +91,8 @@ impl Fixture {
     }
 
     /// The steps of a walk from `start`, as entered or left nodes.
-    fn steps(&mut self, start: BoxFragmentKey) -> Vec<Step> {
-        let walk = self.walker.walk(&self.fragments, &self.prepaint, start);
+    fn steps(&mut self, ui: &Ui, start: BoxFragmentKey) -> Vec<Step> {
+        let walk = self.walker.walk(ui, &self.inputs, &self.fragments, start);
         let steps: Vec<_> = walk.collect();
 
         steps.into_iter().map(|step| self.step(step)).collect()
@@ -118,8 +119,8 @@ fn fixed(width: f64, height: f64) -> bx::Size {
     bx::Size(Size::new(px(width), px(height)))
 }
 
-fn z(value: i32) -> ZIndex2 {
-    ZIndex2(AutoValue::Value(value))
+fn z(value: i32) -> ZIndex {
+    ZIndex(AutoValue::Value(value))
 }
 
 fn block(ui: &mut Ui, parent: NodeKey, z_index: Option<i32>) -> NodeKey {
@@ -149,7 +150,7 @@ fn walks_in_tree_order_without_z_index() {
     let start = f.build(&ui, root);
 
     assert_eq!(
-        f.steps(start),
+        f.steps(&ui, start),
         [
             vec![Enter(root), Enter(a)],
             leaf(a1).to_vec(),
@@ -177,7 +178,7 @@ fn stacking_contexts_paint_around_the_flow_by_z_index() {
 
     // Negative contexts, the flow, then the others, stable at equal z.
     assert_eq!(
-        f.steps(start),
+        f.steps(&ui, start),
         [
             vec![Enter(root)],
             leaf(c).to_vec(),
@@ -206,7 +207,7 @@ fn nested_stacking_contexts_stay_in_their_context() {
 
     // `inner` paints below the flow of `a`, not below the root's.
     assert_eq!(
-        f.steps(start),
+        f.steps(&ui, start),
         [
             vec![Enter(root)],
             leaf(b).to_vec(),
@@ -235,7 +236,7 @@ fn starting_box_is_a_stacking_context_whatever_its_z_index() {
     let start = f.box_of(a);
 
     assert_eq!(
-        f.steps(start),
+        f.steps(&ui, start),
         [
             vec![Enter(a)],
             leaf(plain).to_vec(),
@@ -244,11 +245,11 @@ fn starting_box_is_a_stacking_context_whatever_its_z_index() {
         ]
         .concat()
     );
-    assert!(!f.steps(start).contains(&Enter(sibling)));
+    assert!(!f.steps(&ui, start).contains(&Enter(sibling)));
 
     // A start setting a z index walks the same.
     let start = f.box_of(raised);
-    assert_eq!(f.steps(start), leaf(raised));
+    assert_eq!(f.steps(&ui, start), leaf(raised));
 }
 
 #[test]
@@ -267,7 +268,7 @@ fn skipping_children_keeps_the_stacking_contexts_they_hold() {
     let start = f.build(&ui, root);
     let skipped = [FragmentRef::Box(f.box_of(a)), FragmentRef::Box(f.box_of(b))];
     let mut steps = vec![];
-    let mut walk = f.walker.walk(&f.fragments, &f.prepaint, start);
+    let mut walk = f.walker.walk(&ui, &f.inputs, &f.fragments, start);
     while let Some(step) = walk.next() {
         steps.push(step);
         if let PaintStep::Enter(fragment) = step
@@ -306,7 +307,7 @@ fn walker_is_reused_across_walks() {
 
     // A walk dropped halfway leaves nothing behind.
     f.walker
-        .walk(&f.fragments, &f.prepaint, start)
+        .walk(&ui, &f.inputs, &f.fragments, start)
         .next()
         .unwrap();
     let expected = [
@@ -316,8 +317,8 @@ fn walker_is_reused_across_walks() {
         vec![Leave(root)],
     ]
     .concat();
-    assert_eq!(f.steps(start), expected);
-    assert_eq!(f.steps(start), expected);
+    assert_eq!(f.steps(&ui, start), expected);
+    assert_eq!(f.steps(&ui, start), expected);
 }
 
 #[test]
@@ -333,7 +334,7 @@ fn pieces_of_inline_elements_start_stacking_contexts() {
 
     let mut f = Fixture::default();
     let start = f.build(&ui, root);
-    let steps = f.steps(start);
+    let steps = f.steps(&ui, start);
 
     let first = |step: Step| steps.iter().position(|&other| other == step).unwrap();
     // The piece and its text paint below the text before it.
@@ -354,7 +355,7 @@ fn skipping_after_stepping_out_does_nothing() {
     let mut f = Fixture::default();
     let start = f.build(&ui, root);
     let mut steps = vec![];
-    let mut walk = f.walker.walk(&f.fragments, &f.prepaint, start);
+    let mut walk = f.walker.walk(&ui, &f.inputs, &f.fragments, start);
     while let Some(step) = walk.next() {
         steps.push(step);
         if let PaintStep::Leave(_) = step {

@@ -1,8 +1,8 @@
 //! Styles of boxes painting apart from their surroundings: transforms,
-//! scrolling, opacity, filters and blending.
+//! scrolling, stacking, opacity, filters and blending.
 
 use anyrender::filters::FilterEffect;
-use comet_geom::{Point, StyleUnit};
+use comet_geom::{AutoValue, Point, StyleUnit};
 use comet_tree::style::define_style_props;
 use kurbo::Affine;
 use peniko::BlendMode;
@@ -33,6 +33,14 @@ define_style_props!(
     /// other styles of this module. Defaults to false.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub Layer: bool = false;
+
+    /// Stacking order of a box among its siblings: higher values paint
+    /// above lower ones, and negative values paint below the parent's own
+    /// content. Auto stacks in tree order. Not inherited. A principal box or
+    /// a piece of an inline element setting one starts a stacking context,
+    /// see [`walk`](crate::walk).
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub ZIndex: AutoValue<i32> = AutoValue::Auto;
 
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub Opacity: f64 = 1.0;

@@ -1882,29 +1882,3 @@ fn caret_follows_affinity_at_a_soft_line_break() {
     assert!(upstream.rect.y0 < downstream.rect.y0);
     assert!(upstream.rect.x0 > downstream.rect.x0);
 }
-
-#[test]
-fn z_index_resolves_without_inheriting() {
-    let mut ui = Ui::new();
-    let root = ui.create(Node::Box, (style::ZIndex2(AutoValue::Value(-2)),));
-    let child = ui.create(Node::Box, (fixed(10.0, 10.0),));
-    ui.append(root, child);
-
-    let mut f = Fixture::default();
-    let fragment_root = f.build(&ui, root);
-
-    assert_eq!(f.data(root).z_index, Some(-2));
-    // Auto, not the parent's.
-    assert_eq!(f.data(child).z_index, None);
-
-    ui.set_props(child, (style::ZIndex2(AutoValue::Value(3)),));
-    f.mark(child);
-    f.resolve(&ui, fragment_root).unwrap();
-    f.clear_flags();
-    assert_eq!(f.data(child).z_index, Some(3));
-
-    ui.remove_prop::<style::ZIndex2>(child);
-    f.mark(child);
-    f.resolve(&ui, fragment_root).unwrap();
-    assert_eq!(f.data(child).z_index, None);
-}

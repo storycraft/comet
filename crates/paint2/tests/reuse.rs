@@ -6,13 +6,14 @@ mod common;
 use comet_damage::region::DamageRegion;
 use comet_geom::AutoValue;
 use comet_layout::fragment::FragmentRef;
+use comet_paint2::style::ZIndex;
 use comet_paint2::{
     buffer::PaintBuffer,
     painter::{PaintBufferPainter, PaintStats},
     style::{BackdropFilter, Opacity, ScrollLeft, ScrollTop, Transform},
 };
 use comet_prelayout::dirty::DirtyFlags;
-use comet_prepaint::style::{Background, Paint, ZIndex2};
+use comet_prepaint::style::{Background, Paint};
 use comet_tree::{
     node::{Node, NodeKey},
     ui::Ui,
@@ -396,14 +397,14 @@ fn reordered_chunks_damage_where_they_paint() {
     );
 
     let mut t = Incremental::new(&ui, root);
-    ui.set_props(first, (ZIndex2(AutoValue::Value(1)),));
-    t.f.mark(first, DirtyFlags::PRE_PAINT);
+    ui.set_props(first, (ZIndex(AutoValue::Value(1)),));
+    // As reactivity marks a z index change.
+    t.f.mark(first, DirtyFlags::LAYER);
     t.repaint(&ui, root);
 
-    // The first box now paints after the second, which is kept with the
-    // root. The first records again, as its item changed, to the same
-    // commands.
-    assert_eq!(t.painter.stats().reused, 2);
+    // The first box now paints after the second. Every chunk draws as
+    // before, so all of them are kept, the first one moved.
+    assert_eq!(t.painter.stats().reused, 3);
     assert_eq!(t.damage.rects(), [Rect::new(0.0, 0.0, 20.0, 10.0)]);
 }
 

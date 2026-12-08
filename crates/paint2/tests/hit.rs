@@ -6,6 +6,7 @@ use comet_damage::region::DamageRegion;
 use comet_geom::AutoValue;
 use comet_geom::{Point as LayoutPoint, Rect as LayoutRect, StyleUnit};
 use comet_layout::fragment::FragmentRef;
+use comet_paint2::style::ZIndex;
 use comet_paint2::{
     buffer::{PaintBuffer, PaintChunkType},
     hit::{HitTestResult, PaintHitTester, chunk_points},
@@ -13,7 +14,7 @@ use comet_paint2::{
     style::{Opacity, ScrollTop, Transform},
 };
 use comet_prelayout::style::bx;
-use comet_prepaint::style::{BorderRadius, ZIndex2};
+use comet_prepaint::style::BorderRadius;
 use comet_tree::{
     node::{Node, NodeKey},
     ui::Ui,
@@ -293,12 +294,12 @@ fn chunks_drawn_later_hit_first() {
     let raised = boxed(
         &mut ui,
         root,
-        (fixed(20.0, 20.0), ZIndex2(AutoValue::Value(1))),
+        (fixed(20.0, 20.0), ZIndex(AutoValue::Value(1))),
     );
     let lowered = boxed(
         &mut ui,
         root,
-        (fixed(20.0, 20.0), ZIndex2(AutoValue::Value(-1))),
+        (fixed(20.0, 20.0), ZIndex(AutoValue::Value(-1))),
     );
     let _ = lowered;
 
@@ -330,7 +331,7 @@ fn escaped_stacking_contexts_hit_inside_the_clips_they_escape() {
     let rows: Vec<_> = (0..3)
         .map(|_| boxed(&mut ui, scroller, (fixed(40.0, 20.0),)))
         .collect();
-    ui.set_props(rows[0], (ZIndex2(AutoValue::Value(1)),));
+    ui.set_props(rows[0], (ZIndex(AutoValue::Value(1)),));
 
     let mut f = Fixture::default();
     f.build(&ui, root);
