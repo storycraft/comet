@@ -69,11 +69,15 @@ impl Sources<'_> {
     /// Whether `fragment` opens a [`Fragment`](PaintChunkType::Fragment)
     /// chunk: a principal box, or a piece of an inline element, setting one
     /// of the chunk's styles.
+    ///
+    /// Other boxes, such as anonymous run boxes, take the styles of the item
+    /// they belong to, whose principal box already applies them: they never
+    /// open one, and draw in the chunk of that box.
     pub fn opens_fragment(&self, fragment: FragmentRef) -> bool {
-        let principal = match fragment {
+        let transformable = match fragment {
             FragmentRef::Box(key) => match self.fragments.get(key) {
-                Some(fragment) => BoxRole::of(fragment).is_principal(),
-                None => return false,
+                Some(fragment) if BoxRole::of(fragment).is_principal() => true,
+                _ => return false,
             },
             // Only pieces of inline elements, which are not transformed.
             FragmentRef::Inline { .. } if part_of_piece(self.fragments, fragment).is_some() => {
@@ -85,7 +89,7 @@ impl Sources<'_> {
             return false;
         };
 
-        principal && props.get::<Transform>().is_some()
+        transformable && props.get::<Transform>().is_some()
             || props.get_or_default::<Layer>().0
             || props.get::<Opacity>().is_some()
             || props.get::<Filter>().is_some()

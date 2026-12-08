@@ -559,3 +559,28 @@ fn removing_children_of_scroll_containers_records_their_contents() {
     // what it painted before and after.
     assert_eq!(t.damage.rects(), [DamageRect::new(0, 0, 40, 20)]);
 }
+
+#[test]
+fn selecting_text_split_by_blocks_repaints_its_group() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    // The block splits the card's text into an anonymous run box, drawing
+    // in the card's chunk.
+    let card = ui.create(Node::Box, (fixed(110.0, 60.0), Opacity(0.5)));
+    ui.append(root, card);
+    let label = text(&mut ui, card, "hello world");
+    let block = ui.create(
+        Node::Box,
+        (fixed(28.0, 20.0), Background(Paint::Solid(RED))),
+    );
+    ui.append(card, block);
+
+    let mut t = Incremental::new(&ui, root);
+    // Selections mark the item of the box owning the text, as the shell
+    // does.
+    t.f.select(&ui, Some(selection((label, 0), (label, 5))));
+    t.f.mark(card, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    assert!(!t.damage.is_empty(), "the selection damages the card");
+}

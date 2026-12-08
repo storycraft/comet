@@ -727,6 +727,37 @@ fn backdrop_filters_draw_what_they_read_past_the_viewport() {
 }
 
 #[test]
+fn run_boxes_draw_in_the_chunk_of_their_group() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let card = ui.create(Node::Box, (fixed(110.0, 60.0), Opacity(0.5)));
+    ui.append(root, card);
+    text(&mut ui, card, "hello world");
+    // Splits the text into an anonymous run box, which takes the card's
+    // opacity without applying it again.
+    let block = ui.create(
+        Node::Box,
+        (fixed(28.0, 20.0), Background(Paint::Solid(RED))),
+    );
+    ui.append(card, block);
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+
+    let card = FragmentRef::Box(f.box_of(card));
+    let buffer = f.record(&ui, 1.0);
+    assert!(
+        buffer.chunks[1..].iter().all(|chunk| chunk.source == card),
+        "only the card opens a chunk under the root"
+    );
+    let layers = commands(&f.draw(&ui))
+        .into_iter()
+        .filter(|command| command.starts_with("layer"))
+        .count();
+    assert_eq!(layers, 1);
+}
+
+#[test]
 fn stacking_contexts_reopen_the_clips_they_escape() {
     let (mut ui, root, scroller, rows) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), ());
     // Painted after the container, in the root's stacking context.
