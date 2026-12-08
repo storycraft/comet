@@ -29,8 +29,7 @@ use comet_prepaint::{
 ///
 /// The layer itself, its transform, scroll offset, filters, opacity and the
 /// clips around it, are applied by the
-/// [`CometCompositePainter`](super::CometCompositePainter) painting it, so a
-/// layer can also be drawn on its own, such as into a compositor surface.
+/// [`CometCompositePainter`](super::CometCompositePainter) painting it.
 /// Keep it to reuse its buffers across paints.
 #[derive(Default)]
 pub struct CometLayerPainter {
@@ -869,7 +868,7 @@ fn draw_box_fragment(
 
 /// Bounds of the background, border and outline painted for a box's border
 /// box `rect`: see [`LayoutInputData::ink_reach`].
-pub(super) fn box_bounds(geometry: &FragmentGeometry, data: &LayoutInputData, rect: Rect) -> Rect {
+fn box_bounds(geometry: &FragmentGeometry, data: &LayoutInputData, rect: Rect) -> Rect {
     rect + Insets::uniform(data.ink_reach(geometry))
 }
 

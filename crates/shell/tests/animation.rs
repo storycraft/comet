@@ -232,20 +232,3 @@ fn animation_stops_with_its_owner() {
     assert_eq!(calls.get(), called, "not called after its owner");
     assert!(!redraws.take(), "no frame without animations");
 }
-
-#[test]
-fn animation_frames_change_no_layer() {
-    let (mut window, _) = window_with(|cx, node| animate(cx, node, |_| {}));
-    window.pipeline_mut().clear_changed_layers();
-
-    for _ in 0..3 {
-        thread::sleep(Duration::from_millis(1));
-        window.poll();
-        window.layout();
-    }
-    assert_eq!(
-        window.pipeline().changed_layers().count(),
-        0,
-        "frames alone paint nothing again"
-    );
-}

@@ -23,7 +23,6 @@
 
 pub mod animation;
 pub mod cursor;
-mod damage;
 pub mod event;
 pub mod listeners;
 pub mod measure;

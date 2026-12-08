@@ -3,9 +3,7 @@
 //! Build the UI with [`comet_reactivity`] components and show it with
 //! [`run`]. The window itself is a [`comet_shell::view::View`]: this crate feeds
 //! it winit events, translated with `ui-events-winit`, and draws its frames
-//! with vello. Each paint layer keeps its contents in a texture,
-//! drawn again only when the layer changes, and the window only composites
-//! them.
+//! with vello, painting every layer of the layout into the window's scene.
 //!
 //! Input methods are enabled while the window's
 //! [`ime`](comet_shell::view::state::ViewState::ime) signal is set, with
@@ -16,7 +14,6 @@
 //! accessibility tree mirroring the layout through `accesskit_winit`.
 
 mod cursor;
-mod layers;
 pub mod prelude;
 
 use core::error::Error;
@@ -27,7 +24,6 @@ use anyrender::WindowRenderer;
 use anyrender_vello_gpu::VelloGpuWindowRenderer;
 use comet_reactivity::cx::UiCx;
 use comet_shell::view::View;
-use layers::LayerCompositor;
 use reactive_graph::{
     effect::RenderEffect,
     traits::{Get, Track},
@@ -76,7 +72,6 @@ pub fn run<R>(
         ime: None,
         redraw: None,
         renderer: VelloGpuWindowRenderer::new(),
-        layers: LayerCompositor::default(),
         first_instant: None,
     })?)
 }
@@ -101,8 +96,6 @@ struct App {
     /// notified, while it exists.
     redraw: Option<RenderEffect<()>>,
     renderer: VelloGpuWindowRenderer,
-    /// Textures of the window's layers, on the renderer's device.
-    layers: LayerCompositor,
     first_instant: Option<Instant>,
 }
 
@@ -172,7 +165,6 @@ impl ApplicationHandler<accesskit_winit::Event> for App {
 
     fn suspended(&mut self, _: &ActiveEventLoop) {
         self.renderer.suspend();
-        self.layers.reset();
         self.adapter = None;
         self.window.set_accessibility(false);
         self.cursor = None;
@@ -291,19 +283,7 @@ impl App {
             adapter.update_if_active(|| update);
         }
 
-        // Layers changed since the last frame are drawn again, wherever they
-        // are composited from now on.
-        if let Some(handle) = self.renderer.current_device_handle() {
-            self.layers.set_device(handle);
-        }
-        for layer in self.window.pipeline().changed_layers() {
-            self.layers.invalidate(layer);
-        }
-        self.window.pipeline_mut().clear_changed_layers();
-
-        let (window, layers) = (&self.window, &mut self.layers);
-        self.renderer.render(|scene| {
-            window.with_paint_frame(|frame| layers.paint(frame, scene));
-        });
+        let window = &mut self.window;
+        self.renderer.render(|scene| window.paint(scene));
     }
 }

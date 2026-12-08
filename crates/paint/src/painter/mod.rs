@@ -8,9 +8,7 @@
 //!
 //! The fragments of each layer are drawn by a [`CometLayerPainter`]: the
 //! owner's background, border and outline, and its descendants painting in
-//! the layer, without its child layers. It draws the contents of a single
-//! layer, so it can also draw layers on their own, such as into compositor
-//! surfaces.
+//! the layer, without its child layers.
 
 pub mod composite;
 pub mod layer;
@@ -27,123 +25,13 @@ use comet_prelayout::input::tree::LayoutInputTree;
 use comet_tree::ui::Ui;
 use kurbo::{Affine, Point, Rect, Vec2};
 
-use comet_layer::{
-    PaintLayerKey,
-    tree::{PaintLayerTree, layer_owner},
-};
+use comet_layer::tree::{PaintLayerTree, layer_owner};
 use comet_prepaint::{
     fragment::BoxRole,
     selection::{caret::Caret, rects::SelectionRects},
     shape::BoxShape,
     tree::PrepaintTree,
 };
-
-/// Which part of a layer's contents a surface holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LayerPart {
-    /// The owner, then the fragments painting in the layer inside the
-    /// owner's clip.
-    Whole,
-    /// The owner's background, border and outline, which stay in place when
-    /// it scrolls.
-    Owner,
-    /// The fragments painting in the layer, unscrolled and unclipped: the
-    /// compositor moves them with the layer's scroll offset, inside the
-    /// owner's clip it has pushed.
-    Contents,
-}
-
-/// Where a [`CometCompositePainter`] composites a part of a layer, offered to
-/// [`LayerSurfaces`].
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct LayerPlacement {
-    pub layer: PaintLayerKey,
-    pub part: LayerPart,
-    /// Maps the owner's local coordinates, in logical units, to the scene,
-    /// with the transforms, scroll offsets and display scale above it. For
-    /// [`LayerPart::Contents`], it maps them unscrolled: the owner's local
-    /// coordinates are where its contents are at a zero scroll offset.
-    pub transform: Affine,
-    /// Scroll offset of the layer, in the owner's local coordinates, which
-    /// moves [`LayerPart::Contents`] against it: they are composited with
-    /// `transform * Affine::translate(-scroll)`. Zero for other parts.
-    pub scroll: Vec2,
-    /// Scene bounds of the clips around the part, already pushed, the
-    /// owner's own clip included for [`LayerPart::Contents`]. `None` when
-    /// nothing clips it.
-    pub clip: Option<Rect>,
-}
-
-/// Surfaces holding the contents of paint layers, such as textures, which a
-/// [`CometCompositePainter`] composites in place of painting them: see
-/// [`CometCompositePainter::draw_with_surfaces`].
-pub trait LayerSurfaces<S> {
-    /// Draw a part of a layer into `scene` where `placement` puts it, as
-    /// [`CometCompositePainter::draw_layer_contents`] draws
-    /// `placement.part`. Returns whether it drew it: otherwise it is painted
-    /// directly.
-    fn draw_layer(&mut self, placement: &LayerPlacement, scene: &mut S) -> bool;
-}
-
-/// Paints every layer directly.
-impl<S> LayerSurfaces<S> for () {
-    fn draw_layer(&mut self, _: &LayerPlacement, _: &mut S) -> bool {
-        false
-    }
-}
-
-/// Bounds of what [`CometCompositePainter::draw_layer_contents`] draws for
-/// `part` of `layer`, in its owner's local coordinates, in logical units.
-/// `None` if the layer, or its owner, is not in the trees.
-///
-/// - [`LayerPart::Owner`]: the owner's background, border and outline.
-/// - [`LayerPart::Contents`]: the owner's overflow, grown by the layer's
-///   [ink margin](comet_layer::PaintLayerItem::ink_margin), then cut to its
-///   border box on the axes it clips unless it scrolls, as all of its
-///   scrollable overflow may come into view.
-/// - [`LayerPart::Whole`]: both, the overflow cut on clipped axes.
-pub fn layer_contents_bounds(
-    tree: &FragmentTree,
-    prepaint: &PrepaintTree,
-    layers: &PaintLayerTree,
-    layer: PaintLayerKey,
-    part: LayerPart,
-) -> Option<Rect> {
-    let item = layers.layers.get(layer)?;
-    let fragment = tree.get(item.owner)?;
-    let geometry = &fragment.layout.geometry;
-    let data = prepaint.get(fragment.source);
-    let border_box = local_rect(geometry);
-    // A box without data paints no decoration past its border box.
-    let owner = || {
-        data.map_or(border_box, |data| {
-            layer::box_bounds(geometry, data, border_box)
-        })
-    };
-
-    if part == LayerPart::Owner {
-        return Some(owner());
-    }
-
-    let (x, y) = data
-        .filter(|_| {
-            BoxRole::of(fragment).is_principal()
-                && !(part == LayerPart::Contents && item.scroll.is_some())
-        })
-        .map_or((false, false), |data| data.clip);
-    let overflow = item.inflate_ink(geometry.overflow);
-    let contents = Rect::new(
-        if x { border_box.x0 } else { overflow.x0 },
-        if y { border_box.y0 } else { overflow.y0 },
-        if x { border_box.x1 } else { overflow.x1 },
-        if y { border_box.y1 } else { overflow.y1 },
-    );
-
-    Some(match part {
-        LayerPart::Contents => contents,
-        _ => contents.union(owner()),
-    })
-}
 
 /// A transform from local box coordinates to scene coordinates, and its
 /// inverse.
