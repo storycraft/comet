@@ -21,6 +21,7 @@ comet-layout = { path = "./crates/layout" }
 comet-prepaint = { path = "./crates/prepaint" }
 comet-layer = { path = "./crates/layer" }
 comet-paint = { path = "./crates/paint" }
+comet-damage = { path = "./crates/damage" }
 comet-accesskit = { path = "./crates/accesskit" }
 comet-reactivity = { path = "./crates/reactivity" }
 comet-layout-flex = { path = "./crates/layout-flex" }

@@ -839,6 +839,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "comet-damage"
+version = "0.1.0"
+dependencies = [
+ "anyrender",
+ "arrayvec",
+ "bon",
+ "comet-content",
+ "comet-geom",
+ "comet-layer",
+ "comet-layout",
+ "comet-prelayout",
+ "comet-prepaint",
+ "comet-tree",
+ "kurbo",
+ "parley",
+ "peniko",
+ "slotmap",
+ "taffy",
+]
+
+[[package]]
 name = "comet-geom"
 version = "0.1.0"
 dependencies = [
