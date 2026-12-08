@@ -321,10 +321,7 @@ impl View {
     /// Paint the last layout into `scene`, in physical pixels, with the
     /// selected text highlighted behind its glyphs.
     pub fn paint(&mut self, scene: &mut impl anyrender::PaintScene) {
-        let tree = self.ui.tree().borrow();
         self.pipeline.paint(
-            &tree.ui,
-            &tree.contents,
             self.viewport.physical_rect(),
             self.viewport.scale_factor,
             scene,

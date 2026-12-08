@@ -6,18 +6,17 @@
 
 use accesskit::{NodeId, TreeId, TreeInfo, TreeUpdate};
 use comet_accesskit::{AxKey, ax_key, builder::AxTreeBuilder, node_id, tree::AxTree};
-use comet_content::manager::ContentManager;
+use comet_damage::region::DamageRegion;
 use comet_geom::{Size, UnitResolveContext};
-use comet_layer::{
-    PaintLayerKey, builder::PaintLayerBuilder, hit::PaintHitTester, tree::PaintLayerTree,
-};
 use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint::painter::CometCompositePainter;
+use comet_paint2::{
+    Sources, buffer::PaintBuffer, hit::PaintHitTester, painter::PaintBufferPainter,
+};
 use comet_prelayout::{
-    dirty::DirtyMap,
+    dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
 };
 use comet_prepaint::{
@@ -46,7 +45,9 @@ pub struct UiTrees {
     pub selection: SelectionRects,
     /// The caret at a collapsed selection, built with every layout.
     pub caret: Caret,
-    pub layers: PaintLayerTree,
+    /// Recorded paint of the last layout, replayed by [`Pipeline::paint`]
+    /// and hit tested by [`Pipeline::hit`].
+    pub buffer: PaintBuffer,
     /// Accessibility nodes, built while accessibility is active.
     pub ax: AxTree,
 }
@@ -79,15 +80,20 @@ impl UiTrees {
     }
 
     /// Maps the local coordinates of the box `key` to those of its parent
-    /// box, from the last layout: see [`PaintLayerTree::transform`].
+    /// box, from the last layout.
+    // TODO: apply the own transform of the box, as painted.
     pub fn transform(&self, key: BoxFragmentKey) -> Option<Affine> {
-        self.layers.transform(&self.fragments, key)
+        let location = self.fragments.get(key)?.layout.geometry.location;
+
+        Some(Affine::translate((location.x, location.y)))
     }
 
     /// The scroll offset the box `key` applies to its contents, from the
     /// last layout.
+    // TODO: read the scroll offset of the box, as painted.
     pub fn scroll(&self, key: BoxFragmentKey) -> Vec2 {
-        self.layers.scroll_offset(key)
+        let _ = key;
+        Vec2::ZERO
     }
 
     /// How far the box of `node` can scroll, in logical units, from the last
@@ -161,9 +167,8 @@ pub struct UiBuilders {
     pub inputs: LayoutInputTreeBuilder,
     pub fragments: FragmentTreeBuilder,
     pub prepaint: PrepaintTreeBuilder,
-    pub layers: PaintLayerBuilder,
     pub hit_tester: PaintHitTester,
-    pub painter: CometCompositePainter,
+    pub painter: PaintBufferPainter,
     pub ax: AxTreeBuilder,
 }
 
@@ -189,9 +194,12 @@ pub struct Pipeline {
     pub builders: UiBuilders,
     /// Fonts the layout shapes text with.
     pub fonts: parley::FontContext,
-    /// Root layer of the layers, from the last layout. `None` until a layout
-    /// succeeds, or after one fails.
-    layer_root: Option<PaintLayerKey>,
+    /// Root box of the recorded paint, from the last layout. `None` until a
+    /// layout succeeds, or after one fails.
+    paint_root: Option<BoxFragmentKey>,
+    /// Scene area painting differently since the damage was last taken, in
+    /// logical units.
+    damage: DamageRegion,
     /// Logical viewport of the last successful layout.
     viewport: Option<Size<f64>>,
     /// Scale factor of the last successful layout.
@@ -202,11 +210,12 @@ pub struct Pipeline {
     /// Logical viewport the pre-paint tree was last resolved with, kept when
     /// a resolve fails, so the next one resolves viewport units again.
     prepaint_viewport: Option<Size<f64>>,
-    /// Logical viewport the layer tree was last built with, kept when a
-    /// build fails, so the next one resolves viewport units again.
-    layer_viewport: Option<Size<f64>>,
     /// Text selection painted with the layout.
     selection: Option<Selection>,
+    /// Selection rects and caret of the layout before, to find the inline
+    /// layouts whose selection paints differently.
+    last_selection: SelectionRects,
+    last_caret: Caret,
     a11y: Accessibility,
 }
 
@@ -228,9 +237,16 @@ struct Accessibility {
 }
 
 impl Pipeline {
-    /// Root layer of the last successful layout.
-    pub fn layer_root(&self) -> Option<PaintLayerKey> {
-        self.layer_root
+    /// Root box of the paint recorded by the last successful layout.
+    pub fn paint_root(&self) -> Option<BoxFragmentKey> {
+        self.paint_root
+    }
+
+    /// Take the scene area painting differently since the damage was last
+    /// taken, in logical units: see [`DamageRegion::to_physical`]. All of it
+    /// before the first take.
+    pub fn take_damage(&mut self) -> DamageRegion {
+        core::mem::take(&mut self.damage)
     }
 
     /// Logical viewport of the last successful layout.
@@ -269,7 +285,7 @@ impl Pipeline {
 
     /// Take the changes of `tree`, then lay them out at `viewport`, in
     /// logical units, on a display of `scale_factor` physical pixels per
-    /// logical unit, and place the layers. On failure, nothing is painted
+    /// logical unit, and record its paint. On failure, nothing is painted
     /// until a later layout succeeds.
     pub fn layout(
         &mut self,
@@ -288,16 +304,15 @@ impl Pipeline {
             prepaint,
             selection,
             caret,
-            layers,
+            buffer,
             ..
         } = &mut self.trees;
         let builders = &mut self.builders;
         // Cleared until the layout succeeds.
         let previous_viewport = self.viewport.take();
         let previous_scale_factor = self.scale_factor.take();
-        // Cleared until the layers are placed. The layer tree keeps the root
-        // layer, so the layers keep their keys.
-        self.layer_root = None;
+        // Cleared until the paint is recorded.
+        self.paint_root = None;
 
         // The first layout builds the whole tree. Later ones resolve the
         // marked changes and, after resolving at another viewport, the items
@@ -355,57 +370,63 @@ impl Pipeline {
             fragment_root,
         );
 
+        // Positions and clips are only resolved once the layout succeeds,
+        // and a failed resolve keeps the flags, so the next layout resolves
+        // the items laid out by this one again.
+        resolved?;
+
         // Selection rects follow the inline layouts, so they are built with
         // every layout.
-        if resolved.is_some() {
-            selection
-                .prepare()
-                .ui(ui)
-                .inputs(inputs)
-                .fragments(fragments)
-                .prepaint(prepaint)
-                .root(fragment_root)
-                .maybe_selection(self.selection)
-                .build();
-            caret
-                .prepare()
-                .ui(ui)
-                .inputs(inputs)
-                .fragments(fragments)
-                .prepaint(prepaint)
-                .root(fragment_root)
-                .maybe_selection(self.selection)
-                .build();
-        }
+        self.last_selection.clone_from(selection);
+        self.last_caret.clone_from(caret);
+        selection
+            .prepare()
+            .ui(ui)
+            .inputs(inputs)
+            .fragments(fragments)
+            .prepaint(prepaint)
+            .root(fragment_root)
+            .maybe_selection(self.selection)
+            .build();
+        caret
+            .prepare()
+            .ui(ui)
+            .inputs(inputs)
+            .fragments(fragments)
+            .prepaint(prepaint)
+            .root(fragment_root)
+            .maybe_selection(self.selection)
+            .build();
+        mark_selection_changes(
+            inputs,
+            dirty,
+            fragments,
+            (&self.last_selection, &self.last_caret),
+            (selection, caret),
+        );
 
-        // Layers keep their keys, so building from the root again only places
-        // the layers whose fragments gained, lost or reordered a layer. Their
-        // ink margins read the pre-paint tree, so they are only built once it
-        // is resolved, and a failed layout resolves both again.
-        let layer_viewport_changed = self
-            .layer_viewport
-            .is_some_and(|previous| previous != viewport);
-        let layer_root = resolved.and_then(|()| {
-            builders
-                .layers
-                .prepare(layers)
-                .ui(ui)
-                .inputs(inputs)
-                .dirty(dirty)
-                .fragments(&*fragments)
-                .prepaint(prepaint)
-                .units(&constraint.units)
-                .root(input_root)
-                .viewport_changed(layer_viewport_changed)
-                .build()
-        });
-        if layer_root.is_some() {
-            self.layer_viewport = Some(viewport);
-        }
+        // Chunks are reused where nothing they paint is marked, so the paint
+        // is recorded before the flags are cleared.
+        self.builders.painter.paint(
+            Sources {
+                ui,
+                inputs,
+                fragments,
+                prepaint,
+                selection,
+                caret,
+                contents,
+                scale_factor,
+            },
+            dirty,
+            fragment_root,
+            buffer,
+            &mut self.damage,
+        );
+        self.paint_root = Some(fragment_root);
+
         // Flags were consumed by the fragment build, the pre-paint resolve,
-        // the layer build and the accessibility build. On failure they are kept, so the
-        // next layout resolves the items laid out by this one again.
-        self.layer_root = Some(layer_root?);
+        // the paint and the accessibility build.
         self.build_accessibility(ui, input_root);
         self.trees.dirty.clear(&self.trees.inputs, input_root);
         self.viewport = Some(viewport);
@@ -414,46 +435,32 @@ impl Pipeline {
         Some(())
     }
 
-    /// Paint the last layout of `ui` into `scene`, covering `physical`, with
-    /// the `contents` its nodes display.
-    /// Does nothing until a layout succeeds.
+    /// Paint the last layout into `scene`, covering `physical`, on a display
+    /// of `scale_factor` physical pixels per logical unit, replaying the
+    /// paint it recorded. Does nothing until a layout succeeds.
     pub fn paint(
-        &mut self,
-        ui: &Ui,
-        contents: &ContentManager,
+        &self,
         physical: kurbo::Rect,
         scale_factor: f64,
         scene: &mut impl anyrender::PaintScene,
     ) {
-        let Some(layer_root) = self.layer_root else {
+        if self.paint_root.is_none() {
             return;
-        };
-        let trees = &self.trees;
+        }
 
-        self.builders.painter.draw(
-            ui,
-            &trees.inputs,
-            &trees.fragments,
-            &trees.prepaint,
-            &trees.selection,
-            &trees.caret,
-            contents,
-            &trees.layers,
-            layer_root,
-            physical,
-            scale_factor,
-            scene,
-        );
+        self.trees
+            .buffer
+            .replay(scene, Affine::scale(scale_factor), physical);
     }
 
     /// The node under `point`, in logical units, from the last layout.
     pub fn hit(&mut self, point: Point) -> Option<Hit> {
+        self.paint_root?;
         let trees = &self.trees;
         let hit = self.builders.hit_tester.hit(
-            &trees.layers,
+            &trees.buffer,
             &trees.fragments,
             &trees.prepaint,
-            self.layer_root?,
             point,
         )?;
         Some(Hit {
@@ -469,13 +476,13 @@ impl Pipeline {
     /// is under the point, or until a layout succeeds.
     pub fn hit_path(&mut self, point: Point, path: &mut Vec<Hit>) {
         path.clear();
-        let Some(root) = self.layer_root else {
+        if self.paint_root.is_none() {
             return;
-        };
+        }
         let trees = &self.trees;
-        let mut cursor = self.builders.hit_tester.cursor(root, point);
+        let mut cursor = self.builders.hit_tester.cursor(point);
 
-        while let Some(hit) = cursor.hit_next(&trees.layers, &trees.fragments, &trees.prepaint) {
+        while let Some(hit) = cursor.hit_next(&trees.buffer, &trees.fragments, &trees.prepaint) {
             let Some(node) = trees.fragment_node(hit.fragment) else {
                 path.clear();
                 return;
@@ -486,6 +493,40 @@ impl Pipeline {
                 fragment: hit.fragment,
                 position: hit.position,
             });
+        }
+    }
+}
+
+/// Mark [`DirtyFlags::PAINT`] on the boxes owning the inline layouts whose
+/// selection rects or caret differ between `old` and `new`, so their paint
+/// is recorded again. Boxes removed since `old` have nothing to mark.
+fn mark_selection_changes(
+    inputs: &LayoutInputTree,
+    dirty: &mut DirtyMap,
+    fragments: &FragmentTree,
+    old: (&SelectionRects, &Caret),
+    new: (&SelectionRects, &Caret),
+) {
+    let mut mark = |owner: BoxFragmentKey| {
+        if let Some(fragment) = fragments.get(owner) {
+            dirty.mark(inputs, fragment.source, DirtyFlags::PAINT);
+        }
+    };
+
+    for (owner, rects) in old.0.layouts() {
+        if new.0.get(owner) != rects {
+            mark(owner);
+        }
+    }
+    for (owner, rects) in new.0.layouts() {
+        if old.0.get(owner).is_empty() && !rects.is_empty() {
+            mark(owner);
+        }
+    }
+
+    if old.1.get() != new.1.get() {
+        for caret in [old.1.get(), new.1.get()].into_iter().flatten() {
+            mark(caret.owner);
         }
     }
 }

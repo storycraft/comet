@@ -11,8 +11,6 @@ bon = { workspace = true }
 comet-geom = { workspace = true }
 comet-layout = { workspace = true }
 comet-prelayout = { workspace = true }
-comet-prepaint = { workspace = true }
-comet-layer = { workspace = true }
 
 anyrender = { workspace = true }
 arrayvec = "0.7.6"
