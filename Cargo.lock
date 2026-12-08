@@ -865,26 +865,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "comet-layer"
-version = "0.1.0"
-dependencies = [
- "anyrender",
- "bon",
- "comet-content",
- "comet-geom",
- "comet-layout",
- "comet-prelayout",
- "comet-prepaint",
- "comet-slotmap-tree",
- "comet-tree",
- "kurbo",
- "parley",
- "peniko",
- "slotmap",
- "taffy",
-]
-
-[[package]]
 name = "comet-layout"
 version = "0.1.0"
 dependencies = [
@@ -914,25 +894,6 @@ dependencies = [
  "comet-prelayout",
  "comet-tree",
  "parley",
- "taffy",
-]
-
-[[package]]
-name = "comet-paint"
-version = "0.1.0"
-dependencies = [
- "anyrender",
- "bytemuck",
- "comet-content",
- "comet-geom",
- "comet-layer",
- "comet-layout",
- "comet-prelayout",
- "comet-prepaint",
- "comet-tree",
- "kurbo",
- "parley",
- "peniko",
  "taffy",
 ]
 
