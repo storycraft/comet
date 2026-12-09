@@ -396,9 +396,14 @@ impl PaintBufferPainter {
 
         // The walker is taken out so the steps can borrow the painter.
         let mut walker = std::mem::take(&mut self.walker);
-        for step in walker.walk(sources.ui, sources.inputs, sources.fragments, root) {
+        let mut walk = walker.walk(sources.ui, sources.inputs, sources.fragments, root);
+        while let Some(step) = walk.next() {
             match step {
-                PaintStep::Enter(fragment) => self.enter(painting, fragment, buffer),
+                PaintStep::Enter(fragment) => {
+                    if self.enter(painting, fragment, buffer) {
+                        walk.skip_children();
+                    }
+                }
                 PaintStep::Leave(fragment) => self.leave(painting, fragment, buffer),
             }
         }
@@ -554,9 +559,22 @@ impl PaintBufferPainter {
 
     /// Step into `fragment`: open the chunks around it, draw it, and open
     /// the chunk of its contents.
-    fn enter(&mut self, painting: Painting<'_>, fragment: FragmentRef, buffer: &mut PaintBuffer) {
+    ///
+    /// Returns whether the walk skips its children, which [`Self::kept`]
+    /// decides.
+    fn enter(
+        &mut self,
+        painting: Painting<'_>,
+        fragment: FragmentRef,
+        buffer: &mut PaintBuffer,
+    ) -> bool {
         let sources = painting.sources;
         let mut scopes = self.reopen(painting, fragment, buffer);
+
+        if self.kept(painting, fragment) {
+            self.entered.push(Entered { fragment, scopes });
+            return true;
+        }
 
         // The root always opens a chunk, holding the others.
         if sources.opens_fragment(fragment) || self.recorder.scopes.is_empty() {
@@ -572,6 +590,38 @@ impl PaintBufferPainter {
         }
 
         self.entered.push(Entered { fragment, scopes });
+        false
+    }
+
+    /// Whether everything `fragment` and its children draw is already moved
+    /// over with the chunk being recorded.
+    fn kept(&self, painting: Painting<'_>, fragment: FragmentRef) -> bool {
+        let recorder = &self.recorder;
+        if !(recorder.recording && recorder.reusing) {
+            return false;
+        }
+
+        let Some(scope) = recorder.scopes.last() else {
+            return false;
+        };
+        if painting.changed(scope.source).1 {
+            return false;
+        }
+
+        // The chunk being recorded is the last one, with the last match.
+        let Some(&(Some(index), true)) = recorder.matches.last() else {
+            return false;
+        };
+        let Some(next) = recorder.previous.chunks.get(index as usize + 1) else {
+            return true;
+        };
+        // One opened inside the fragment would be nested in the chunk being
+        // recorded, its parent the first chunk of the scope.
+        let opener = recorder
+            .matches
+            .get(scope.opener as usize)
+            .and_then(|&(opener, _)| opener);
+        next.parent != opener || !painting.holds(fragment, next.source)
     }
 
     /// Step out of `fragment`: draw the selection and caret over the inline
@@ -813,6 +863,21 @@ impl Painting<'_> {
         }
 
         (root, PaintChunkType::Fragment)
+    }
+
+    /// Whether `fragment` is `ancestor` or one of its paint descendants.
+    fn holds(&self, ancestor: FragmentRef, fragment: FragmentRef) -> bool {
+        let fragments = self.sources.fragments;
+        let mut next = Some(fragment);
+
+        while let Some(fragment) = next {
+            if fragment == ancestor {
+                return true;
+            }
+            next = paint_parent(fragments, fragment);
+        }
+
+        false
     }
 
     /// Whether the item of `source` changed, and whether an item below it

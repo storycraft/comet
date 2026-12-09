@@ -19,6 +19,7 @@ use comet_tree::{
     ui::Ui,
 };
 use kurbo::{Affine, Vec2};
+use peniko::Color;
 
 use common::*;
 
@@ -583,4 +584,189 @@ fn selecting_text_split_by_blocks_repaints_its_group() {
     t.repaint(&ui, root);
 
     assert!(!t.damage.is_empty(), "the selection damages the card");
+}
+
+/// A wrapper holding plain boxes and a text, which open no chunk and draw
+/// into the chunk around them.
+fn plain_wrapper(ui: &mut Ui, parent: NodeKey, color: Color) -> NodeKey {
+    let wrapper = boxed(ui, parent, (padding(2.0),));
+    boxed(ui, wrapper, (fixed(20.0, 10.0), Background(Paint::Solid(color))));
+    boxed(ui, wrapper, (fixed(30.0, 10.0), Background(Paint::Solid(color))));
+    text(ui, wrapper, "plain");
+    wrapper
+}
+
+#[test]
+fn unchanged_plain_subtrees_move_over_with_their_chunk() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    plain_wrapper(&mut ui, root, GREEN);
+    let changed = boxed(
+        &mut ui,
+        root,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    // Drawn into the root chunk continued after the box's chunk.
+    plain_wrapper(&mut ui, root, BLUE);
+    plain_wrapper(&mut ui, root, GREEN);
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(changed, (Background(Paint::Solid(BLUE)),));
+    t.f.mark(changed, DirtyFlags::PAINT);
+    let stats = t.repaint(&ui, root);
+
+    assert_eq!(stats.recorded, 1, "{stats:?}");
+    // Only the changed box, below the first wrapper.
+    let damage = t.damage.bounds().unwrap();
+    assert_eq!((damage.x0, damage.width()), (0, 20), "{damage:?}");
+    assert!(damage.y0 > 20 && damage.height() <= 11, "{damage:?}");
+
+    // Painting again unchanged keeps the buffer.
+    let before = t.buffer.clone();
+    t.repaint(&ui, root);
+    assert_eq!(t.buffer, before);
+    assert!(t.damage.is_empty(), "{:?}", t.damage);
+}
+
+#[test]
+fn plain_boxes_gaining_a_chunk_inside_kept_subtrees_paint_it() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let wrapper = plain_wrapper(&mut ui, root, GREEN);
+    let inner = boxed(
+        &mut ui,
+        wrapper,
+        (fixed(20.0, 10.0), Background(Paint::Solid(RED))),
+    );
+    boxed(&mut ui, root, (fixed(20.0, 10.0), Opacity(0.5)));
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(inner, (Opacity(0.5),));
+    t.f.mark(inner, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    assert!(
+        t.buffer
+            .chunks
+            .iter()
+            .any(|chunk| chunk.source == FragmentRef::Box(t.f.box_of(inner)))
+    );
+}
+
+#[test]
+fn boxes_losing_their_chunk_inside_plain_subtrees_paint_in_the_chunk_around() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let wrapper = plain_wrapper(&mut ui, root, GREEN);
+    let inner = boxed(
+        &mut ui,
+        wrapper,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    plain_wrapper(&mut ui, root, BLUE);
+
+    let mut t = Incremental::new(&ui, root);
+    ui.remove_prop::<Opacity>(inner);
+    t.f.mark(inner, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    // And the wrapper, holding no chunk any more, is kept next time.
+    t.repaint(&ui, root);
+    assert!(t.damage.is_empty(), "{:?}", t.damage);
+}
+
+#[test]
+fn chunks_appended_inside_plain_subtrees_paint() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let wrapper = plain_wrapper(&mut ui, root, GREEN);
+    plain_wrapper(&mut ui, root, BLUE);
+
+    let mut t = Incremental::new(&ui, root);
+    boxed(
+        &mut ui,
+        wrapper,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    t.f.mark(wrapper, DirtyFlags::CHILDREN | DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+}
+
+#[test]
+fn stacking_contexts_inside_kept_subtrees_paint_in_their_order() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let wrapper = plain_wrapper(&mut ui, root, GREEN);
+    // Painted behind the root's flow, and over it, out of the wrapper.
+    boxed(
+        &mut ui,
+        wrapper,
+        (
+            fixed(20.0, 10.0),
+            ZIndex(AutoValue::Value(-1)),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    boxed(
+        &mut ui,
+        wrapper,
+        (
+            fixed(20.0, 10.0),
+            ZIndex(AutoValue::Value(1)),
+            Opacity(0.5),
+            Background(Paint::Solid(BLUE)),
+        ),
+    );
+    let changed = boxed(
+        &mut ui,
+        root,
+        (
+            fixed(20.0, 10.0),
+            Opacity(0.5),
+            Background(Paint::Solid(RED)),
+        ),
+    );
+    plain_wrapper(&mut ui, root, BLUE);
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(changed, (Background(Paint::Solid(GREEN)),));
+    t.f.mark(changed, DirtyFlags::PAINT);
+    t.repaint(&ui, root);
+
+    let before = t.buffer.clone();
+    t.repaint(&ui, root);
+    assert_eq!(t.buffer, before);
+}
+
+#[test]
+fn changes_inside_plain_subtrees_record_their_chunk_again() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let wrapper = plain_wrapper(&mut ui, root, GREEN);
+    let inner = boxed(
+        &mut ui,
+        wrapper,
+        (fixed(20.0, 10.0), Background(Paint::Solid(RED))),
+    );
+    plain_wrapper(&mut ui, root, BLUE);
+
+    let mut t = Incremental::new(&ui, root);
+    ui.set_props(inner, (Background(Paint::Solid(BLUE)),));
+    t.f.mark(inner, DirtyFlags::PAINT);
+    let stats = t.repaint(&ui, root);
+
+    assert_eq!(stats.recorded, 1, "{stats:?}");
+    assert!(!t.damage.is_empty());
 }
