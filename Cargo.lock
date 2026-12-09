@@ -1355,6 +1355,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-bench-panels"
+version = "0.1.0"
+dependencies = [
+ "anyrender",
+ "comet-geom",
+ "comet-paint",
+ "comet-prepaint",
+ "comet-reactivity",
+ "comet-shell",
+ "comet-tree",
+ "dpi",
+ "peniko",
+ "reactive_graph",
+ "taffy",
+]
+
+[[package]]
 name = "example-components"
 version = "0.1.0"
 dependencies = [

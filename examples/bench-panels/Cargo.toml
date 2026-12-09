@@ -1,0 +1,22 @@
+[package]
+name = "example-bench-panels"
+description = "Comet benchmark: layout and paint of 100k panels with a null painter"
+version = { workspace = true }
+edition = { workspace = true }
+authors = { workspace = true }
+license = { workspace = true }
+publish = false
+
+[dependencies]
+comet-geom = { workspace = true }
+comet-paint = { workspace = true }
+comet-prepaint = { workspace = true }
+comet-reactivity = { workspace = true }
+comet-shell = { workspace = true }
+comet-tree = { workspace = true }
+
+anyrender = { workspace = true }
+dpi = "0.1.2"
+peniko = { workspace = true }
+reactive_graph = { workspace = true }
+taffy = { workspace = true }
