@@ -17,13 +17,15 @@
 //! Each chunk also keeps a [`HitRecord`] of every fragment it draws that
 //! can be hit, in paint order, so the buffer can be hit tested in reverse.
 
-use std::{ops::Range, sync::Arc};
+use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use anyrender::Scene;
-use comet_layout::fragment::FragmentRef;
+use comet_layout::fragment::{BoxFragmentKey, FragmentRef, tree::FragmentTree};
 use comet_prepaint::shape::BoxShape;
 use kurbo::{Affine, Rect, Vec2};
 use peniko::BlendMode;
+
+use crate::resolve::{anchor, offset};
 
 /// Draw commands of painted fragments, and the chunks splitting them.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -38,6 +40,10 @@ pub struct PaintBuffer {
     /// Fragments the chunks draw that can be hit, back to back in paint
     /// order.
     pub hits: Vec<HitRecord>,
+
+    /// Index of the first chunk of each source and type in
+    /// [`Self::chunks`], filled while recording.
+    pub(crate) openers: HashMap<(FragmentRef, PaintChunkType), u32>,
 }
 
 impl PaintBuffer {
@@ -50,6 +56,41 @@ impl PaintBuffer {
         self.ops.commands.clear();
         self.chunks.clear();
         self.hits.clear();
+        self.openers.clear();
+    }
+
+    /// The first chunk of `source` and `kind`: the one its other chunks
+    /// continue, or `None` if it opens none.
+    pub fn chunk_of(&self, source: FragmentRef, kind: PaintChunkType) -> Option<&PaintChunk> {
+        self.chunks
+            .get(*self.openers.get(&(source, kind))? as usize)
+    }
+
+    /// The own transform of the box `key`, as painted: its
+    /// [`Transform`](crate::style::Transform) around its origin, in its
+    /// local coordinates, mapping them to the box placed at its layout
+    /// location. Identity if it opens no
+    /// [`Fragment`](PaintChunkType::Fragment) chunk, so sets none.
+    pub fn own_transform(&self, fragments: &FragmentTree, key: BoxFragmentKey) -> Affine {
+        let Some(chunk) = self.chunk_of(FragmentRef::Box(key), PaintChunkType::Fragment) else {
+            return Affine::IDENTITY;
+        };
+        // The chunk is placed at the location of the box in its parent's
+        // anchor, then transformed.
+        let parent = chunk
+            .parent
+            .and_then(|parent| self.chunks.get(parent as usize))
+            .map(|parent| anchor(parent.source));
+
+        Affine::translate(-offset(fragments, key, parent)) * chunk.properties.transform
+    }
+
+    /// The scroll offset the box `key` moves its contents against, as
+    /// painted. Zero if it is no scroll container.
+    pub fn scroll_offset(&self, key: BoxFragmentKey) -> Vec2 {
+        self.chunk_of(FragmentRef::Box(key), PaintChunkType::Contents)
+            .and_then(|chunk| chunk.properties.scroll)
+            .unwrap_or_default()
     }
 }
 

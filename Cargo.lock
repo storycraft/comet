@@ -760,6 +760,7 @@ dependencies = [
  "bitflags 2.13.2",
  "bon",
  "comet-content",
+ "comet-damage",
  "comet-geom",
  "comet-layout",
  "comet-paint",

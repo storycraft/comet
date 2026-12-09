@@ -78,20 +78,21 @@ impl UiTrees {
     }
 
     /// Maps the local coordinates of the box `key` to those of its parent
-    /// box, from the last layout.
-    // TODO: apply the own transform of the box, as painted.
+    /// box, from the last layout: its own transform as painted, then its
+    /// layout location.
     pub fn transform(&self, key: BoxFragmentKey) -> Option<Affine> {
         let location = self.fragments.get(key)?.layout.geometry.location;
 
-        Some(Affine::translate((location.x, location.y)))
+        Some(
+            Affine::translate((location.x, location.y))
+                * self.buffer.own_transform(&self.fragments, key),
+        )
     }
 
-    /// The scroll offset the box `key` applies to its contents, from the
-    /// last layout.
-    // TODO: read the scroll offset of the box, as painted.
+    /// The scroll offset the box `key` applies to its contents, as painted
+    /// with the last layout.
     pub fn scroll(&self, key: BoxFragmentKey) -> Vec2 {
-        let _ = key;
-        Vec2::ZERO
+        self.buffer.scroll_offset(key)
     }
 
     /// How far the box of `node` can scroll, in logical units, from the last
@@ -600,6 +601,7 @@ impl Pipeline {
             .dirty(&trees.dirty)
             .fragments(&trees.fragments)
             .prepaint(&trees.prepaint)
+            .buffer(&trees.buffer)
             .root(root)
             .build();
 

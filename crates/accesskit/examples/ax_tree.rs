@@ -7,17 +7,23 @@ use comet_content::manager::ContentManager;
 use accesskit::{NodeId, Role as AxRole, TreeId, TreeInfo, TreeUpdate};
 use accesskit_consumer::{NodeRef, Tree, common_filter};
 use comet_accesskit::{builder::AxTreeBuilder, node_id, style::Role, tree::AxTree};
+use comet_damage::DamageRegion;
 use comet_geom::{Rect, Size, StyleUnit};
 use comet_layout::{
     fragment::{builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
+use comet_paint::{Sources, buffer::PaintBuffer, painter::PaintBufferPainter};
 use comet_prelayout::{
     dirty::DirtyMap,
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx::{DisplayOuter, Padding},
 };
-use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
+use comet_prepaint::{
+    builder::PrepaintTreeBuilder,
+    selection::{caret::Caret, rects::SelectionRects},
+    tree::PrepaintTree,
+};
 use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,
@@ -66,6 +72,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .viewport_changed(false)
         .build()
         .ok_or("could not resolve the pre-paint tree")?;
+    // The paint places and scrolls the nodes.
+    let mut buffer = PaintBuffer::new();
+    PaintBufferPainter::new().paint(
+        Sources {
+            ui: &ui,
+            inputs: &inputs,
+            fragments: &fragments,
+            prepaint: &prepaint,
+            selection: &SelectionRects::default(),
+            caret: &Caret::default(),
+            contents: &ContentManager::new(),
+            scale_factor: 1.0,
+        },
+        &dirty,
+        fragment_root,
+        &mut buffer,
+        &mut DamageRegion::<1>::new(),
+    );
     let root_key = AxTreeBuilder::new()
         .prepare(&mut tree)
         .ui(&ui)
@@ -73,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .dirty(&dirty)
         .fragments(&fragments)
         .prepaint(&prepaint)
+        .buffer(&buffer)
         .root(input_root)
         .build()
         .ok_or("could not build the accessibility tree")?;

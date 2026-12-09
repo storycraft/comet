@@ -241,7 +241,13 @@ impl Recorder {
             self.stats.recorded += 1;
         }
 
-        *self.segments.entry((chunk.source, chunk.kind)).or_insert(0) += 1;
+        let segment = self.segments.entry((chunk.source, chunk.kind)).or_insert(0);
+        if *segment == 0 {
+            buffer
+                .openers
+                .insert((chunk.source, chunk.kind), buffer.chunks.len() as u32);
+        }
+        *segment += 1;
         buffer.chunks.push(chunk);
         self.recording = true;
         self.bounds = None;

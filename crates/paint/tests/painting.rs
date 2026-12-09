@@ -24,7 +24,7 @@ use comet_tree::{
     node::{Node, NodeKey},
     ui::Ui,
 };
-use kurbo::{Affine, Point, Rect, Shape};
+use kurbo::{Affine, Point, Rect, Shape, Vec2};
 use peniko::Color;
 use taffy::Overflow;
 
@@ -594,6 +594,36 @@ fn groups_composite_their_stacking_contexts_once() {
             "pop".into(),
             fill_at(Rect::new(0.0, 40.0, 40.0, 80.0)),
         ]
+    );
+}
+
+#[test]
+fn buffers_give_the_transforms_and_scroll_offsets_they_painted_with() {
+    let (mut ui, root, scroller, rows) = scroll_fixture((ScrollLeft(0.0), ScrollTop(100.0)), ());
+    // Inside the scroller's contents chunk, placed in the scroller.
+    ui.set_props(rows[1], (Transform(Affine::translate((7.0, 0.0))),));
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+    let buffer = f.record(&ui, 1.0);
+
+    // Clamped to the range the rows overflow by.
+    assert_eq!(
+        buffer.scroll_offset(f.box_of(scroller)),
+        Vec2::new(0.0, 34.0)
+    );
+    assert_eq!(buffer.scroll_offset(f.box_of(root)), Vec2::ZERO);
+    assert_affine(
+        buffer.own_transform(&f.fragments, f.box_of(rows[1])),
+        Affine::translate((7.0, 0.0)),
+    );
+    assert_affine(
+        buffer.own_transform(&f.fragments, f.box_of(rows[0])),
+        Affine::IDENTITY,
+    );
+    assert_affine(
+        buffer.own_transform(&f.fragments, f.box_of(root)),
+        Affine::IDENTITY,
     );
 }
 

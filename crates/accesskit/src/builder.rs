@@ -1,6 +1,7 @@
 use comet_layout::fragment::{
     BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree,
 };
+use comet_paint::buffer::PaintBuffer;
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, LayoutInputKind, tree::LayoutInputTree},
@@ -60,6 +61,8 @@ struct Sources<'a> {
     inputs: &'a LayoutInputTree,
     fragments: &'a FragmentTree,
     prepaint: &'a PrepaintTree,
+    /// Paint of the layout, placing and scrolling boxes.
+    buffer: &'a PaintBuffer,
 }
 
 impl AxTreeBuilder {
@@ -83,6 +86,9 @@ impl AxTreeBuilder {
         dirty: &DirtyMap,
         fragments: &FragmentTree,
         prepaint: &PrepaintTree,
+        /// Paint recorded from the same layout, whose transforms and scroll
+        /// offsets place the nodes.
+        buffer: &PaintBuffer,
         root: LayoutInputKey,
     ) -> Option<AxKey> {
         fragments.box_fragment(root)?;
@@ -91,6 +97,7 @@ impl AxTreeBuilder {
             inputs,
             fragments,
             prepaint,
+            buffer,
         };
         let Self {
             pending,
@@ -502,22 +509,20 @@ impl Sources<'_> {
     }
 
     /// The transform mapping the local coordinates of the box `key` to
-    /// those of its parent box: its layout location. `None` if `key` is not
-    /// in the fragment tree.
+    /// those of its parent box: its own transform as painted, then its
+    /// layout location. `None` if `key` is not in the fragment tree.
     fn transform(&self, key: BoxFragmentKey) -> Option<Affine> {
         let location = self.fragments.get(key)?.layout.geometry.location;
 
-        // TODO: apply the box's own `Transform` around its `TransformOrigin`,
-        // as painted by `comet-paint`.
-        Some(Affine::translate((location.x, location.y)))
+        Some(
+            Affine::translate((location.x, location.y))
+                * self.buffer.own_transform(self.fragments, key),
+        )
     }
 
-    /// The scroll offset a box applies to its descendants.
+    /// The scroll offset a box applies to its descendants, as painted.
     fn scroll(&self, key: BoxFragmentKey) -> Vec2 {
-        // TODO: read the clamped scroll offset of scroll containers, as
-        // painted by `comet-paint`.
-        let _ = key;
-        Vec2::ZERO
+        self.buffer.scroll_offset(key)
     }
 
     /// The line holding a glyph run: the box owning its inline layout, and

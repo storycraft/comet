@@ -10,18 +10,28 @@ use comet_accesskit::{
     tree::AxTree,
 };
 use comet_content::manager::ContentManager;
+use comet_damage::DamageRegion;
 use comet_geom::{AutoValue, Point, Rect, Size, StyleUnit};
 use comet_layout::{
     fragment::{BoxFragmentKey, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint::style::{ScrollTop, Transform};
+use comet_paint::{
+    Sources,
+    buffer::PaintBuffer,
+    painter::PaintBufferPainter,
+    style::{ScrollTop, Transform},
+};
 use comet_prelayout::{
     dirty::{DirtyFlags, DirtyMap},
     input::{LayoutInputKey, builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx::{self, DisplayOuter, Padding},
 };
-use comet_prepaint::{builder::PrepaintTreeBuilder, tree::PrepaintTree};
+use comet_prepaint::{
+    builder::PrepaintTreeBuilder,
+    selection::{caret::Caret, rects::SelectionRects},
+    tree::PrepaintTree,
+};
 use comet_tree::{
     node::{Node, NodeKey, Text},
     ui::Ui,
@@ -45,6 +55,9 @@ struct Harness {
     fonts: parley::FontContext,
     prepaint_builder: PrepaintTreeBuilder,
     a11y_builder: AxTreeBuilder,
+    painter: PaintBufferPainter,
+    /// Paint of the last build, placing and scrolling the nodes.
+    buffer: PaintBuffer,
     /// Root item of the last build.
     input_root: Option<LayoutInputKey>,
 }
@@ -101,6 +114,22 @@ impl Harness {
             .viewport_changed(false)
             .build()
             .expect("pre-paint tree");
+        self.painter.paint(
+            Sources {
+                ui,
+                inputs,
+                fragments,
+                prepaint,
+                selection: &SelectionRects::default(),
+                caret: &Caret::default(),
+                contents: &ContentManager::new(),
+                scale_factor: 1.0,
+            },
+            dirty,
+            fragment_root,
+            &mut self.buffer,
+            &mut DamageRegion::<1>::new(),
+        );
         self.a11y_builder
             .prepare(a11y)
             .ui(ui)
@@ -108,6 +137,7 @@ impl Harness {
             .dirty(dirty)
             .fragments(fragments)
             .prepaint(prepaint)
+            .buffer(&self.buffer)
             .root(input_root)
             .build()
             .expect("accessibility tree");
@@ -128,8 +158,8 @@ impl Harness {
     }
 
     /// The transform mapping the local coordinates of the box `key` to
-    /// those of its parent box: its layout location, as the builder places
-    /// boxes until it applies their own transforms.
+    /// those of its parent box for a box without a transform: its layout
+    /// location.
     fn location(&self, key: BoxFragmentKey) -> Affine {
         let location = self.fragments.boxes[key].layout.geometry.location;
         Affine::translate((location.x, location.y))
@@ -189,6 +219,7 @@ impl Harness {
             .dirty(&DirtyMap::new())
             .fragments(&self.fragments)
             .prepaint(&self.prepaint)
+            .buffer(&self.buffer)
             .root(self.input_root.unwrap())
             .build()
             .expect("full build");
@@ -290,7 +321,10 @@ fn follows_the_ui_tree() {
     let card_fragment = h.box_fragment(card);
     let card_node = h.node(h.key(card));
     assert_eq!(card_node.role(), AxRole::Group);
-    assert_eq!(transform_of(card_node), h.location(card_fragment));
+    assert_eq!(
+        transform_of(card_node),
+        h.location(card_fragment) * Affine::translate((5.0, 0.0))
+    );
     let size = h.fragments.boxes[card_fragment].layout.geometry.size;
     assert_eq!(
         card_node.bounds(),
@@ -578,7 +612,6 @@ fn marked_nodes_are_resolved_again() {
 }
 
 #[test]
-#[ignore = "TODO: transforms and scroll offsets from comet-paint"]
 fn paint_changes_update_transforms() {
     let mut h = Harness::default();
     let (root, card, _) = sample(&mut h.ui);
@@ -689,7 +722,6 @@ fn scrolled(ui: &mut Ui) -> (NodeKey, NodeKey, [NodeKey; 3], [NodeKey; 2]) {
 }
 
 #[test]
-#[ignore = "TODO: transforms and scroll offsets from comet-paint"]
 fn scroll_containers_expose_their_scroll_and_move_their_contents() {
     let mut h = Harness::default();
     let (root, scroller, rows, [_, flow]) = scrolled(&mut h.ui);
@@ -734,7 +766,6 @@ fn scroll_containers_expose_their_scroll_and_move_their_contents() {
 }
 
 #[test]
-#[ignore = "TODO: transforms and scroll offsets from comet-paint"]
 fn scrolling_updates_the_nodes_in_the_scrolled_space() {
     let mut h = Harness::default();
     let (root, scroller, rows, [inner, flow]) = scrolled(&mut h.ui);
