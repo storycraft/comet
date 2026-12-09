@@ -402,7 +402,13 @@ impl PaintBufferPainter {
 
         // The walker is taken out so the steps can borrow the painter.
         let mut walker = std::mem::take(&mut self.walker);
-        let mut walk = walker.walk(sources.ui, sources.inputs, sources.fragments, root);
+        // The stacking contexts found by the last walk are reused with its
+        // chunks.
+        let mut walk = if reuse {
+            walker.walk_reusing(sources.ui, sources.inputs, sources.fragments, dirty, root)
+        } else {
+            walker.walk(sources.ui, sources.inputs, sources.fragments, root)
+        };
         while let Some(step) = walk.next() {
             match step {
                 PaintStep::Enter(fragment) => {

@@ -7,7 +7,7 @@ use comet_layout::{
 use comet_paint::style::{Opacity, ZIndex};
 use comet_paint::walk::{PaintStep, PaintWalker};
 use comet_prelayout::{
-    dirty::DirtyMap,
+    dirty::{DirtyFlags, DirtyMap},
     input::{builder::LayoutInputTreeBuilder, tree::LayoutInputTree},
     style::bx,
 };
@@ -93,6 +93,17 @@ impl Fixture {
     /// The steps of a walk from `start`, as entered or left nodes.
     fn steps(&mut self, ui: &Ui, start: BoxFragmentKey) -> Vec<Step> {
         let walk = self.walker.walk(ui, &self.inputs, &self.fragments, start);
+        let steps: Vec<_> = walk.collect();
+
+        steps.into_iter().map(|step| self.step(step)).collect()
+    }
+
+    /// The steps of a walk from `start` reusing the stacking contexts found
+    /// by the last one, with the changes marked since.
+    fn steps_reusing(&mut self, ui: &Ui, start: BoxFragmentKey) -> Vec<Step> {
+        let walk = self
+            .walker
+            .walk_reusing(ui, &self.inputs, &self.fragments, &self.dirty, start);
         let steps: Vec<_> = walk.collect();
 
         steps.into_iter().map(|step| self.step(step)).collect()
@@ -408,4 +419,67 @@ fn groups_hold_the_stacking_contexts_below_them_in_flow() {
         ]
         .concat()
     );
+}
+
+#[test]
+fn reusing_walks_search_again_only_where_marked() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let a = ui.create(Node::Box, ());
+    ui.append(root, a);
+    let a1 = block(&mut ui, a, Some(1));
+    let a2 = block(&mut ui, a, None);
+    let b = ui.create(Node::Box, (z(2),));
+    ui.append(root, b);
+    let b1 = block(&mut ui, b, Some(-1));
+    let b2 = block(&mut ui, b, None);
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+    let first = f.steps(&ui, start);
+    assert_eq!(f.steps_reusing(&ui, start), first);
+    assert_eq!(f.steps_reusing(&ui, start), first);
+
+    // Marked changes are found inside nested stacking contexts.
+    ui.set_props(b2, (z(-2),));
+    f.dirty.mark_node(&f.inputs, b2, DirtyFlags::PAINT);
+    let inside_b = [
+        vec![Enter(b)],
+        leaf(b2).to_vec(),
+        leaf(b1).to_vec(),
+        vec![Leave(b)],
+    ]
+    .concat();
+    let steps = f.steps_reusing(&ui, start);
+    assert_eq!(
+        steps,
+        [
+            vec![Enter(root), Enter(a)],
+            leaf(a2).to_vec(),
+            vec![Leave(a)],
+            leaf(a1).to_vec(),
+            inside_b.clone(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+    f.dirty
+        .clear(&f.inputs, f.inputs.item_for_node(root).unwrap());
+
+    // And in the root context.
+    ui.set_props(a2, (z(3),));
+    f.dirty.mark_node(&f.inputs, a2, DirtyFlags::PAINT);
+    assert_eq!(
+        f.steps_reusing(&ui, start),
+        [
+            vec![Enter(root)],
+            leaf(a).to_vec(),
+            leaf(a1).to_vec(),
+            inside_b,
+            leaf(a2).to_vec(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+    assert_eq!(f.steps(&ui, start), f.steps_reusing(&ui, start));
 }

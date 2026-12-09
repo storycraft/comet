@@ -28,16 +28,26 @@
 //! context paints whole at its place, out of the subtree of its paint
 //! parent: it steps out of its parent before it steps in, so the painter
 //! applies what its ancestors apply, such as clips, on its own.
+//!
+//! Finding the stacking contexts in a stacking context searches every
+//! fragment painting in it. [`PaintWalker::walk_reusing`] keeps what it
+//! found for the next walk, and searches again only the stacking contexts
+//! whose items changed.
+
+use std::collections::HashMap;
 
 use comet_geom::AutoValue;
 use comet_layout::fragment::{
     BoxFragmentKey, FragmentRef, inline::InlineItemKind, tree::FragmentTree,
 };
-use comet_prelayout::input::tree::LayoutInputTree;
-use comet_prepaint::fragment::{BoxRole, for_each_paint_child, paint_props};
+use comet_prelayout::{
+    dirty::{DirtyFlags, DirtyMap},
+    input::{LayoutInputKey, tree::LayoutInputTree},
+};
+use comet_prepaint::fragment::{BoxRole, for_each_paint_child, paint_props, part_of_piece};
 use comet_tree::ui::Ui;
 
-use crate::{resolve::opens_fragment, style::ZIndex};
+use crate::{resolve::sets_chunk_styles, style::ZIndex};
 
 /// A step of a [`PaintWalk`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -96,6 +106,20 @@ pub struct PaintWalker {
     contexts: Vec<(i32, FragmentRef)>,
     /// Fragments left to search for stacking contexts.
     search: Vec<FragmentRef>,
+    /// Stacking contexts found in each stacking context by the walks
+    /// reusing them, sorted, with the number of the last walk reaching it.
+    found: HashMap<FragmentRef, Found>,
+    /// Number of the current walk reusing [`Self::found`].
+    pass: u32,
+}
+
+/// The stacking contexts found in a stacking context.
+#[derive(Debug, Default)]
+struct Found {
+    /// The last walk reaching the stacking context.
+    pass: u32,
+    /// Its stacking contexts with their z index, sorted as they paint.
+    contexts: Vec<(i32, FragmentRef)>,
 }
 
 impl PaintWalker {
@@ -106,11 +130,48 @@ impl PaintWalker {
     /// Walk the fragments of `fragments` from the box `start`, reading the
     /// [`ZIndex`] of their nodes from `ui`. `inputs` is the input tree
     /// `fragments` were built from. The walk is empty if `start` is missing.
+    ///
+    /// Forgets the stacking contexts kept by [`Self::walk_reusing`].
     pub fn walk<'a>(
         &'a mut self,
         ui: &'a Ui,
         inputs: &'a LayoutInputTree,
         fragments: &'a FragmentTree,
+        start: BoxFragmentKey,
+    ) -> PaintWalk<'a> {
+        self.found.clear();
+        self.start(ui, inputs, fragments, None, start)
+    }
+
+    /// Walk like [`Self::walk`], reusing the stacking contexts found in each
+    /// stacking context by the last walk of this walker, unless `dirty`
+    /// marks the item of its root or one below with [`DirtyFlags::PAINT`]:
+    /// changes since that walk, of the same fragment tree from the same
+    /// `start`. Fragments are added, moved or removed, and z indices or
+    /// grouping styles change, only along such items.
+    ///
+    /// Stacking contexts the walk does not reach, such as those inside
+    /// skipped children, are forgotten.
+    pub fn walk_reusing<'a>(
+        &'a mut self,
+        ui: &'a Ui,
+        inputs: &'a LayoutInputTree,
+        fragments: &'a FragmentTree,
+        dirty: &'a DirtyMap,
+        start: BoxFragmentKey,
+    ) -> PaintWalk<'a> {
+        let pass = self.pass;
+        self.found.retain(|_, found| found.pass == pass);
+        self.pass = pass.wrapping_add(1);
+        self.start(ui, inputs, fragments, Some(dirty), start)
+    }
+
+    fn start<'a>(
+        &'a mut self,
+        ui: &'a Ui,
+        inputs: &'a LayoutInputTree,
+        fragments: &'a FragmentTree,
+        dirty: Option<&'a DirtyMap>,
         start: BoxFragmentKey,
     ) -> PaintWalk<'a> {
         self.tasks.clear();
@@ -123,6 +184,7 @@ impl PaintWalker {
             ui,
             inputs,
             fragments,
+            dirty,
             entered: false,
         }
     }
@@ -134,6 +196,9 @@ pub struct PaintWalk<'a> {
     ui: &'a Ui,
     inputs: &'a LayoutInputTree,
     fragments: &'a FragmentTree,
+    /// Changes since the last walk, when reusing the stacking contexts it
+    /// found.
+    dirty: Option<&'a DirtyMap>,
     /// Whether the last step stepped into a fragment, for
     /// [`Self::skip_children`].
     entered: bool,
@@ -165,21 +230,44 @@ impl PaintWalk<'_> {
         let (ui, inputs, fragments) = (self.ui, self.inputs, self.fragments);
         let walker = &mut *self.walker;
 
-        // Find its stacking contexts in paint order, not descending into
-        // them: children pop in paint order, before the rest of their parent.
-        walker.contexts.clear();
-        walker.search.clear();
-        push_reversed(fragments, root, &mut walker.search);
-        while let Some(fragment) = walker.search.pop() {
-            match z_index(ui, inputs, fragments, fragment) {
-                Some(z_index) => walker.contexts.push((z_index, fragment)),
-                // Paints in flow, holding its own stacking contexts.
-                None if opens_fragment(ui, inputs, fragments, fragment) => {}
-                None => push_reversed(fragments, fragment, &mut walker.search),
+        let pass = walker.pass;
+        let reused = self.dirty.is_some_and(|dirty| {
+            let clean = source_item(fragments, root).is_some_and(|item| {
+                let entry = dirty.entry(item);
+                !(entry.flags | entry.child_bits).contains(DirtyFlags::PAINT)
+            });
+            let found = walker.found.get_mut(&root).filter(|_| clean);
+            if let Some(found) = &found {
+                walker.contexts.clone_from(&found.contexts);
+            }
+            found.map(|found| found.pass = pass).is_some()
+        });
+
+        if !reused {
+            // Find its stacking contexts in paint order, not descending into
+            // them: children pop in paint order, before the rest of their
+            // parent.
+            walker.contexts.clear();
+            walker.search.clear();
+            push_reversed(fragments, root, &mut walker.search);
+            while let Some(fragment) = walker.search.pop() {
+                match stacking(ui, inputs, fragments, fragment) {
+                    Stacking::Context(z_index) => walker.contexts.push((z_index, fragment)),
+                    // Paints in flow, holding its own stacking contexts.
+                    Stacking::Group => {}
+                    Stacking::Flow => push_reversed(fragments, fragment, &mut walker.search),
+                }
+            }
+            // Stable, keeping paint order at the same z index.
+            walker.contexts.sort_by_key(|&(z_index, _)| z_index);
+
+            if self.dirty.is_some() {
+                let found = walker.found.entry(root).or_default();
+                found.pass = pass;
+                found.contexts.clone_from(&walker.contexts);
             }
         }
-        // Stable, keeping paint order at the same z index.
-        walker.contexts.sort_by_key(|&(z_index, _)| z_index);
+
         let split = walker.contexts.partition_point(|&(z_index, _)| z_index < 0);
         let (negative, positive) = walker.contexts.split_at(split);
 
@@ -227,15 +315,11 @@ impl Iterator for PaintWalk<'_> {
                     return Some(PaintStep::Enter(root));
                 }
                 Task::Flow(fragment) => {
-                    // Painted by the stacking context holding it.
-                    if z_index(self.ui, self.inputs, self.fragments, fragment).is_some() {
-                        continue;
-                    }
-
-                    if opens_fragment(self.ui, self.inputs, self.fragments, fragment) {
-                        self.push_context(fragment);
-                    } else {
-                        self.push_flow(fragment);
+                    match stacking(self.ui, self.inputs, self.fragments, fragment) {
+                        // Painted by the stacking context holding it.
+                        Stacking::Context(_) => continue,
+                        Stacking::Group => self.push_context(fragment),
+                        Stacking::Flow => self.push_flow(fragment),
                     }
                     self.entered = true;
                     return Some(PaintStep::Enter(fragment));
@@ -249,39 +333,77 @@ impl Iterator for PaintWalk<'_> {
     }
 }
 
-/// The z index of `fragment`, if it starts a stacking context: a principal
-/// box or a piece of an inline element whose node sets one.
-fn z_index(
+/// How a fragment stacks in the stacking context holding it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stacking {
+    /// It paints in flow, and its stacking contexts are those of the
+    /// stacking context holding it.
+    Flow,
+    /// It opens a [`Fragment`](crate::buffer::PaintChunkType::Fragment)
+    /// chunk with an auto z index: it paints in flow, holding its own
+    /// stacking contexts.
+    Group,
+    /// It starts a stacking context with this z index: a principal box or a
+    /// piece of an inline element whose node sets one.
+    Context(i32),
+}
+
+/// How `fragment` stacks, reading the props of its item once.
+fn stacking(
     ui: &Ui,
     inputs: &LayoutInputTree,
     fragments: &FragmentTree,
     fragment: FragmentRef,
-) -> Option<i32> {
-    let source = match fragment {
-        FragmentRef::Box(key) => {
-            let fragment = fragments.get(key)?;
-            if !BoxRole::of(fragment).is_principal() {
-                return None;
+) -> Stacking {
+    // The item, whether it can set a z index, and whether it can open a
+    // fragment chunk, transformed or not.
+    let (source, stacks, chunk) = match fragment {
+        FragmentRef::Box(key) => match fragments.get(key) {
+            Some(fragment) if BoxRole::of(fragment).is_principal() => {
+                (fragment.source, true, Some(true))
             }
-
-            fragment.source
-        }
+            _ => return Stacking::Flow,
+        },
         FragmentRef::Inline { owner, index } => {
-            let item = fragments.inline_layout(owner)?.items.get(index as usize)?;
-            if !matches!(item.kind, InlineItemKind::Box { .. }) {
-                return None;
+            let Some(item) = fragments
+                .inline_layout(owner)
+                .and_then(|layout| layout.items.get(index as usize))
+            else {
+                return Stacking::Flow;
+            };
+            let stacks = matches!(item.kind, InlineItemKind::Box { .. });
+            let piece = part_of_piece(fragments, fragment).is_some();
+            if !stacks && !piece {
+                return Stacking::Flow;
             }
 
-            item.source
+            (item.source, stacks, piece.then_some(false))
         }
     };
+    let Some(props) = paint_props(ui, inputs, source) else {
+        return Stacking::Flow;
+    };
 
-    match paint_props(ui, inputs, source)?
-        .get_or_default::<ZIndex>()
-        .0
-    {
-        AutoValue::Value(z_index) => Some(z_index),
-        AutoValue::Auto => None,
+    if stacks && let AutoValue::Value(z_index) = props.get_or_default::<ZIndex>().0 {
+        return Stacking::Context(z_index);
+    }
+    match chunk {
+        Some(transformable) if sets_chunk_styles(props, transformable) => Stacking::Group,
+        _ => Stacking::Flow,
+    }
+}
+
+/// The item a fragment paints.
+fn source_item(fragments: &FragmentTree, fragment: FragmentRef) -> Option<LayoutInputKey> {
+    match fragment {
+        FragmentRef::Box(key) => Some(fragments.get(key)?.source),
+        FragmentRef::Inline { owner, index } => Some(
+            fragments
+                .inline_layout(owner)?
+                .items
+                .get(index as usize)?
+                .source,
+        ),
     }
 }
 

@@ -354,10 +354,13 @@ pub fn opens_fragment(
         }
         FragmentRef::Inline { .. } => return false,
     };
-    let Some(props) = paint_props(ui, inputs, source) else {
-        return false;
-    };
+    paint_props(ui, inputs, source).is_some_and(|props| sets_chunk_styles(props, transformable))
+}
 
+/// Whether `props` set one of the styles of a
+/// [`Fragment`](PaintChunkType::Fragment) chunk, a transform only counting
+/// when `transformable`.
+pub(crate) fn sets_chunk_styles(props: Props<'_>, transformable: bool) -> bool {
     transformable && props.get::<Transform>().is_some()
         || props.get_or_default::<Layer>().0
         || props.get::<Opacity>().is_some()
