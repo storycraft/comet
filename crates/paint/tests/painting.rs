@@ -564,6 +564,40 @@ fn opacity_groups_the_box_with_its_scrolled_contents() {
 }
 
 #[test]
+fn groups_composite_their_stacking_contexts_once() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let blue = || Background(Paint::Solid(BLUE));
+    let group = ui.create(Node::Box, (fixed(40.0, 40.0), blue(), Opacity(0.5)));
+    ui.append(root, group);
+    let raised = ui.create(
+        Node::Box,
+        (fixed(10.0, 10.0), blue(), ZIndex(AutoValue::Value(1))),
+    );
+    ui.append(group, raised);
+    let plain = ui.create(Node::Box, (fixed(10.0, 10.0), blue()));
+    ui.append(group, plain);
+    let after = ui.create(Node::Box, (fixed(40.0, 40.0), blue()));
+    ui.append(root, after);
+
+    let mut f = Fixture::default();
+    f.build(&ui, root);
+
+    // The raised box paints last in the group, under the box after it.
+    assert_eq!(
+        commands(&f.draw(&ui)),
+        [
+            "layer 0.5".to_string(),
+            fill_at(Rect::new(0.0, 0.0, 40.0, 40.0)),
+            fill_at(Rect::new(0.0, 10.0, 10.0, 20.0)),
+            fill_at(Rect::new(0.0, 0.0, 10.0, 10.0)),
+            "pop".into(),
+            fill_at(Rect::new(0.0, 40.0, 40.0, 80.0)),
+        ]
+    );
+}
+
+#[test]
 fn nested_chunks_scroll_with_their_container_and_cut_its_chunk() {
     let (mut ui, root, scroller, rows) = scroll_fixture((ScrollLeft(0.0), ScrollTop(10.0)), ());
     ui.set_props(rows[1], (Opacity(0.5),));

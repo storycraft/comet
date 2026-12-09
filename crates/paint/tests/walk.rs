@@ -4,7 +4,7 @@ use comet_layout::{
     fragment::{BoxFragmentKey, FragmentRef, builder::FragmentTreeBuilder, tree::FragmentTree},
     style::LayoutConstraint,
 };
-use comet_paint::style::ZIndex;
+use comet_paint::style::{Opacity, ZIndex};
 use comet_paint::walk::{PaintStep, PaintWalker};
 use comet_prelayout::{
     dirty::DirtyMap,
@@ -371,6 +371,39 @@ fn skipping_after_stepping_out_does_nothing() {
             vec![Enter(root)],
             leaf(a).to_vec(),
             leaf(b).to_vec(),
+            vec![Leave(root)],
+        ]
+        .concat()
+    );
+}
+
+#[test]
+fn groups_hold_the_stacking_contexts_below_them_in_flow() {
+    let mut ui = Ui::new();
+    let root = ui.create(Node::Box, ());
+    let group = ui.create(Node::Box, (Opacity(0.5),));
+    ui.append(root, group);
+    let raised = block(&mut ui, group, Some(1));
+    let lowered = block(&mut ui, group, Some(-1));
+    let plain = block(&mut ui, group, None);
+    let after = block(&mut ui, root, None);
+    let top = block(&mut ui, root, Some(0));
+
+    let mut f = Fixture::default();
+    let start = f.build(&ui, root);
+
+    // The group keeps its place before `after`, and sorts the stacking
+    // contexts inside it around its own fragments, apart from `top`.
+    assert_eq!(
+        f.steps(&ui, start),
+        [
+            vec![Enter(root), Enter(group)],
+            leaf(lowered).to_vec(),
+            leaf(plain).to_vec(),
+            leaf(raised).to_vec(),
+            vec![Leave(group)],
+            leaf(after).to_vec(),
+            leaf(top).to_vec(),
             vec![Leave(root)],
         ]
         .concat()

@@ -15,12 +15,12 @@ use comet_geom::{Point as StylePoint, StyleUnit, UnitResolveContext};
 use comet_layout::fragment::{
     BoxFragment, BoxFragmentKey, FragmentGeometry, FragmentRef, tree::FragmentTree,
 };
-use comet_prelayout::style::bx::Overflow;
+use comet_prelayout::{input::tree::LayoutInputTree, style::bx::Overflow};
 use comet_prepaint::{
     fragment::{BoxRole, paint_props, part_of_piece},
     shape::BoxShape,
 };
-use comet_tree::ui::Props;
+use comet_tree::ui::{Props, Ui};
 use kurbo::{Affine, Point, Rect, Size, Vec2};
 
 use crate::{
@@ -74,27 +74,7 @@ impl Sources<'_> {
     /// they belong to, whose principal box already applies them: they never
     /// open one, and draw in the chunk of that box.
     pub fn opens_fragment(&self, fragment: FragmentRef) -> bool {
-        let transformable = match fragment {
-            FragmentRef::Box(key) => match self.fragments.get(key) {
-                Some(fragment) if BoxRole::of(fragment).is_principal() => true,
-                _ => return false,
-            },
-            // Only pieces of inline elements, which are not transformed.
-            FragmentRef::Inline { .. } if part_of_piece(self.fragments, fragment).is_some() => {
-                false
-            }
-            FragmentRef::Inline { .. } => return false,
-        };
-        let Some((props, _)) = self.fragment_props(fragment) else {
-            return false;
-        };
-
-        transformable && props.get::<Transform>().is_some()
-            || props.get_or_default::<Layer>().0
-            || props.get::<Opacity>().is_some()
-            || props.get::<Filter>().is_some()
-            || props.get::<BackdropFilter>().is_some()
-            || props.get::<MixBlend>().is_some()
+        opens_fragment(self.ui, self.inputs, self.fragments, fragment)
     }
 
     /// Whether `fragment` opens a [`Contents`](PaintChunkType::Contents)
@@ -345,4 +325,43 @@ fn filter(effects: &[FilterEffect], bounds: Rect) -> Arc<anyrender::Filter> {
         effects.iter().cloned(),
         bounds,
     ))
+}
+
+/// Whether `fragment` opens a [`Fragment`](PaintChunkType::Fragment) chunk,
+/// see [`Sources::opens_fragment`].
+pub fn opens_fragment(
+    ui: &Ui,
+    inputs: &LayoutInputTree,
+    fragments: &FragmentTree,
+    fragment: FragmentRef,
+) -> bool {
+    let (source, transformable) = match fragment {
+        FragmentRef::Box(key) => match fragments.get(key) {
+            Some(box_fragment) if BoxRole::of(box_fragment).is_principal() => {
+                (box_fragment.source, true)
+            }
+            _ => return false,
+        },
+        // Only pieces of inline elements, which are not transformed.
+        FragmentRef::Inline { owner, index } if part_of_piece(fragments, fragment).is_some() => {
+            let Some(item) = fragments
+                .inline_layout(owner)
+                .and_then(|layout| layout.items.get(index as usize))
+            else {
+                return false;
+            };
+            (item.source, false)
+        }
+        FragmentRef::Inline { .. } => return false,
+    };
+    let Some(props) = paint_props(ui, inputs, source) else {
+        return false;
+    };
+
+    transformable && props.get::<Transform>().is_some()
+        || props.get_or_default::<Layer>().0
+        || props.get::<Opacity>().is_some()
+        || props.get::<Filter>().is_some()
+        || props.get::<BackdropFilter>().is_some()
+        || props.get::<MixBlend>().is_some()
 }

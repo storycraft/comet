@@ -8,8 +8,14 @@
 //!
 //! Fragments whose item sets a [`ZIndex`] other than auto
 //! start a stacking context, like positioned boxes with a z index in CSS:
-//! principal boxes, and pieces of inline elements. The starting box always
-//! starts one, whatever its z index. A stacking context paints:
+//! principal boxes, and pieces of inline elements. So do fragments opening a
+//! [`Fragment`](crate::buffer::PaintChunkType::Fragment) chunk, setting a
+//! transform, an opacity, a filter, a backdrop filter, a blend mode or a
+//! [`Layer`](crate::style::Layer), but with an auto z index they keep their
+//! place in the paint order of their parent: they only hold the stacking
+//! contexts below them, which paint inside their group instead of escaping
+//! it. The starting box always starts one, whatever its z index. A stacking
+//! context paints:
 //!
 //! 1. its root fragment,
 //! 2. the stacking contexts in it with a negative z index,
@@ -31,7 +37,7 @@ use comet_prelayout::input::tree::LayoutInputTree;
 use comet_prepaint::fragment::{BoxRole, for_each_paint_child, paint_props};
 use comet_tree::ui::Ui;
 
-use crate::style::ZIndex;
+use crate::{resolve::opens_fragment, style::ZIndex};
 
 /// A step of a [`PaintWalk`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,7 +66,8 @@ enum Task {
     /// sorted around its other fragments.
     Context(FragmentRef),
     /// Paint a fragment in the paint order of its stacking context, unless
-    /// it starts a stacking context of its own.
+    /// it starts a stacking context with a z index of its own. One starting
+    /// a stacking context with an auto z index paints it here.
     Flow(FragmentRef),
     /// Step out of a fragment.
     Leave(FragmentRef),
@@ -166,6 +173,8 @@ impl PaintWalk<'_> {
         while let Some(fragment) = walker.search.pop() {
             match z_index(ui, inputs, fragments, fragment) {
                 Some(z_index) => walker.contexts.push((z_index, fragment)),
+                // Paints in flow, holding its own stacking contexts.
+                None if opens_fragment(ui, inputs, fragments, fragment) => {}
                 None => push_reversed(fragments, fragment, &mut walker.search),
             }
         }
@@ -223,7 +232,11 @@ impl Iterator for PaintWalk<'_> {
                         continue;
                     }
 
-                    self.push_flow(fragment);
+                    if opens_fragment(self.ui, self.inputs, self.fragments, fragment) {
+                        self.push_context(fragment);
+                    } else {
+                        self.push_flow(fragment);
+                    }
                     self.entered = true;
                     return Some(PaintStep::Enter(fragment));
                 }

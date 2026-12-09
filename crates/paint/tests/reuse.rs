@@ -590,8 +590,16 @@ fn selecting_text_split_by_blocks_repaints_its_group() {
 /// into the chunk around them.
 fn plain_wrapper(ui: &mut Ui, parent: NodeKey, color: Color) -> NodeKey {
     let wrapper = boxed(ui, parent, (padding(2.0),));
-    boxed(ui, wrapper, (fixed(20.0, 10.0), Background(Paint::Solid(color))));
-    boxed(ui, wrapper, (fixed(30.0, 10.0), Background(Paint::Solid(color))));
+    boxed(
+        ui,
+        wrapper,
+        (fixed(20.0, 10.0), Background(Paint::Solid(color))),
+    );
+    boxed(
+        ui,
+        wrapper,
+        (fixed(30.0, 10.0), Background(Paint::Solid(color))),
+    );
     text(ui, wrapper, "plain");
     wrapper
 }
